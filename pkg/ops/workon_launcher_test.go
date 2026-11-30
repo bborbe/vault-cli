@@ -97,6 +97,7 @@ var _ = Describe("WorkOnOperation launcher resolution", func() {
 			defaultStarter,
 			defaultResumer,
 			factory,
+			noopStoredAnswerReader{},
 		)
 
 		mockTaskStorage.FindTaskByNameReturns(task, nil)

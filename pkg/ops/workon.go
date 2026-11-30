@@ -13,6 +13,7 @@ import (
 	"github.com/bborbe/errors"
 	libtime "github.com/bborbe/time"
 
+	"github.com/bborbe/vault-cli/pkg/attention"
 	"github.com/bborbe/vault-cli/pkg/config"
 	"github.com/bborbe/vault-cli/pkg/domain"
 	"github.com/bborbe/vault-cli/pkg/storage"
@@ -47,6 +48,7 @@ func NewWorkOnOperation(
 	starter ClaudeSessionStarter,
 	resumer ClaudeResumer,
 	launcherFactory LauncherFactory,
+	answerReader attention.StoredAnswerReader,
 ) WorkOnOperation {
 	return &workOnOperation{
 		taskStorage:      taskStorage,
@@ -57,6 +59,7 @@ func NewWorkOnOperation(
 		starter:          starter,
 		resumer:          resumer,
 		launcherFactory:  launcherFactory,
+		answerReader:     answerReader,
 	}
 }
 
@@ -69,6 +72,7 @@ type workOnOperation struct {
 	starter          ClaudeSessionStarter
 	resumer          ClaudeResumer
 	launcherFactory  LauncherFactory
+	answerReader     attention.StoredAnswerReader
 }
 
 // Execute marks a task as in_progress, assigns it, and starts or resumes a Claude
@@ -203,6 +207,26 @@ func (w *workOnOperation) resumeInteractive(
 	resumer ClaudeResumer,
 ) (MutationResult, error) {
 	continuation := fmt.Sprintf(`%s "%s"`, vault.GetWorkOnCommand(), task.FilePath)
+
+	// The answer reader is best-effort: a store outage must never block a resume.
+	// The session id is keyed off the parameter, not task.ClaudeSessionID(), because
+	// the task here is not the refreshed copy handleClaudeSession persisted.
+	//
+	// The attention watcher's delivery arm will also carry the same answered card to
+	// the now-live session within ~2s and record it as delivered — that is what
+	// bounds the re-surface. A duplicate delivery (once in this continuation, once
+	// by the watcher) is accepted.
+	if w.answerReader != nil {
+		stored, readErr := w.answerReader.FindUnconsumed(ctx, sessionID)
+		if readErr != nil {
+			warning := fmt.Sprintf("failed to read stored answer: %v", readErr)
+			warnings = append(warnings, warning)
+			slog.Warn("workon warning", "warning", warning)
+		} else if stored != nil && stored.Answer != "" {
+			continuation += storedAnswerBlock(stored.Answer)
+		}
+	}
+
 	return MutationResult{
 		Success:   true,
 		Name:      task.Name,
@@ -210,6 +234,18 @@ func (w *workOnOperation) resumeInteractive(
 		Warnings:  warnings,
 		SessionID: sessionID,
 	}, resumer.ResumeSession(ctx, sessionID, sessionDir, continuation)
+}
+
+// storedAnswerBlock formats a stored answer for the resumed session's first turn:
+// a blank line, a one-line header, then the answer with every line quoted.
+func storedAnswerBlock(answer string) string {
+	lines := strings.Split(answer, "\n")
+	quoted := make([]string, 0, len(lines))
+	for _, line := range lines {
+		quoted = append(quoted, "> "+line)
+	}
+	return "\n\nAn answer was stored for this task while the session was not running:\n" +
+		strings.Join(quoted, "\n")
 }
 
 // successResult builds the success MutationResult for a completed work-on.

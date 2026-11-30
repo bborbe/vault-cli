@@ -97,6 +97,17 @@ manager_resolver_script: ~/.claude/plugins/marketplaces/claude-supervisor/script
   `--goal <subject> --vault <path> --json` and prints
   `{"manager":"<name>"|null}`; exit 2 means the fleet could not be read.
 
+### Attention store (optional)
+
+When `vault-cli task work-on` resumes a task interactively, it asks the
+attention-controller store whether the task's session left an answer that was
+never delivered, and injects that answer into the resumed session's first turn
+so the task continues instead of re-asking. The read is best-effort: a store
+outage is a warning and never blocks the resume.
+
+- `ATTENTION_STORE_URL` — base URL of the attention store. Defaults to
+  `http://127.0.0.1:18080`. The client has a 5s timeout.
+
 ## Usage
 
 ### Global Flags

@@ -163,7 +163,7 @@ body
 				WorkOnCommand: "/vault-cli:work-on-task",
 			}
 			workOnOp := ops.NewWorkOnOperation(
-				taskStore, mockDailyNote, nil, currentDateTime, func() string { return pinnedSessionID }, starter, nil, nil,
+				taskStore, mockDailyNote, nil, currentDateTime, func() string { return pinnedSessionID }, starter, nil, nil, noopStoredAnswerReader{},
 			)
 
 			result, err := workOnOp.Execute(
@@ -324,7 +324,7 @@ body
 				WorkOnCommand: "/vault-cli:work-on-task",
 			}
 			workOnOp := ops.NewWorkOnOperation(
-				taskStore, mockDailyNote, nil, currentDateTime, func() string { return pinnedSessionID }, starter, nil, nil,
+				taskStore, mockDailyNote, nil, currentDateTime, func() string { return pinnedSessionID }, starter, nil, nil, noopStoredAnswerReader{},
 			)
 
 			// The rollback is caller-side (handleClaudeSession/Execute), so it must be
@@ -418,7 +418,7 @@ body
 				WorkOnCommand: "/vault-cli:work-on-task",
 			}
 			workOnOp := ops.NewWorkOnOperation(
-				taskStore, mockDailyNote, nil, currentDateTime, func() string { return pinnedSessionID }, starter, nil, nil,
+				taskStore, mockDailyNote, nil, currentDateTime, func() string { return pinnedSessionID }, starter, nil, nil, noopStoredAnswerReader{},
 			)
 
 			// The retain is caller-side (handleClaudeSession/Execute): the pre-spawn
@@ -493,7 +493,7 @@ body
 				WorkOnCommand: "/vault-cli:work-on-task",
 			}
 			workOnOp := ops.NewWorkOnOperation(
-				taskStore, mockDailyNote, nil, currentDateTime, func() string { return pinnedSessionID }, starter, nil, nil,
+				taskStore, mockDailyNote, nil, currentDateTime, func() string { return pinnedSessionID }, starter, nil, nil, noopStoredAnswerReader{},
 			)
 
 			result, err := workOnOp.Execute(

@@ -709,6 +709,30 @@ def is_closer_report(rec: dict | None) -> bool:
     return rec.get("kind") == "question" and rec.get("event") == "Stop"
 
 
+def _card_detail(item: dict) -> str:
+    """Name what a refusing card IS, so the refusal reads without a store query.
+
+    The item id alone cannot distinguish "the operator has not answered my
+    question yet" from "a stale card is blocking me", which is the question a
+    refusing session actually has. Kind plus a truncated payload answers it
+    inline. Measured 2026-11-30: a session read an id-only refusal as a phantom
+    card, queried the wrong store by hand, and reported a defect that did not
+    exist — the card was the operator's own unanswered question.
+
+    Every field here is parsed JSON, so each is coerced defensively: a non-string
+    kind or payload contributes nothing rather than raising.
+    """
+    parts: list[str] = []
+    kind = item.get("kind")
+    if isinstance(kind, str) and kind:
+        parts.append(kind)
+    payload = item.get("payload")
+    if isinstance(payload, str) and payload.strip():
+        text = " ".join(payload.split())
+        parts.append(text[:120] + ("…" if len(text) > 120 else ""))
+    return f" — {' · '.join(parts)}" if parts else ""
+
+
 def gate_state(sid: str) -> tuple[bool, str]:
     """True when the gate is provably clear. An unreadable store is NOT clear."""
     url = f"{store_url()}/api/1.0/attention"
@@ -743,7 +767,7 @@ def gate_state(sid: str) -> tuple[bool, str]:
         if is_closer is True:
             closers += 1
             continue
-        return False, f"open attention card {item.get('item_id')}"
+        return False, f"open attention card {item.get('item_id')}{_card_detail(item)}"
     return True, f"no open card ({closers} closer report(s) ignored)"
 
 

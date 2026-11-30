@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bborbe/errors"
 	libtime "github.com/bborbe/time"
@@ -22,6 +24,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"github.com/bborbe/vault-cli/pkg/attention"
 	"github.com/bborbe/vault-cli/pkg/config"
 	"github.com/bborbe/vault-cli/pkg/domain"
 	"github.com/bborbe/vault-cli/pkg/ops"
@@ -460,6 +463,21 @@ func createUpdateCommand(
 	}
 }
 
+// newAttentionStoredAnswerReader builds the reader that finds an undelivered
+// answer for a resumed task's session. The store URL is ATTENTION_STORE_URL,
+// defaulting to the local attention-controller; the client timeout is explicit so
+// a blackholed store cannot block a resume.
+func newAttentionStoredAnswerReader() attention.StoredAnswerReader {
+	storeURL := os.Getenv("ATTENTION_STORE_URL")
+	if storeURL == "" {
+		storeURL = "http://127.0.0.1:18080"
+	}
+	return attention.NewHTTPStoredAnswerReader(
+		storeURL,
+		&http.Client{Timeout: 5 * time.Second},
+	)
+}
+
 func createWorkOnCommand(
 	ctx context.Context,
 	configLoader *config.Loader,
@@ -492,6 +510,8 @@ func createWorkOnCommand(
 
 			currentDateTime := libtime.NewCurrentDateTime()
 
+			answerReader := newAttentionStoredAnswerReader()
+
 			dispatcher := ops.NewVaultDispatcher()
 			return dispatcher.FirstSuccess(ctx, vaults, func(vault *config.Vault) error {
 				locker := ops.NewSessionLocker()
@@ -514,6 +534,7 @@ func createWorkOnCommand(
 					starter,
 					resumer,
 					launcherFactory,
+					answerReader,
 				)
 				sessionDir := vault.Path
 				if dir := vault.GetSessionProjectDir(); dir != "" {

@@ -57,6 +57,7 @@ var _ = Describe("WorkOnOperation", func() {
 			mockStarter,
 			mockResumer,
 			nil,
+			noopStoredAnswerReader{},
 		)
 		vaultPath = "/path/to/vault"
 		taskName = "my-task"
@@ -278,6 +279,7 @@ var _ = Describe("WorkOnOperation", func() {
 				nil,
 				nil,
 				nil,
+				noopStoredAnswerReader{},
 			)
 		})
 
@@ -320,6 +322,7 @@ var _ = Describe("WorkOnOperation", func() {
 				nil,
 				nil,
 				nil,
+				noopStoredAnswerReader{},
 			)
 		})
 
@@ -1158,7 +1161,7 @@ var _ = Describe("WorkOnOperation", func() {
 			workOnOp = ops.NewWorkOnOperation(
 				mockTaskStorage, mockDailyNoteStorage, nil, currentDateTime,
 				func() string { return pinnedSessionID },
-				realStarter, mockResumer, nil,
+				realStarter, mockResumer, nil, noopStoredAnswerReader{},
 			)
 		})
 
@@ -1273,7 +1276,7 @@ var _ = Describe("WorkOnOperation", func() {
 			workOnOp = ops.NewWorkOnOperation(
 				mockTaskStorage, mockDailyNoteStorage, nil, currentDateTime,
 				func() string { return pinnedSessionID },
-				realStarter, mockResumer, nil,
+				realStarter, mockResumer, nil, noopStoredAnswerReader{},
 			)
 
 			// Hold the lock for pinnedSessionID so the work-on's own acquire refuses.

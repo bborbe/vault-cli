@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: name the card in the self-exit refusal — `session-self-exit.py` now appends the refusing item's `kind` and a whitespace-collapsed, 120-character-truncated payload to `open attention card <id>`, so a session can tell an unanswered question from a stale card without querying the store by hand. The guard's matching logic, its closer-ignore rule and its fail-closed branches are unchanged, and a clean exit still prints `SELF-EXIT: exit — … no open card`
+
 ## v0.202.0
 
 - feat: surface an unconsumed stored answer when `task work-on` resumes a task — `pkg/attention` reads the attention store (`ATTENTION_STORE_URL`, default `http://127.0.0.1:18080`) for an answered, undelivered item produced by the task's session and injects it as a quoted block into the resumed session's first turn; a store failure is a warning, never a failed resume

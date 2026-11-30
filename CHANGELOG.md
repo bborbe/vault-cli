@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.202.0
 
 - feat: surface an unconsumed stored answer when `task work-on` resumes a task — `pkg/attention` reads the attention store (`ATTENTION_STORE_URL`, default `http://127.0.0.1:18080`) for an answered, undelivered item produced by the task's session and injects it as a quoted block into the resumed session's first turn; a store failure is a warning, never a failed resume
 

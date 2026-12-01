@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.203.1
 
 - fix: raise the page-index rebuild timeout from 2 to 10 minutes so a very large vault (tens of thousands of files in one folder) can complete its page snapshot instead of publishing nothing
 

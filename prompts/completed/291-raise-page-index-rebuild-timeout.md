@@ -1,6 +1,9 @@
 ---
-status: draft
+status: completed
 created: "2026-11-20T21:32:00Z"
+queued: "2026-12-01T18:28:40Z"
+completed: "2026-12-01T18:34:39Z"
+pr-url: https://github.com/bborbe/vault-cli/pull/413
 ---
 
 # Raise the page-index rebuild timeout so a large vault's index can build

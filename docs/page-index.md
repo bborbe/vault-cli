@@ -61,7 +61,7 @@ injected `Metrics` interface (`FileRead(reason)`,
   published snapshot without any filesystem access.
 - `Rescan` refreshes every known key once per `RescanInterval` (50 s) plus the
   1 s poll granularity plus one stat-diff — under 60 s. Each storage call is
-  bounded by the rebuild timeout (2 min), so the worst case is the rescan
+  bounded by the rebuild timeout (10 min), so the worst case is the rescan
   interval plus that timeout. The bound holds for every change to a file's
   presence, size, modification time or status-change time.
 - The first read after a mark resolves it before serving: a per-file mark

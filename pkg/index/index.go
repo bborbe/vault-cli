@@ -31,8 +31,10 @@ const RescanInterval = 50 * time.Second
 const rescanPollInterval = time.Second
 
 // rebuildTimeout bounds a single storage call so a hung filesystem cannot hold
-// a key's rebuild — and the callers waiting on it — forever.
-const rebuildTimeout = 2 * time.Minute
+// a key's rebuild — and the callers waiting on it — forever. It is raised to
+// ten minutes so a page snapshot over a very large vault (tens of thousands of
+// files in one folder) can finish; a small vault's rebuild never approaches it.
+const rebuildTimeout = 10 * time.Minute
 
 //counterfeiter:generate -o ../../mocks/index-page-index.go --fake-name IndexPageIndex . PageIndex
 

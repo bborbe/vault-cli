@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.203.0
 
 - feat: **an operator-set flag is the approval for a goal and a topic, not only for a task.** `goal work-on` and `topic work-on` left every row where it was — `goal_workon.go` said so in its own doc comment, "no phase advancement" — so a flagged goal or topic could not reach `planning` without `goal approve` / `topic approve`, while `task work-on` had honoured the flag since 2026-11-15. Both entry paths now advance an operator-flagged `todo` row to `planning` with no `approved_by` / `approved_at` write; an unflagged row is left untouched, and this verb still refuses nothing. The predicate moved to one helper, `operatorFlagAdmits`, which `isOperatorFlagged` (the task path) now calls too, so the three tiers cannot disagree about what a flag means. Tests: `goal_workon_test.go` and `topic_workon_test.go` each gain an operator-flagged case (advances, no approval record) and an agent-flagged case (stays in the inbox).
 

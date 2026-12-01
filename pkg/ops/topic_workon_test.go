@@ -390,4 +390,50 @@ var _ = Describe("TopicWorkOnOperation", func() {
 			Expect(written.GetField("status")).To(Equal(domain.TopicStatusInProgress))
 		})
 	})
+
+	Context("when the topic is operator-flagged in the approval inbox", func() {
+		BeforeEach(func() {
+			topic = domain.NewTopic(
+				map[string]any{
+					"status":      "in_progress",
+					"phase":       "todo",
+					"flag":        true,
+					"flag_set_by": "operator",
+				},
+				domain.FileMetadata{Name: topicName, FilePath: "/path/to/vault/Topics/my-topic.md"},
+				domain.Content(""),
+			)
+			mockTopicStorage.FindTopicByNameReturns(topic, nil)
+		})
+
+		It("moves the topic to planning and writes no approval record", func() {
+			Expect(err).To(BeNil())
+			_, written := mockTopicStorage.WriteTopicArgsForCall(0)
+			Expect(written.Phase()).To(Equal(domain.TopicPhasePlanning.Ptr()))
+			Expect(written.Get("approved_at")).To(BeNil())
+			Expect(written.Get("approved_by")).To(BeNil())
+		})
+	})
+
+	Context("when the topic is flagged by an agent", func() {
+		BeforeEach(func() {
+			topic = domain.NewTopic(
+				map[string]any{
+					"status":      "in_progress",
+					"phase":       "todo",
+					"flag":        true,
+					"flag_set_by": "agent",
+				},
+				domain.FileMetadata{Name: topicName, FilePath: "/path/to/vault/Topics/my-topic.md"},
+				domain.Content(""),
+			)
+			mockTopicStorage.FindTopicByNameReturns(topic, nil)
+		})
+
+		It("leaves the topic in the inbox", func() {
+			Expect(err).To(BeNil())
+			_, written := mockTopicStorage.WriteTopicArgsForCall(0)
+			Expect(written.Phase()).To(Equal(domain.TopicPhaseTodo.Ptr()))
+		})
+	})
 })

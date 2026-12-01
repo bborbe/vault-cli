@@ -57,7 +57,11 @@ type topicWorkOnOperation struct {
 }
 
 // Execute marks a topic as in_progress, assigns it, and starts or resumes a Claude session.
-// Unlike task work-on, topics have no daily-note update and no phase advancement.
+// Unlike task work-on, topics have no daily-note update. The only phase it moves is the
+// entry out of the approval inbox: an operator-flagged `todo` topic advances to
+// `planning`, with no approved_by / approved_at write — the flag is the approval
+// (operator ruling 2026-11-15). An unflagged `todo` topic is left where it is, exactly
+// as before; this verb has never refused a row and does not start now.
 func (o *topicWorkOnOperation) Execute(
 	ctx context.Context,
 	vaultPath string,
@@ -86,6 +90,14 @@ func (o *topicWorkOnOperation) Execute(
 			Success: false,
 			Error:   err.Error(),
 		}, errors.Wrap(ctx, err, "set status")
+	}
+
+	// The approval inbox: an operator-flagged topic is already approved, so it enters
+	// planning here and nothing writes approved_by / approved_at. An unflagged row is
+	// left untouched — `topic approve` stays its only way out.
+	if phase := topic.Phase(); phase != nil && *phase == domain.TopicPhaseTodo &&
+		operatorFlagAdmits(topic.Get("flag"), topic.GetString("flag_set_by")) {
+		topic.SetPhase(domain.TopicPhasePlanning.Ptr())
 	}
 
 	if w, err := applyTopicAssigneeMatrix(ctx, topic, assignee); err != nil {

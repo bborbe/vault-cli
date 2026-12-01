@@ -57,7 +57,11 @@ type goalWorkOnOperation struct {
 }
 
 // Execute marks a goal as in_progress, assigns it, and starts or resumes a Claude session.
-// Unlike task work-on, goals have no daily-note update and no phase advancement.
+// Unlike task work-on, goals have no daily-note update. The only phase it moves is the
+// entry out of the approval inbox: an operator-flagged `todo` goal advances to
+// `planning`, with no approved_by / approved_at write — the flag is the approval
+// (operator ruling 2026-11-15). An unflagged `todo` goal is left where it is, exactly
+// as before; this verb has never refused a row and does not start now.
 func (g *goalWorkOnOperation) Execute(
 	ctx context.Context,
 	vaultPath string,
@@ -92,6 +96,11 @@ func (g *goalWorkOnOperation) Execute(
 			"set goal status",
 		)
 	}
+
+	// The approval inbox: an operator-flagged goal is already approved, so it enters
+	// planning here and nothing writes approved_by / approved_at. An unflagged row is
+	// left untouched — `goal approve` stays its only way out.
+	advanceFlaggedGoalPhaseIfEntering(goal)
 
 	if w := applyGoalAssigneeMatrix(goal, assignee); w != "" {
 		warnings = append(warnings, w)
@@ -145,6 +154,25 @@ func (g *goalWorkOnOperation) Execute(
 		Warnings:  warnings,
 		SessionID: sessionID,
 	}, nil
+}
+
+// advanceFlaggedGoalPhaseIfEntering moves an operator-flagged goal out of the
+// approval inbox, and only that.
+//
+// An operator-set flag IS the approval (operator ruling 2026-11-15), so a `todo`
+// goal carrying one enters `planning` with no `approved_by` / `approved_at` write —
+// the same contract `task work-on` has honoured since that ruling. Every other row
+// is left exactly where it is: an unflagged `todo` goal still leaves only through
+// `goal approve`, and a goal past `planning` is never moved.
+func advanceFlaggedGoalPhaseIfEntering(goal *domain.Goal) {
+	phase := goal.Phase()
+	if phase == nil || *phase != domain.GoalPhaseTodo {
+		return
+	}
+	if !operatorFlagAdmits(goal.Get("flag"), goal.GetString("flag_set_by")) {
+		return
+	}
+	goal.SetPhase(domain.GoalPhasePlanning.Ptr())
 }
 
 // applyGoalAssigneeMatrix updates the goal's assignee per the blank/equal/different rule

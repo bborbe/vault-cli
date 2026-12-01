@@ -609,11 +609,22 @@ func appendTaskToDaily(lines []string, taskName string) []string {
 // string under yaml.v3 and is refused here while the supervisor admits it — that
 // residual fails safe (work-on refuses, nothing is written).
 func isOperatorFlagged(task *domain.Task) bool {
-	flag, ok := task.Get("flag").(bool)
+	return operatorFlagAdmits(task.Get("flag"), task.GetString("flag_set_by"))
+}
+
+// operatorFlagAdmits reports whether a page's `flag` + `flag_set_by` pair is the
+// operator's own approval record. Shared by the task, goal and topic entry paths so
+// the three cannot disagree about what a flag means — the rule has one home, and
+// every reader calls it rather than re-deriving the pair.
+//
+// `legacy` is the marker the pre-field rows were converted to on 2026-09-30; it is
+// an operator row. Anything else, an absent field included, admits nothing.
+func operatorFlagAdmits(flagValue any, setBy string) bool {
+	flag, ok := flagValue.(bool)
 	if !ok || !flag {
 		return false
 	}
-	switch task.GetString("flag_set_by") {
+	switch setBy {
 	case "operator", "legacy":
 		return true
 	default:

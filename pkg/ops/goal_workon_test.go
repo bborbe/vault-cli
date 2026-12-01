@@ -786,4 +786,54 @@ body
 			Expect(spawned).To(Equal(0))
 		})
 	})
+
+	Context("when the goal is operator-flagged in the approval inbox", func() {
+		BeforeEach(func() {
+			goal = domain.NewGoal(
+				map[string]any{
+					"status":      "in_progress",
+					"phase":       "todo",
+					"flag":        true,
+					"flag_set_by": "operator",
+				},
+				domain.FileMetadata{Name: goalName, FilePath: "/path/to/vault/Goals/my-goal.md"},
+				domain.Content(""),
+			)
+			mockGoalStorage.FindGoalByNameReturns(goal, nil)
+		})
+
+		It("moves the goal to planning", func() {
+			Expect(err).To(BeNil())
+			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
+			Expect(writtenGoal.Phase()).To(Equal(domain.GoalPhasePlanning.Ptr()))
+		})
+
+		It("writes no approval record — the flag is the approval", func() {
+			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
+			Expect(writtenGoal.Get("approved_at")).To(BeNil())
+			Expect(writtenGoal.Get("approved_by")).To(BeNil())
+		})
+	})
+
+	Context("when the goal is flagged by an agent", func() {
+		BeforeEach(func() {
+			goal = domain.NewGoal(
+				map[string]any{
+					"status":      "in_progress",
+					"phase":       "todo",
+					"flag":        true,
+					"flag_set_by": "agent",
+				},
+				domain.FileMetadata{Name: goalName, FilePath: "/path/to/vault/Goals/my-goal.md"},
+				domain.Content(""),
+			)
+			mockGoalStorage.FindGoalByNameReturns(goal, nil)
+		})
+
+		It("leaves the goal in the inbox — an agent-set flag approves nothing", func() {
+			Expect(err).To(BeNil())
+			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
+			Expect(writtenGoal.Phase()).To(Equal(domain.GoalPhaseTodo.Ptr()))
+		})
+	})
 })

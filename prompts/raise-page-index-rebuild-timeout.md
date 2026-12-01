@@ -11,7 +11,7 @@ created: "2026-11-20T21:32:00Z"
 - The rebuild cap is raised to ten minutes, long enough for the large vault to finish.
 - Small vaults are unaffected: a fast rebuild never approaches either cap.
 - The architecture doc that states the current two-minute bound is updated to match.
-- No other behaviour changes; the two places that consume the cap keep using it unchanged.
+- The two places that consume the cap keep using it unchanged. The documented worst-case staleness bound rises with the cap (from about 3 minutes to about 11 minutes); nothing else changes.
 </summary>
 
 <objective>
@@ -30,7 +30,7 @@ Read first, in this order:
 <requirements>
 1. Raise `const rebuildTimeout` from `2 * time.Minute` to `10 * time.Minute` and update its doc comment to explain the large-vault page snapshot.
 2. Update `docs/page-index.md` § Staleness bounds: change the stated bound from two minutes to ten minutes, keeping the "rescan interval plus that timeout" sentence correct.
-3. Create a `## Unreleased` section in `CHANGELOG.md` below the preamble and above `## v0.200.0`, and add one bullet describing the raised rebuild timeout.
+3. Create a `## Unreleased` section in `CHANGELOG.md` directly below the preamble block (the `All notable changes…` line and the three `* MAJOR / MINOR / PATCH` lines) and above the newest `## vX.Y.Z` section — currently `## v0.203.0`, but re-read the file and use whatever heading is on top when you execute. Add one bullet containing the words "rebuild timeout" describing the raised cap.
 </requirements>
 
 <constraints>
@@ -38,7 +38,7 @@ Read first, in this order:
 - Do NOT make the timeout configurable — a higher constant is the whole change.
 - Do NOT hand-bump the four version strings and do NOT create a tag — `autoRelease` owns them.
 - Do NOT commit.
-- No new test: the change alters no code path (the constant is read at two existing call sites), so there is nothing new to cover.
+- No new test: the change is a value-only change to one constant (no code path, no boundary/validator/serialization), and no existing test asserts the old value (verified: no test in `pkg/index` references `rebuildTimeout`). If the `docs/dod.md` validation pass asks for a test of the changed behaviour, report this reasoning rather than adding a constant-equality test, which would prove nothing.
 - `specs/in-progress/068-pkg-index-metadata-page-index.md` still states the two-minute bound; updating that in-progress spec is out of scope for this prompt.
 </constraints>
 

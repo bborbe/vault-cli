@@ -18,8 +18,10 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bborbe/errors"
+	libtime "github.com/bborbe/time"
 )
 
 // pageLimit is the history page size requested from the store. A full page
@@ -32,6 +34,56 @@ const pageLimit = 1000
 // pkg/delivery-attempt.go for the authoritative value set.
 const deliveredStatus = "delivered"
 
+const (
+	// DeliveryBound is how long after an answer was stored a delivery arm is still
+	// expected to reach the session. It mirrors attention-controller's
+	// AttentionDeliveryBound (itself an alias of AttentionDeliveryRetryBackoff);
+	// past it, a never_attempted or held answer is treated as one no arm will reach.
+	// Pinned by a test so cross-repo drift is caught.
+	DeliveryBound = 5 * time.Minute
+
+	// answeredScanLimit caps how many of a session's most recent answered items the
+	// status-aware read inspects. Each answered item costs one GET /attempt and
+	// there is no batch endpoint, so the walk is bounded rather than exhaustive.
+	answeredScanLimit = 20
+)
+
+// DeliveryStatus is the derived delivery status of an attention item's attempt,
+// as returned by GET /api/1.0/attention/{item_id}/attempt.
+type DeliveryStatus string
+
+const (
+	// DeliveryStatusDelivered means an arm carried the answer to the session.
+	DeliveryStatusDelivered DeliveryStatus = deliveredStatus
+	// DeliveryStatusFailed means an arm ran and gave up: the operator's cue that
+	// the answer did not arrive.
+	DeliveryStatusFailed DeliveryStatus = "failed"
+	// DeliveryStatusHeld means an arm saw the gate and deliberately declined.
+	DeliveryStatusHeld DeliveryStatus = "held"
+	// DeliveryStatusRetrying means an arm ran and could not reach the session yet
+	// but is still trying; it is not a failure.
+	DeliveryStatusRetrying DeliveryStatus = "retrying"
+	// DeliveryStatusNeverAttempted means no arm ever looked at the item.
+	DeliveryStatusNeverAttempted DeliveryStatus = "never_attempted"
+	// DeliveryStatusPreTrailUnknown means the item predates the delivery trail, so
+	// its fate is unknown — not known lost.
+	DeliveryStatusPreTrailUnknown DeliveryStatus = "pre_trail_unknown"
+)
+
+// ItemState is the attention item's lifecycle state, as carried by the history wire.
+type ItemState string
+
+const (
+	// ItemStateOpen is a card awaiting an answer.
+	ItemStateOpen ItemState = "open"
+	// ItemStateAwaitingEvidence is a card whose answer is still being completed.
+	ItemStateAwaitingEvidence ItemState = "awaiting_evidence"
+	// ItemStateAnswered is a card carrying an answer.
+	ItemStateAnswered ItemState = "answered"
+	// ItemStateClosed is a card that was closed.
+	ItemStateClosed ItemState = "closed"
+)
+
 // StoredAnswer is an answer that was stored against a task's session but never
 // delivered to that session.
 type StoredAnswer struct {
@@ -41,11 +93,38 @@ type StoredAnswer struct {
 	Answer string
 }
 
+// AnsweredItem is one answered attention item for a session, with the delivery
+// status and timing the caller needs to decide whether any delivery arm will
+// reach the session that asked.
+type AnsweredItem struct {
+	// ItemID identifies the attention item.
+	ItemID string
+	// Answer is the answer text, already formatted for display. It is used to
+	// skip answerless cards; callers need not print it.
+	Answer string
+	// Status is the delivery status the store derives for the item.
+	Status DeliveryStatus
+	// AnsweredAt is when the answer was recorded. Nil when the store carries no
+	// answered_at.
+	AnsweredAt *libtime.DateTime
+	// State is the item's card state.
+	State ItemState
+}
+
 // StoredAnswerReader finds an unconsumed stored answer for a session.
 //
 // It returns (nil, nil) when the session has no undelivered answered item.
 type StoredAnswerReader interface {
 	FindUnconsumed(ctx context.Context, sessionID string) (*StoredAnswer, error)
+
+	// FindAnswered returns the session's most recent answered items (up to
+	// answeredScanLimit), each with its delivery status, answer time and card state.
+	//
+	// It is deliberately not FindUnconsumed: that read answers "is there an answer to
+	// inject", which must stay untouched, while this one answers "will any delivery
+	// arm reach this answer". Items that carry no answer text are skipped, matching
+	// FindUnconsumed.
+	FindAnswered(ctx context.Context, sessionID string) ([]AnsweredItem, error)
 }
 
 // NewHTTPStoredAnswerReader creates a reader backed by the attention store at
@@ -75,10 +154,12 @@ type answer struct {
 // item is the wire shape of one attention history element. Only the fields this
 // reader needs are decoded.
 type item struct {
-	ItemID     string   `json:"item_id"`
-	ProducerID string   `json:"producer_id"`
-	Answer     answer   `json:"answer"`
-	Answers    []answer `json:"answers"`
+	ItemID     string            `json:"item_id"`
+	ProducerID string            `json:"producer_id"`
+	Answer     answer            `json:"answer"`
+	Answers    []answer          `json:"answers"`
+	State      ItemState         `json:"state"`
+	AnsweredAt *libtime.DateTime `json:"answered_at,omitempty"`
 }
 
 // deliveryReport is the wire shape of the per-item delivery attempt endpoint.
@@ -155,6 +236,82 @@ func (r *httpStoredAnswerReader) firstUnconsumed(
 	return nil, nil
 }
 
+// FindAnswered walks the store's history for sessionID and returns the most
+// recent answered items, each with its delivery status, answer time and card
+// state.
+func (r *httpStoredAnswerReader) FindAnswered(
+	ctx context.Context,
+	sessionID string,
+) ([]AnsweredItem, error) {
+	offset := 0
+	var result []AnsweredItem
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, errors.Wrap(ctx, ctx.Err(), "context cancelled reading attention history")
+		default:
+		}
+
+		page, err := r.fetchHistory(ctx, sessionID, offset)
+		if err != nil {
+			return nil, err
+		}
+
+		var done bool
+		result, done, err = r.collectAnswered(ctx, page, sessionID, result)
+		if err != nil {
+			return nil, err
+		}
+		if done || len(page) < pageLimit {
+			return result, nil
+		}
+		offset += len(page)
+	}
+}
+
+// collectAnswered appends answered items from page to result, reading each
+// item's delivery status. It reports done once the scan limit is reached.
+func (r *httpStoredAnswerReader) collectAnswered(
+	ctx context.Context,
+	page []item,
+	sessionID string,
+	result []AnsweredItem,
+) ([]AnsweredItem, bool, error) {
+	for _, it := range page {
+		select {
+		case <-ctx.Done():
+			return nil, false, errors.Wrap(ctx, ctx.Err(), "context cancelled reading attention history")
+		default:
+		}
+
+		if it.ProducerID != sessionID {
+			continue
+		}
+		text := it.answerText()
+		if text == "" {
+			continue
+		}
+		status, found, err := r.deliveryStatusOf(ctx, it.ItemID)
+		if err != nil {
+			return nil, false, err
+		}
+		if !found {
+			continue
+		}
+		result = append(result, AnsweredItem{
+			ItemID:     it.ItemID,
+			Answer:     text,
+			Status:     status,
+			AnsweredAt: it.AnsweredAt,
+			State:      it.State,
+		})
+		if len(result) >= answeredScanLimit {
+			return result, true, nil
+		}
+	}
+	return result, false, nil
+}
+
 // fetchHistory GETs one page of the store's history.
 func (r *httpStoredAnswerReader) fetchHistory(
 	ctx context.Context,
@@ -197,23 +354,39 @@ func (r *httpStoredAnswerReader) fetchHistory(
 // reached the session. A 404 means the item vanished between the two reads; it
 // is treated as undelivered rather than as an error.
 func (r *httpStoredAnswerReader) isDelivered(ctx context.Context, itemID string) (bool, error) {
+	status, found, err := r.deliveryStatusOf(ctx, itemID)
+	if err != nil {
+		return false, err
+	}
+	if !found {
+		return false, nil
+	}
+	return status == DeliveryStatusDelivered, nil
+}
+
+// deliveryStatusOf reads one item's derived delivery status. The second return is
+// false when the item vanished (404); that is not an error.
+func (r *httpStoredAnswerReader) deliveryStatusOf(
+	ctx context.Context,
+	itemID string,
+) (DeliveryStatus, bool, error) {
 	attemptURL := r.baseURL + "/api/1.0/attention/" + url.PathEscape(itemID) + "/attempt"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, attemptURL, nil)
 	if err != nil {
-		return false, errors.Wrap(ctx, err, "create attention attempt request")
+		return "", false, errors.Wrap(ctx, err, "create attention attempt request")
 	}
 
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return false, errors.Wrap(ctx, err, "get attention delivery attempt")
+		return "", false, errors.Wrap(ctx, err, "get attention delivery attempt")
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return false, nil
+		return "", false, nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return false, errors.Errorf(
+		return "", false, errors.Errorf(
 			ctx,
 			"attention attempt returned status %d",
 			resp.StatusCode,
@@ -222,9 +395,9 @@ func (r *httpStoredAnswerReader) isDelivered(ctx context.Context, itemID string)
 
 	var report deliveryReport
 	if err := json.NewDecoder(resp.Body).Decode(&report); err != nil {
-		return false, errors.Wrap(ctx, err, "decode attention delivery attempt")
+		return "", false, errors.Wrap(ctx, err, "decode attention delivery attempt")
 	}
-	return report.Status == deliveredStatus, nil
+	return DeliveryStatus(report.Status), true, nil
 }
 
 // answerText returns the display text for an item, or "" when it carries no

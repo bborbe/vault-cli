@@ -157,7 +157,87 @@ func (w *workOnOperation) Execute(
 		return w.resumeInteractive(ctx, vault, task, vaultName, sessionDir, sessionID, warnings, resumer)
 	}
 
+	if !isInteractive {
+		warnings = w.appendDeliveryNotices(ctx, sessionID, warnings)
+	}
+
 	return successResult(task, vaultName, warnings, sessionID), nil
+}
+
+// appendDeliveryNotices reports any stored answer that no delivery arm will reach.
+//
+// Best-effort on purpose: a store outage must never turn work-on into a failure, so
+// a read error is recorded as a warning and the run continues. The check reads the
+// current status once — it never polls or waits for delivery.
+func (w *workOnOperation) appendDeliveryNotices(
+	ctx context.Context,
+	sessionID string,
+	warnings []string,
+) []string {
+	if w.answerReader == nil || sessionID == "" {
+		return warnings
+	}
+	items, err := w.answerReader.FindAnswered(ctx, sessionID)
+	if err != nil {
+		warning := fmt.Sprintf("failed to read stored answer: %v", err)
+		slog.Warn("workon warning", "warning", warning)
+		return append(warnings, warning)
+	}
+	for _, notice := range deliveryNotices(items, w.currentDateTime.Now()) {
+		slog.Warn("workon warning", "warning", notice)
+		warnings = append(warnings, notice)
+	}
+	return warnings
+}
+
+// deliveryNotices returns one warning per answered item that no delivery arm will
+// reach: a failed attempt, or a never_attempted / held item past the delivery bound.
+// Delivered, retrying and pre_trail_unknown items are silent — retrying is the
+// normal state for ~2s before the watcher delivers, and pre_trail_unknown is
+// unknown fate, not known loss.
+func deliveryNotices(items []attention.AnsweredItem, now libtime.DateTime) []string {
+	notices := make([]string, 0, len(items))
+	for _, item := range items {
+		if !answerWillBeLost(item, now) {
+			continue
+		}
+		notices = append(notices, fmt.Sprintf(
+			"stored answer %s was not delivered (delivery status %s): the session that asked will not see it — the task may re-ask the question",
+			item.ItemID, item.Status,
+		))
+	}
+	return notices
+}
+
+// answerWillBeLost reports whether the item's stored delivery state says no arm
+// will reach the session.
+//
+// held is reported only outside the pre-answer window: the store writes held both
+// on an open gate an arm declined and as a close backfill on an answered card, and
+// deriveDeliveryReport does not compare answered_at, so a card answered a moment
+// ago also reads held.
+func answerWillBeLost(item attention.AnsweredItem, now libtime.DateTime) bool {
+	switch item.Status {
+	case attention.DeliveryStatusFailed:
+		return true
+	case attention.DeliveryStatusNeverAttempted:
+		return answeredPastBound(item.AnsweredAt, now)
+	case attention.DeliveryStatusHeld:
+		return item.State == attention.ItemStateClosed ||
+			answeredPastBound(item.AnsweredAt, now)
+	default:
+		return false
+	}
+}
+
+// answeredPastBound reports whether the answer was recorded longer than
+// attention.DeliveryBound ago. A missing or zero timestamp is not "past": with no
+// time to bound against, staying silent is the safe answer.
+func answeredPastBound(answeredAt *libtime.DateTime, now libtime.DateTime) bool {
+	if answeredAt == nil || answeredAt.Time().IsZero() {
+		return false
+	}
+	return now.Sub(*answeredAt).Duration() > attention.DeliveryBound
 }
 
 // resolveSessionTargets resolves the task's launcher and returns the

@@ -379,4 +379,225 @@ var _ = Describe("HTTPStoredAnswerReader", func() {
 			Expect(found).To(BeNil())
 		})
 	})
+
+	Context("FindAnswered", func() {
+		It("decodes status, answered_at and state", func() {
+			store, server = newTestStore(
+				func(_ int) []byte {
+					return mustJSON([]any{map[string]any{
+						"item_id":     "item-1",
+						"producer_id": sessionID,
+						"state":       "awaiting_evidence",
+						"answered_at": "2026-03-03T11:55:00Z",
+						"answer":      map[string]any{"value": "Use the blue option"},
+					}})
+				},
+				func(_ string) (int, []byte) {
+					return http.StatusOK, []byte(`{"item_id":"item-1","status":"failed"}`)
+				},
+			)
+			reader = newReader(server)
+
+			items, err := reader.FindAnswered(ctx, sessionID)
+			Expect(err).To(BeNil())
+			Expect(items).To(HaveLen(1))
+			Expect(items[0].ItemID).To(Equal("item-1"))
+			Expect(items[0].Answer).To(Equal("Use the blue option"))
+			Expect(items[0].Status).To(Equal(attention.DeliveryStatusFailed))
+			Expect(items[0].State).To(Equal(attention.ItemStateAwaitingEvidence))
+			Expect(items[0].AnsweredAt).NotTo(BeNil())
+			Expect(items[0].AnsweredAt.Time()).
+				To(Equal(time.Date(2026, 3, 3, 11, 55, 0, 0, time.UTC)))
+		})
+
+		It("returns an empty result for an empty history", func() {
+			store, server = newTestStore(
+				func(_ int) []byte { return []byte(`[]`) },
+				func(_ string) (int, []byte) {
+					return http.StatusOK, []byte(neverBody)
+				},
+			)
+			reader = newReader(server)
+
+			items, err := reader.FindAnswered(ctx, sessionID)
+			Expect(err).To(BeNil())
+			Expect(items).To(BeEmpty())
+			Expect(store.attemptPaths).To(BeEmpty())
+		})
+
+		It("skips an answerless item and never reads its attempt", func() {
+			store, server = newTestStore(
+				func(_ int) []byte {
+					return mustJSON([]any{map[string]any{
+						"item_id":     "item-1",
+						"producer_id": sessionID,
+						"state":       "open",
+					}})
+				},
+				func(_ string) (int, []byte) {
+					return http.StatusOK, []byte(neverBody)
+				},
+			)
+			reader = newReader(server)
+
+			items, err := reader.FindAnswered(ctx, sessionID)
+			Expect(err).To(BeNil())
+			Expect(items).To(BeEmpty())
+			Expect(store.attemptPaths).To(BeEmpty())
+		})
+
+		It("skips another session's item and never reads its attempt", func() {
+			store, server = newTestStore(
+				func(_ int) []byte {
+					return mustJSON([]any{map[string]any{
+						"item_id":     "item-9",
+						"producer_id": "other-session",
+						"state":       "answered",
+						"answer":      map[string]any{"value": "not yours"},
+					}})
+				},
+				func(_ string) (int, []byte) {
+					return http.StatusOK, []byte(neverBody)
+				},
+			)
+			reader = newReader(server)
+
+			items, err := reader.FindAnswered(ctx, sessionID)
+			Expect(err).To(BeNil())
+			Expect(items).To(BeEmpty())
+			Expect(store.attemptPaths).To(BeEmpty())
+		})
+
+		It("skips an item whose attempt read returns 404", func() {
+			store, server = newTestStore(
+				func(_ int) []byte {
+					return mustJSON([]any{map[string]any{
+						"item_id":     "item-1",
+						"producer_id": sessionID,
+						"state":       "answered",
+						"answer":      map[string]any{"value": "gone"},
+					}})
+				},
+				func(_ string) (int, []byte) {
+					return http.StatusNotFound, []byte(`{"error":"not found"}`)
+				},
+			)
+			reader = newReader(server)
+
+			items, err := reader.FindAnswered(ctx, sessionID)
+			Expect(err).To(BeNil())
+			Expect(items).To(BeEmpty())
+			Expect(store.attemptPaths).To(HaveLen(1))
+		})
+
+		// The status value set is sourced from the attention-controller's
+		// pkg/delivery-attempt.go. When a new status is added there, extend this
+		// table — it pins the constants to the strings the store emits.
+		DescribeTable("delivery status mapping",
+			func(status string, want attention.DeliveryStatus) {
+				store, server = newTestStore(
+					func(_ int) []byte {
+						return mustJSON([]any{map[string]any{
+							"item_id":     "item-1",
+							"producer_id": sessionID,
+							"state":       "answered",
+							"answer":      map[string]any{"value": "answer text"},
+						}})
+					},
+					func(_ string) (int, []byte) {
+						return http.StatusOK, []byte(
+							fmt.Sprintf(`{"item_id":"item-1","status":%q}`, status),
+						)
+					},
+				)
+				reader = newReader(server)
+
+				items, err := reader.FindAnswered(ctx, sessionID)
+				Expect(err).To(BeNil())
+				Expect(items).To(HaveLen(1))
+				Expect(items[0].Status).To(Equal(want))
+			},
+			Entry("delivered", "delivered", attention.DeliveryStatusDelivered),
+			Entry("failed", "failed", attention.DeliveryStatusFailed),
+			Entry("held", "held", attention.DeliveryStatusHeld),
+			Entry("retrying", "retrying", attention.DeliveryStatusRetrying),
+			Entry("never_attempted", "never_attempted", attention.DeliveryStatusNeverAttempted),
+			Entry("pre_trail_unknown", "pre_trail_unknown", attention.DeliveryStatusPreTrailUnknown),
+		)
+
+		// This table pins the ItemState constants to the strings the store emits.
+		// Do not delete it as redundant: the consumer builds State from the
+		// constants, so a one-character typo compiles, passes every other test,
+		// and silently disables a rule that compares against the wire value.
+		DescribeTable("state mapping",
+			func(state string, want attention.ItemState) {
+				store, server = newTestStore(
+					func(_ int) []byte {
+						return mustJSON([]any{map[string]any{
+							"item_id":     "item-1",
+							"producer_id": sessionID,
+							"state":       state,
+							"answer":      map[string]any{"value": "answer"},
+						}})
+					},
+					func(_ string) (int, []byte) {
+						return http.StatusOK, []byte(neverBody)
+					},
+				)
+				reader = newReader(server)
+
+				items, err := reader.FindAnswered(ctx, sessionID)
+				Expect(err).To(BeNil())
+				Expect(items).To(HaveLen(1))
+				Expect(items[0].State).To(Equal(want))
+			},
+			Entry("open", "open", attention.ItemStateOpen),
+			Entry("awaiting_evidence", "awaiting_evidence", attention.ItemStateAwaitingEvidence),
+			Entry("answered", "answered", attention.ItemStateAnswered),
+			Entry("closed", "closed", attention.ItemStateClosed),
+		)
+
+		It("bounds the scan to 20 answered items", func() {
+			store, server = newTestStore(
+				func(_ int) []byte {
+					items := make([]any, 0, 25)
+					for i := 0; i < 25; i++ {
+						items = append(items, map[string]any{
+							"item_id":     fmt.Sprintf("item-%d", i),
+							"producer_id": sessionID,
+							"state":       "answered",
+							"answer":      map[string]any{"value": "answer"},
+						})
+					}
+					return mustJSON(items)
+				},
+				func(_ string) (int, []byte) {
+					return http.StatusOK, []byte(`{"status":"never_attempted"}`)
+				},
+			)
+			reader = newReader(server)
+
+			items, err := reader.FindAnswered(ctx, sessionID)
+			Expect(err).To(BeNil())
+			Expect(items).To(HaveLen(20))
+			Expect(items[0].ItemID).To(Equal("item-0"))
+			Expect(store.attemptPaths).To(HaveLen(20))
+		})
+
+		It("returns a wrapped error when the history request fails", func() {
+			server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+			reader = newReader(server)
+
+			items, err := reader.FindAnswered(ctx, sessionID)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("attention history returned status 500"))
+			Expect(items).To(BeNil())
+		})
+
+		It("pins the delivery bound", func() {
+			Expect(attention.DeliveryBound).To(Equal(5 * time.Minute))
+		})
+	})
 })

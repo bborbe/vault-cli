@@ -350,27 +350,106 @@ func (c *configLoader) Load(ctx context.Context) (*Config, error) {
 	return &config, nil
 }
 
+// expandHome expands a leading ~ in p to the current user's home directory.
+// A path without a leading ~ is returned unchanged.
+func expandHome(ctx context.Context, p string) (string, error) {
+	if len(p) == 0 || p[0] != '~' {
+		return p, nil
+	}
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return "", errors.Wrap(ctx, err, "get home directory")
+	}
+	return filepath.Join(homeDir, p[1:]), nil
+}
+
+// isPathLike reports whether arg names a filesystem path rather than a vault
+// registry name. A plain name such as "personal" is not path-like.
+func isPathLike(arg string) bool {
+	if arg == "." || arg == ".." || arg == "~" {
+		return true
+	}
+	return strings.ContainsAny(arg, `/\`)
+}
+
+// resolvePathForCompare returns a cleaned absolute path for comparison,
+// resolving symlinks when the path exists. When the path does not exist it
+// falls back to the cleaned form so an unknown path still reaches the
+// not-found error instead of aborting.
+func resolvePathForCompare(p string) string {
+	cleaned := filepath.Clean(p)
+	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil {
+		return filepath.Clean(resolved)
+	}
+	return cleaned
+}
+
+// findVaultByPath returns the single registered vault whose configured Path
+// names the given filesystem path. It fails when no vault matches and when
+// more than one does.
+func findVaultByPath(ctx context.Context, config *Config, arg string) (*Vault, error) {
+	expandedArg, err := expandHome(ctx, arg)
+	if err != nil {
+		return nil, err
+	}
+	absArg, err := filepath.Abs(expandedArg)
+	if err != nil {
+		return nil, errors.Wrapf(ctx, err, "resolve vault path %s", arg)
+	}
+	argPath := resolvePathForCompare(absArg)
+
+	matches := make([]*Vault, 0, 1)
+	for key := range config.Vaults {
+		vault := config.Vaults[key]
+		expanded, err := expandHome(ctx, vault.Path)
+		if err != nil {
+			return nil, err
+		}
+		absVaultPath, err := filepath.Abs(expanded)
+		if err != nil {
+			return nil, errors.Wrapf(ctx, err, "resolve vault path %s", vault.Path)
+		}
+		if strings.EqualFold(argPath, resolvePathForCompare(absVaultPath)) {
+			v := vault
+			matches = append(matches, &v)
+		}
+	}
+
+	switch len(matches) {
+	case 1:
+		return matches[0], nil
+	case 0:
+		return nil, errors.Errorf(ctx, "vault not found: %s", arg)
+	default:
+		names := make([]string, 0, len(matches))
+		for _, match := range matches {
+			names = append(names, match.Name)
+		}
+		return nil, errors.Errorf(
+			ctx,
+			"vault path %s is ambiguous: matches %s",
+			arg,
+			strings.Join(names, ", "),
+		)
+	}
+}
+
 // expandVaultPaths expands home directory references and resolves template paths in a vault copy.
 // It does not mutate the input vault.
 func expandVaultPaths(ctx context.Context, vault *Vault) (*Vault, error) {
 	result := *vault
 
-	// Expand home directory if path starts with ~
-	if len(result.Path) > 0 && result.Path[0] == '~' {
-		homeDir, err := os.UserHomeDir()
-		if err != nil {
-			return nil, errors.Wrap(ctx, err, "get home directory")
-		}
-		result.Path = filepath.Join(homeDir, result.Path[1:])
+	path, err := expandHome(ctx, result.Path)
+	if err != nil {
+		return nil, err
 	}
+	result.Path = path
 
-	if len(result.SessionProjectDir) > 0 && result.SessionProjectDir[0] == '~' {
-		homeDir, err := os.UserHomeDir()
-		if err != nil {
-			return nil, errors.Wrap(ctx, err, "get home directory")
-		}
-		result.SessionProjectDir = filepath.Join(homeDir, result.SessionProjectDir[1:])
+	sessionProjectDir, err := expandHome(ctx, result.SessionProjectDir)
+	if err != nil {
+		return nil, err
 	}
+	result.SessionProjectDir = sessionProjectDir
 
 	templateFields := []*string{
 		&result.TaskTemplate,
@@ -401,15 +480,23 @@ func (c *configLoader) GetVault(ctx context.Context, vaultName string) (*Vault, 
 	if vaultName == "" {
 		vaultName = config.DefaultVault
 	}
-	vaultName = strings.ToLower(vaultName)
 
-	// Look up vault
-	vault, ok := config.Vaults[vaultName]
-	if !ok {
-		return nil, errors.Errorf(ctx, "vault not found: %s", vaultName)
+	var vault *Vault
+	if isPathLike(vaultName) {
+		vault, err = findVaultByPath(ctx, config, vaultName)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		// Look up by registry name
+		found, ok := config.Vaults[strings.ToLower(vaultName)]
+		if !ok {
+			return nil, errors.Errorf(ctx, "vault not found: %s", vaultName)
+		}
+		vault = &found
 	}
 
-	return expandVaultPaths(ctx, &vault)
+	return expandVaultPaths(ctx, vault)
 }
 
 // GetAllVaults returns all configured vaults with expanded paths.

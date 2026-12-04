@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.203.3
 
 - fix: **`--vault` now accepts a registered vault's filesystem path, not only its registry name.** `GetVault` lower-cased its argument and looked it up in the name-keyed `Config.Vaults` map, so an absolute path never matched and every command resolved through it failed with `vault not found` — which made the supervisor's goal and topic closure steps, which pass the vault root on every tick, a silent no-op fleet-wide. A path-like argument (containing `/` or `\`, or `.` / `..` / `~`) is now matched against each registered `Vault.Path` after `~` expansion, `filepath.Abs` and cleaning; symlinks are resolved when the path exists, with a cleaned fallback so a genuinely unknown path still reports `vault not found` using the argument as typed. Plain names keep the unchanged lower-cased map lookup. A path matching more than one registered vault fails as ambiguous rather than silently picking one. The leading-`~` expansion moved to a shared `expandHome` helper used by `expandVaultPaths`, the matcher and the `SessionProjectDir` expansion. Change set: `pkg/config/config.go`, `pkg/config/config_test.go`, `CHANGELOG.md`.
 

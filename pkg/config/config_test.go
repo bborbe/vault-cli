@@ -8,6 +8,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -382,6 +383,129 @@ vaults:
 				vault, err := loader.GetVault(ctx, "")
 				Expect(err).To(BeNil())
 				Expect(vault.Name).To(Equal("work"))
+			})
+		})
+
+		Context("absolute path matching a configured vault path", func() {
+			BeforeEach(func() {
+				configData := "vaults:\n  main:\n    name: main\n    path: " + tempDir + "\n"
+				err := os.WriteFile(configPath, []byte(configData), 0600)
+				Expect(err).To(BeNil())
+				loader = config.NewLoader(configPath)
+			})
+
+			It("resolves the vault by path", func() {
+				vault, err := loader.GetVault(ctx, tempDir)
+				Expect(err).To(BeNil())
+				Expect(vault.Name).To(Equal("main"))
+				Expect(vault.Path).To(Equal(tempDir))
+			})
+		})
+
+		Context("path with trailing separator and .. segment", func() {
+			BeforeEach(func() {
+				configData := "vaults:\n  main:\n    name: main\n    path: " + tempDir + "\n"
+				err := os.WriteFile(configPath, []byte(configData), 0600)
+				Expect(err).To(BeNil())
+				loader = config.NewLoader(configPath)
+			})
+
+			It("resolves after cleaning", func() {
+				arg := tempDir + string(os.PathSeparator) + "nonexistent" +
+					string(os.PathSeparator) + ".." + string(os.PathSeparator)
+				vault, err := loader.GetVault(ctx, arg)
+				Expect(err).To(BeNil())
+				Expect(vault.Name).To(Equal("main"))
+			})
+		})
+
+		Context("symlink to the configured path", func() {
+			BeforeEach(func() {
+				configData := "vaults:\n  main:\n    name: main\n    path: " + tempDir + "\n"
+				err := os.WriteFile(configPath, []byte(configData), 0600)
+				Expect(err).To(BeNil())
+				loader = config.NewLoader(configPath)
+			})
+
+			It("resolves the symlinked path", func() {
+				linkPath := filepath.Join(tempDir, "link")
+				if err := os.Symlink(tempDir, linkPath); err != nil {
+					Skip("symlinks not supported: " + err.Error())
+				}
+				vault, err := loader.GetVault(ctx, linkPath)
+				Expect(err).To(BeNil())
+				Expect(vault.Name).To(Equal("main"))
+			})
+		})
+
+		Context("home-relative path", func() {
+			BeforeEach(func() {
+				GinkgoT().Setenv("HOME", tempDir)
+				configData := "vaults:\n  main:\n    name: main\n    path: ~/vaultdir\n"
+				err := os.WriteFile(configPath, []byte(configData), 0600)
+				Expect(err).To(BeNil())
+				loader = config.NewLoader(configPath)
+			})
+
+			It("resolves the home-relative argument", func() {
+				vault, err := loader.GetVault(ctx, "~/vaultdir")
+				Expect(err).To(BeNil())
+				Expect(vault.Name).To(Equal("main"))
+				Expect(vault.Path).To(Equal(filepath.Join(tempDir, "vaultdir")))
+			})
+		})
+
+		Context("path differing only in case", func() {
+			BeforeEach(func() {
+				resolved, err := filepath.EvalSymlinks(tempDir)
+				Expect(err).To(BeNil())
+				configData := "vaults:\n  main:\n    name: main\n    path: " + resolved + "\n"
+				err = os.WriteFile(configPath, []byte(configData), 0600)
+				Expect(err).To(BeNil())
+				loader = config.NewLoader(configPath)
+			})
+
+			It("resolves the case-variant path", func() {
+				resolved, err := filepath.EvalSymlinks(tempDir)
+				Expect(err).To(BeNil())
+				vault, err := loader.GetVault(ctx, strings.ToUpper(resolved))
+				Expect(err).To(BeNil())
+				Expect(vault.Name).To(Equal("main"))
+			})
+		})
+
+		Context("two vaults resolving to the same path", func() {
+			BeforeEach(func() {
+				configData := "vaults:\n  one:\n    name: one\n    path: " + tempDir +
+					"\n  two:\n    name: two\n    path: " + tempDir + "\n"
+				err := os.WriteFile(configPath, []byte(configData), 0600)
+				Expect(err).To(BeNil())
+				loader = config.NewLoader(configPath)
+			})
+
+			It("returns an ambiguity error naming the argument", func() {
+				vault, err := loader.GetVault(ctx, tempDir)
+				Expect(err).NotTo(BeNil())
+				Expect(vault).To(BeNil())
+				Expect(err.Error()).To(ContainSubstring("ambiguous"))
+				Expect(err.Error()).To(ContainSubstring(tempDir))
+			})
+		})
+
+		Context("unknown absolute path", func() {
+			BeforeEach(func() {
+				configData := "vaults:\n  main:\n    name: main\n    path: " + tempDir + "\n"
+				err := os.WriteFile(configPath, []byte(configData), 0600)
+				Expect(err).To(BeNil())
+				loader = config.NewLoader(configPath)
+			})
+
+			It("returns a not-found error naming the argument as given", func() {
+				arg := filepath.Join(tempDir, "Missing")
+				_, err := loader.GetVault(ctx, arg)
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("vault not found"))
+				Expect(err.Error()).To(ContainSubstring("Missing"))
 			})
 		})
 	})

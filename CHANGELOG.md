@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: report a stored answer that no delivery arm will reach when `task work-on` runs non-interactively — a failed delivery attempt, a never-attempted answer past the five-minute delivery bound, or a held card that is closed or past the bound
+
 ## v0.203.1
 
 - fix: raise the page-index rebuild timeout from 2 to 10 minutes so a very large vault (tens of thousands of files in one folder) can complete its page snapshot instead of publishing nothing

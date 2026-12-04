@@ -105,6 +105,11 @@ never delivered, and injects that answer into the resumed session's first turn
 so the task continues instead of re-asking. The read is best-effort: a store
 outage is a warning and never blocks the resume.
 
+A non-interactive run (`--mode headless`) also reports a stored answer that no
+delivery arm will reach — a `failed` attempt, a `never_attempted` answer past the
+five-minute delivery bound, or a `held` card that is closed or past the bound —
+as a `⚠️` warning on stdout, and still exits 0.
+
 - `ATTENTION_STORE_URL` — base URL of the attention store. Defaults to
   `http://127.0.0.1:18080`. The client has a 5s timeout.
 

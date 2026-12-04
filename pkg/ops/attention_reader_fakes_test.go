@@ -21,13 +21,23 @@ func (noopStoredAnswerReader) FindUnconsumed(
 	return nil, nil
 }
 
+func (noopStoredAnswerReader) FindAnswered(
+	_ context.Context,
+	_ string,
+) ([]attention.AnsweredItem, error) {
+	return nil, nil
+}
+
 // fakeStoredAnswerReader returns a fixed answer and/or error, recording the
 // session id it was asked about.
 type fakeStoredAnswerReader struct {
-	answer    *attention.StoredAnswer
-	err       error
-	sessionID string
-	calls     int
+	answer            *attention.StoredAnswer
+	err               error
+	sessionID         string
+	calls             int
+	answered          []attention.AnsweredItem
+	answeredErr       error
+	answeredSessionID string
 }
 
 func (f *fakeStoredAnswerReader) FindUnconsumed(
@@ -37,4 +47,12 @@ func (f *fakeStoredAnswerReader) FindUnconsumed(
 	f.calls++
 	f.sessionID = sessionID
 	return f.answer, f.err
+}
+
+func (f *fakeStoredAnswerReader) FindAnswered(
+	_ context.Context,
+	sessionID string,
+) ([]attention.AnsweredItem, error) {
+	f.answeredSessionID = sessionID
+	return f.answered, f.answeredErr
 }

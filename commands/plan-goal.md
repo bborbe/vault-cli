@@ -46,12 +46,12 @@ vault-cli goal get "<name>" phase --output json
 The goal is to land at `status: in_progress, phase: planning` for fresh goals; respect a deliberate post-planning phase setting.
 
 - `status` in `next`/`todo`/`backlog` → `vault-cli goal set "<name>" status in_progress`, then the phase entry:
-  - `phase: todo` **and operator-flagged** (`flag: true`, `flag_set_by` `operator`/`legacy`) → it is already approved: run `vault-cli goal work-on "<name>"`, which moves it to `planning` with no `approved_*` write, then continue. Never ask for an approval here.
+  - `phase: todo` **and operator-flagged** (`flag: true`, `flag_set_by` `operator`/`legacy`) → it is already approved: run `vault-cli goal work-on "<name>" --mode headless`, which moves it to `planning` with no `approved_*` write, then continue. Never ask for an approval here. ⚠️ Only when the goal already carries a `claude_session_id` — `goal work-on` starts a new Claude session when that field is empty; with it empty, stop and say so, and never write the field yourself to clear this. Same guard as `/vault-cli:execute-goal` § 3.
   - `phase: todo` → `vault-cli goal approve "<name>"` — the approval records `approved_by` and `approved_at` and flips to `planning` in one write; `vault-cli goal set "<name>" phase planning` is refused on a `todo` row.
   - `phase` empty → `vault-cli goal set "<name>" phase todo`, then `vault-cli goal approve "<name>"` — a goal with no phase is exempt from the gate and cannot be approved until it is in the inbox.
   - `phase: planning` → no flip.
   - `phase` is `execution` / `done` → skip the flip (treat as deliberate — sharpen but don't move phase backward).
-- `status` already `in_progress` and `phase` is `todo` → `vault-cli goal work-on "<name>"` when operator-flagged, else `vault-cli goal approve "<name>"`; `phase` empty → `vault-cli goal set "<name>" phase todo`, then `vault-cli goal approve "<name>"`.
+- `status` already `in_progress` and `phase` is `todo` → `vault-cli goal work-on "<name>" --mode headless` when operator-flagged (same `claude_session_id` guard as above), else `vault-cli goal approve "<name>"`; `phase` empty → `vault-cli goal set "<name>" phase todo`, then `vault-cli goal approve "<name>"`.
 - `status` already `in_progress` and `phase` is past planning → continue without flip; step 7 will skip the phase transition.
 
 ### 4. Run goal-auditor

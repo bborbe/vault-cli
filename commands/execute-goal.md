@@ -48,6 +48,7 @@ Refuse and STOP if any apply:
 - `status: completed` OR `status: aborted` → `❌ Goal closed (status: <value>). Reopen: vault-cli goal set "<name>" status in_progress; vault-cli goal set "<name>" phase planning; vault-cli goal clear "<name>" completed_date — there is no reopen subcommand.`
 - `phase: done` → `❌ Goal phase is done. Reopen with the same three commands as above.`
 - `phase: todo` OR `phase` empty AND `status: in_progress` → `❌ Planning gate not run. Run /vault-cli:plan-goal first.` (planning is non-skippable)
+  - **Exception — an operator-flagged `todo` goal is already approved.** When the row carries `flag: true` with `flag_set_by` `operator`/`legacy`, run `vault-cli goal work-on "<name>"` (it advances `todo → planning` with no `approved_*` write) and re-read the phase instead of refusing; then continue — the step 5 hard checks still decide the flip. An agent-set or unattributed flag is not an approval and keeps the refusal, and an empty `phase` keeps it too. ⚠️ `goal work-on` starts a Claude session when the goal carries no `claude_session_id` — run it only when the field is set (a manager records its own session there first); with the field empty, refuse as above. Mirrors `/vault-cli:execute-topic` § 3 and `/vault-cli:plan-goal` § 3, so a goal manager can run this gate for a flagged goal without a second operator command.
 
 ### 4. Status entry contract (mutate, then continue)
 
@@ -130,7 +131,7 @@ vault-cli task get "<Task Title>" status --output json
 - **Idempotent re-entry.** Safe to re-run on `phase: execution` — no mutation, just re-computes the next open task from live task statuses. This is how you walk the goal: finish a task, re-run `execute-goal`, get the next.
 - **Task completion is derived, not stored on the goal.** The goal's `# Tasks` list is wikilinks, not checkboxes; "done" is read from each linked task file's `status: completed`. This keeps a single source of truth (the task file) and means the goal auto-reflects task progress with no manual ticking.
 - **Hard checks duplicated, not shared.** The 3 plan-goal checks are re-implemented inline rather than factored into a shared verb. Keeps both commands self-contained; revisit if a third caller needs the same logic.
-- **Planning is non-skippable.** A goal in `status: in_progress, phase: todo` (or empty phase) is refused with a pointer to `/plan-goal`. Blocks, unlike `/work-on-goal`'s informational nudge.
+- **Planning is non-skippable.** A goal in `status: in_progress, phase: todo` (or empty phase) is refused with a pointer to `/plan-goal`. Blocks, unlike `/work-on-goal`'s informational nudge. The one exception is an operator-flagged `todo` goal (§ 3), which the flag has already approved — it enters planning through `vault-cli goal work-on` and still has to pass the step 5 hard checks before it flips.
 - **Reads `~/.claude/plugins/marketplaces/vault-cli/docs/goal-writing.md`** as the canonical rule source for the 3 hard checks — same source `/plan-goal` and `goal-auditor` use.
 
 ## Integration

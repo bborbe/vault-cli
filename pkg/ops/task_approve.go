@@ -154,8 +154,14 @@ func (o *taskApproveOperation) Execute(
 	// `flag: true` row to planning without this operation, and that flag is the
 	// operator's own dispatch, not dispatch-by-omission. The exemption lives in
 	// pkg/ops/workon.go and is intentionally unchanged here.
+	//
+	// A task naming no goal and no managed_by is not gated either: not every
+	// task needs a goal, and a goal-less task has no manager to resolve, so
+	// requiring one would make the verb unable to approve it at all. Such a
+	// task is approved without a manager_at_approval key.
+	gated := o.managerResolver != nil && len(approvalSubjects(task)) > 0
 	managerAtApproval := ""
-	if o.managerResolver != nil {
+	if gated {
 		managerName, err := o.requireLiveManager(ctx, taskName, task, vaultPath)
 		if err != nil {
 			return MutationResult{Success: false, Error: err.Error()}, err
@@ -179,8 +185,8 @@ func (o *taskApproveOperation) Execute(
 	task.Set("approved_by", approvedBy)
 	task.Set("approved_at", now.Time())
 	// Record the manager that satisfied the gate in the same single write. The
-	// key is absent when the gate is off.
-	if o.managerResolver != nil {
+	// key is absent when the gate is off or the task names no subject.
+	if gated {
 		task.Set("manager_at_approval", managerAtApproval)
 	}
 	// Only write the owner when it differs: a task already carrying the owner
@@ -228,18 +234,15 @@ func hasApprovalRecord(task *domain.Task) bool {
 // requireLiveManager resolves the task's subjects in order — `managed_by`
 // first, then each `goals:` entry — and returns the first live manager found.
 // It refuses when the fleet cannot be read, and refuses when no subject
-// resolves a manager, so an approval never leaves the inbox unowned.
+// resolves a manager, so an approval never leaves the inbox unowned. The
+// caller invokes it only for a task naming at least one subject.
 func (o *taskApproveOperation) requireLiveManager(
 	ctx context.Context,
 	taskName string,
 	task *domain.Task,
 	vaultPath string,
 ) (string, error) {
-	subjects := approvalSubjects(task)
-	named := subjects
-	if len(named) == 0 {
-		named = []string{"(no goal)"}
-	}
+	named := approvalSubjects(task)
 
 	for _, subject := range named {
 		name, found, err := o.managerResolver.LiveManagerForGoal(ctx, subject, vaultPath)

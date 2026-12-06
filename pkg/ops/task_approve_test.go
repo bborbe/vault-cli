@@ -646,15 +646,43 @@ var _ = Describe("TaskApproveOperation", func() {
 			Expect(written.Get("manager_at_approval")).To(BeNil())
 		})
 
-		It("names (no goal) when the task has no goals and no managed_by", func() {
+		It("approves a task with no goals and no managed_by without consulting the resolver", func() {
 			seedTask(map[string]any{"status": "next", "phase": "todo", "assignee": "someone"})
 			resolver.LiveManagerForGoalReturns("", false, nil)
 
-			_, execErr := approveOp.Execute(ctx, "/vault", "Alpha", "vault-a", "operator", "", "")
-			Expect(execErr).To(HaveOccurred())
-			Expect(execErr.Error()).To(ContainSubstring("(no goal)"))
-			Expect(execErr.Error()).To(ContainSubstring("no manager"))
-			Expect(mockStorage.WriteTaskCallCount()).To(Equal(0))
+			result, execErr := approveOp.Execute(ctx, "/vault", "Alpha", "vault-a", "operator", "", "")
+			Expect(execErr).To(BeNil())
+			Expect(result.Success).To(BeTrue())
+			Expect(resolver.LiveManagerForGoalCallCount()).To(Equal(0))
+
+			Expect(mockStorage.WriteTaskCallCount()).To(Equal(1))
+			_, written := mockStorage.WriteTaskArgsForCall(0)
+			Expect(written.Phase()).To(Equal(domain.TaskPhasePlanning.Ptr()))
+			Expect(written.GetString("approved_by")).To(Equal("operator"))
+			Expect(written.Get("approved_at")).NotTo(BeNil())
+			Expect(written.Keys()).NotTo(ContainElement("manager_at_approval"))
+		})
+
+		It("approves a goal-less task even when the fleet is unreadable", func() {
+			seedTask(map[string]any{"status": "next", "phase": "todo", "assignee": "someone"})
+			resolver.LiveManagerForGoalReturns("", false, liberrors.New(ctx, "fleet down"))
+
+			result, execErr := approveOp.Execute(ctx, "/vault", "Alpha", "vault-a", "operator", "", "")
+			Expect(execErr).To(BeNil())
+			Expect(result.Success).To(BeTrue())
+			Expect(resolver.LiveManagerForGoalCallCount()).To(Equal(0))
+		})
+
+		It("treats a task whose goals entries are all empty as goal-less", func() {
+			seedTask(map[string]any{
+				"status": "next", "phase": "todo", "assignee": "someone",
+				"goals": []string{""},
+			})
+
+			result, execErr := approveOp.Execute(ctx, "/vault", "Alpha", "vault-a", "operator", "", "")
+			Expect(execErr).To(BeNil())
+			Expect(result.Success).To(BeTrue())
+			Expect(resolver.LiveManagerForGoalCallCount()).To(Equal(0))
 		})
 
 		It("resolves managed_by before goals", func() {

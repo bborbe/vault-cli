@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: **`vault-cli task approve` approves a task with no parent goal when `require_manager_on_approve` is on.** The manager gate resolved a task naming no `goals:` and no `managed_by` as the subject `(no goal)`, which no manager can ever own, so every goal-less task was refused and could only leave `todo` through an operator flag. Not every task needs a goal: the gate now applies only when the task names at least one subject, and a goal-less approval writes `approved_by`, `approved_at` and `phase: planning` with no `manager_at_approval` key. A task with a goal whose manager is not live is still refused. Change set: `pkg/ops/task_approve.go`, `pkg/ops/task_approve_test.go`, `docs/task-writing.md`, `CHANGELOG.md`. Task: e92d0462-11ec-4c18-89fd-7216bc964637
+
 ## v0.204.0
 
 - feat: **`/vault-cli:execute-goal` admits an operator-flagged `todo` goal, as `execute-topic` already does.** It refused every `todo` goal with a pointer to `/plan-goal`, so a goal manager could not run the `planning → execution` gate for a goal the operator had flagged — the flag approved the goal, but nothing a manager may run would advance it. The exception runs `vault-cli goal work-on --mode headless` (the flagged `todo → planning` flip, no `approved_*` write), re-reads the phase and continues; the step 5 hard checks still decide the flip. `execute-goal`, `execute-topic` and `plan-goal` now run `work-on` only when the page already carries a `claude_session_id` — `work-on` starts a new Claude session when the field is empty — and never write the field themselves to clear that guard; all three pass `--mode headless`, because the default `auto` execs `claude --resume <id>` on a terminal. Change set: `commands/execute-goal.md`, `commands/execute-topic.md`, `commands/plan-goal.md`, `CHANGELOG.md`. Task: 731ecf8e-838a-4d25-b3e8-9fc26bad07fb

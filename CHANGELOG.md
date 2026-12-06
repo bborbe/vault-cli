@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.204.1
 
 - fix: **`vault-cli task approve` approves a task with no parent goal when `require_manager_on_approve` is on.** The manager gate resolved a task naming no `goals:` and no `managed_by` as the subject `(no goal)`, which no manager can ever own, so every goal-less task was refused and could only leave `todo` through an operator flag. Not every task needs a goal: the gate now applies only when the task names at least one subject, and a goal-less approval writes `approved_by`, `approved_at` and `phase: planning` with no `manager_at_approval` key. A task with a goal whose manager is not live is still refused. Change set: `pkg/ops/task_approve.go`, `pkg/ops/task_approve_test.go`, `docs/task-writing.md`, `CHANGELOG.md`. Task: e92d0462-11ec-4c18-89fd-7216bc964637
 

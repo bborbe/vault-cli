@@ -165,7 +165,8 @@ func (o *goalSetOperation) Execute(
 	// Flag provenance is composed onto the same map as the flag itself, so the
 	// single WriteGoal below persists all three keys together and no reader can
 	// observe a flag without its writer. The refusal for a blank actor leaves the
-	// file byte-identical because it runs before any mutation.
+	// file byte-identical because it runs before any mutation. The status
+	// promotion is composed onto the same map too, so it lands in that same write.
 	if key == "flag" {
 		if err := writeFlagProvenance(
 			ctx, &goal.FrontmatterMap,
@@ -173,6 +174,7 @@ func (o *goalSetOperation) Execute(
 		); err != nil {
 			return err
 		}
+		promoteStatusOnFlag(&goal.FrontmatterMap, value)
 	}
 
 	if err := goal.SetField(ctx, key, value); err != nil {

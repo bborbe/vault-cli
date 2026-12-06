@@ -724,6 +724,154 @@ var _ = Describe("FrontmatterSetOperation", func() {
 		})
 	})
 
+	Context("setting flag on a next row", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "next"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(""),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+			key = "flag"
+			value = "true"
+		})
+
+		It("promotes the status to in_progress", func() {
+			Expect(err).To(BeNil())
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusInProgress))
+		})
+
+		It("still records the flag provenance in the same write", func() {
+			Expect(err).To(BeNil())
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Flag()).To(BeTrue())
+			Expect(writtenTask.GetString("flag_set_by")).To(Equal("operator"))
+		})
+	})
+
+	Context("setting flag on a backlog row", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "backlog"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(""),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+			key = "flag"
+			value = "true"
+		})
+
+		It("promotes the status to in_progress", func() {
+			Expect(err).To(BeNil())
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusInProgress))
+		})
+	})
+
+	Context("setting flag on a legacy todo row", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(""),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+			key = "flag"
+			value = "true"
+		})
+
+		It("promotes the status to in_progress", func() {
+			Expect(err).To(BeNil())
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusInProgress))
+		})
+	})
+
+	Context("setting flag on an in_progress row", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "in_progress"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(""),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+			key = "flag"
+			value = "true"
+		})
+
+		It("keeps the status in_progress", func() {
+			Expect(err).To(BeNil())
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusInProgress))
+		})
+	})
+
+	Context("setting flag false on a next row", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "next"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(""),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+			key = "flag"
+			value = "false"
+		})
+
+		It("leaves the status at next", func() {
+			Expect(err).To(BeNil())
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusNext))
+		})
+	})
+
+	DescribeTableSubtree("setting flag on a closed or held row",
+		func(status string) {
+			BeforeEach(func() {
+				task = domain.NewTask(
+					map[string]any{"status": status},
+					domain.FileMetadata{Name: taskName},
+					domain.Content(""),
+				)
+				mockTaskStorage.FindTaskByNameReturns(task, nil)
+				key = "flag"
+				value = "true"
+			})
+
+			It("keeps the original status", func() {
+				Expect(err).To(BeNil())
+				_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+				Expect(writtenTask.Status()).To(Equal(domain.TaskStatus(status)))
+			})
+		},
+		Entry("completed", "completed"),
+		Entry("aborted", "aborted"),
+		Entry("hold", "hold"),
+	)
+
+	Context("setting flag with an agent actor on a next row", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "next"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(""),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+			key = "flag"
+			value = "true"
+			actor = "agent-x"
+		})
+
+		It("promotes the status and records the agent as the flag writer", func() {
+			Expect(err).To(BeNil())
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusInProgress))
+			Expect(writtenTask.GetString("flag_set_by")).To(Equal("agent-x"))
+		})
+	})
+
 	Context("setting invalid flag field", func() {
 		BeforeEach(func() {
 			key = "flag"

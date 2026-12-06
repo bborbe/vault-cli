@@ -75,16 +75,18 @@ func (u *updateOperation) Execute(
 	}
 
 	completed, total := u.countCompleted(checkboxes)
-	target := u.statusFromProgress(completed, total)
-	if err := task.SetStatus(target); err != nil {
-		return MutationResult{
-			Success: false,
-			Error:   err.Error(),
-		}, errors.Wrap(
-			ctx,
-			err,
-			"set status",
-		)
+	target, keepStatus := flagAdjustedTarget(task, u.statusFromProgress(completed, total))
+	if !keepStatus {
+		if err := task.SetStatus(target); err != nil {
+			return MutationResult{
+				Success: false,
+				Error:   err.Error(),
+			}, errors.Wrap(
+				ctx,
+				err,
+				"set status",
+			)
+		}
 	}
 
 	if err := u.taskStorage.WriteTask(ctx, task); err != nil {
@@ -134,6 +136,28 @@ func (u *updateOperation) statusFromProgress(completed, total int) domain.TaskSt
 		return domain.TaskStatusInProgress
 	}
 	return domain.TaskStatusNext
+}
+
+// flagAdjustedTarget applies the flagged-row guard to a checkbox-derived target.
+// A flagged row that checkbox progress would re-park at next is instead promoted
+// to in_progress, so the flagged-open selector does not skip a row the operator
+// flagged. A flagged row already closed (completed/aborted) or held keeps its
+// status — the guard never resurrects it — and the second return value tells the
+// caller to skip SetStatus entirely, because SetStatus re-validates close-out
+// fields and would error on a pre-existing reason-less aborted row.
+func flagAdjustedTarget(
+	task *domain.Task,
+	target domain.TaskStatus,
+) (domain.TaskStatus, bool) {
+	if target != domain.TaskStatusNext || !task.Flag() {
+		return target, false
+	}
+	switch task.Status() {
+	case domain.TaskStatusCompleted, domain.TaskStatusAborted, domain.TaskStatusHold:
+		return task.Status(), true
+	default:
+		return domain.TaskStatusInProgress, false
+	}
 }
 
 func (u *updateOperation) syncGoals(

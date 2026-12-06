@@ -109,6 +109,90 @@ status: in_progress
 			})
 		})
 
+		Context("with a flagged task and no checkboxes checked", func() {
+			BeforeEach(func() {
+				task = domain.NewTask(
+					map[string]any{"status": "next", "flag": true},
+					domain.FileMetadata{Name: taskName},
+					domain.Content(`---
+status: next
+---
+
+# My Task
+
+- [ ] First item
+- [ ] Second item
+`),
+				)
+				mockTaskStorage.FindTaskByNameReturns(task, nil)
+			})
+
+			It("promotes the status to in_progress instead of next", func() {
+				Expect(err).To(BeNil())
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+				_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+				Expect(writtenTask.Status()).To(Equal(domain.TaskStatusInProgress))
+			})
+		})
+
+		Context("with an unflagged task and no checkboxes checked", func() {
+			BeforeEach(func() {
+				task = domain.NewTask(
+					map[string]any{"status": "next"},
+					domain.FileMetadata{Name: taskName},
+					domain.Content(`---
+status: next
+---
+
+# My Task
+
+- [ ] First item
+- [ ] Second item
+`),
+				)
+				mockTaskStorage.FindTaskByNameReturns(task, nil)
+			})
+
+			It("keeps the existing demotion to next", func() {
+				Expect(err).To(BeNil())
+				_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+				Expect(writtenTask.Status()).To(Equal(domain.TaskStatusNext))
+			})
+		})
+
+		DescribeTableSubtree("with a flagged closed or held task and no checkboxes checked",
+			func(frontmatter map[string]any, status domain.TaskStatus) {
+				BeforeEach(func() {
+					task = domain.NewTask(
+						frontmatter,
+						domain.FileMetadata{Name: taskName},
+						domain.Content(`---
+status: placeholder
+---
+
+# My Task
+
+- [ ] First item
+- [ ] Second item
+`),
+					)
+					mockTaskStorage.FindTaskByNameReturns(task, nil)
+				})
+
+				It("keeps the original status", func() {
+					Expect(err).To(BeNil())
+					_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+					Expect(writtenTask.Status()).To(Equal(status))
+				})
+			},
+			Entry("hold", map[string]any{"status": "hold", "flag": true}, domain.TaskStatusHold),
+			Entry("aborted", map[string]any{
+				"status": "aborted", "flag": true,
+				"aborted_reason": "test reason", "gate_successor": "none",
+			}, domain.TaskStatusAborted),
+			Entry("completed", map[string]any{"status": "completed", "flag": true}, domain.TaskStatusCompleted),
+		)
+
 		Context("with mixed checkboxes", func() {
 			BeforeEach(func() {
 				task.Content = `---

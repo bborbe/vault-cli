@@ -2088,6 +2088,53 @@ body line
 		Expect(out).NotTo(ContainSubstring("flag_set_at"))
 	})
 
+	It("promotes a next goal to in_progress on a truthy flag", func() {
+		Expect(os.WriteFile(goalPath, []byte(`---
+status: next
+page_type: goal
+---
+body line
+`), 0600)).To(Succeed())
+
+		Expect(setOp.Execute(
+			ctx, vaultPath, "Alpha", "flag", "true", "", "", "operator",
+		)).To(Succeed())
+
+		out := read()
+		Expect(out).To(ContainSubstring("status: in_progress"))
+		Expect(out).To(ContainSubstring("flag_set_by: operator"))
+	})
+
+	It("promotes a backlog goal to in_progress on a truthy flag", func() {
+		Expect(os.WriteFile(goalPath, []byte(`---
+status: backlog
+page_type: goal
+---
+body line
+`), 0600)).To(Succeed())
+
+		Expect(setOp.Execute(
+			ctx, vaultPath, "Alpha", "flag", "true", "", "", "operator",
+		)).To(Succeed())
+
+		Expect(read()).To(ContainSubstring("status: in_progress"))
+	})
+
+	It("leaves a completed goal at completed on a truthy flag", func() {
+		Expect(os.WriteFile(goalPath, []byte(`---
+status: completed
+page_type: goal
+---
+body line
+`), 0600)).To(Succeed())
+
+		Expect(setOp.Execute(
+			ctx, vaultPath, "Alpha", "flag", "true", "", "", "operator",
+		)).To(Succeed())
+
+		Expect(read()).To(ContainSubstring("status: completed"))
+	})
+
 	It("round-trips a non-boolean goal field unchanged", func() {
 		Expect(setOp.Execute(
 			ctx, vaultPath, "Alpha", "phase", "execution", "", "", "",
@@ -2200,6 +2247,23 @@ body line
 		Expect(out).To(ContainSubstring("flag: false"))
 		Expect(out).NotTo(ContainSubstring("flag_set_by"))
 		Expect(out).NotTo(ContainSubstring("flag_set_at"))
+	})
+
+	It("leaves a next topic at next on a truthy flag", func() {
+		Expect(os.WriteFile(topicPath, []byte(`---
+status: next
+page_type: topic
+---
+body line
+`), 0600)).To(Succeed())
+
+		Expect(setOp.Execute(
+			ctx, vaultPath, "Alpha", "flag", "true", "", "", "operator",
+		)).To(Succeed())
+
+		out := read()
+		Expect(out).To(ContainSubstring("status: next"))
+		Expect(out).To(ContainSubstring("flag_set_by: operator"))
 	})
 
 	It("removes the flag and both provenance keys on clear", func() {

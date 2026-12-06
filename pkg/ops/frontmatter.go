@@ -126,7 +126,8 @@ func (o *frontmatterSetOperation) Execute(
 	// Flag provenance is composed onto the same map as the flag itself, so the
 	// single WriteTask below persists all three keys together and no reader can
 	// observe a flag without its writer. The refusal for a blank actor leaves the
-	// file byte-identical because it runs before any mutation.
+	// file byte-identical because it runs before any mutation. The status
+	// promotion is composed onto the same map too, so it lands in that same write.
 	if key == "flag" {
 		if err := writeFlagProvenance(
 			ctx, &task.FrontmatterMap,
@@ -134,6 +135,7 @@ func (o *frontmatterSetOperation) Execute(
 		); err != nil {
 			return err
 		}
+		promoteStatusOnFlag(&task.FrontmatterMap, value)
 	}
 
 	// Read the assignee before the mutation. `task set <task> assignee ""` leaves
@@ -266,6 +268,28 @@ func writeFlagProvenance(
 		frontmatter.Delete("flag_set_at")
 	}
 	return nil
+}
+
+// promoteStatusOnFlag promotes a task or goal parked at next, backlog or the
+// legacy todo alias to in_progress when a truthy flag is written. The flag is
+// the operator's signal to start the row, so leaving it at next/backlog makes
+// the flagged-open selector skip the very row the operator flagged.
+//
+// The promotion is one-directional and composes onto the same map as the flag
+// and its provenance, so the caller's single WriteTask / WriteGoal persists all
+// of them together. A row at completed, aborted, hold or any other value is
+// left untouched: the flag never resurrects a closed or held row, and it never
+// demotes. The truthy check lives here, once, shared by both callers.
+func promoteStatusOnFlag(frontmatter *domain.FrontmatterMap, value string) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "true", "yes":
+	default:
+		return
+	}
+	switch strings.ToLower(strings.TrimSpace(frontmatter.GetString("status"))) {
+	case string(domain.TaskStatusNext), string(domain.TaskStatusBacklog), string(domain.TaskStatusTodo):
+		frontmatter.Set("status", string(domain.TaskStatusInProgress))
+	}
 }
 
 // flagProvenanceSetRefusal returns an error when a `set` invocation would write

@@ -37,9 +37,52 @@ func (t *taskStorage) ReadTask(
 	tasksDir := filepath.Join(vaultPath, t.config.TasksDir)
 	matchedPath, matchedName, err := t.findFileByName(ctx, tasksDir, taskID.String())
 	if err != nil {
+		if task, ok, idErr := t.findTaskByIdentifier(ctx, vaultPath, taskID.String(), err); ok {
+			return task, idErr
+		}
 		return nil, errors.Wrap(ctx, err, fmt.Sprintf("find task %s", taskID))
 	}
 	return t.readTaskFromPath(ctx, matchedPath, matchedName, vaultPath)
+}
+
+// findTaskByIdentifier is the fallback for a name that matched no filename:
+// it returns the task whose frontmatter task_identifier equals the name
+// exactly. Callers such as the vault-ui board address a task by its
+// task_identifier rather than its page name. It runs only when the filename
+// lookup reported ErrNotFound, so a filename match always takes precedence;
+// ok is false when the fallback did not apply or found nothing, leaving the
+// caller to return its original not-found error.
+func (t *taskStorage) findTaskByIdentifier(
+	ctx context.Context,
+	vaultPath string,
+	identifier string,
+	lookupErr error,
+) (*domain.Task, bool, error) {
+	if identifier == "" || !errors.Is(lookupErr, ErrNotFound) {
+		return nil, false, nil
+	}
+	var found *domain.Task
+	err := t.walkTaskFiles(
+		ctx,
+		vaultPath,
+		func(task *domain.Task, _ string, _ string, readErr error) error {
+			if readErr != nil {
+				return nil
+			}
+			if task.TaskIdentifier() == identifier {
+				found = task
+				return filepath.SkipAll
+			}
+			return nil
+		},
+	)
+	if err != nil {
+		return nil, true, errors.Wrap(ctx, err, "find task by task_identifier")
+	}
+	if found == nil {
+		return nil, false, nil
+	}
+	return found, true, nil
 }
 
 // WriteTask writes a task to a markdown file.
@@ -72,6 +115,9 @@ func (t *taskStorage) FindTaskByName(
 	tasksDir := filepath.Join(vaultPath, t.config.TasksDir)
 	matchedPath, matchedName, err := t.findFileByName(ctx, tasksDir, name)
 	if err != nil {
+		if task, ok, idErr := t.findTaskByIdentifier(ctx, vaultPath, name, err); ok {
+			return task, idErr
+		}
 		return nil, errors.Wrap(ctx, err, "find task file")
 	}
 	return t.readTaskFromPath(ctx, matchedPath, matchedName, vaultPath)

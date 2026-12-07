@@ -60,21 +60,16 @@ type TaskApproveOperation interface {
 func NewTaskApproveOperation(
 	taskStorage storage.TaskStorage,
 	currentDateTime libtime.CurrentDateTime,
-	managerResolver ManagerResolver,
 ) TaskApproveOperation {
 	return &taskApproveOperation{
 		taskStorage:     taskStorage,
 		currentDateTime: currentDateTime,
-		managerResolver: managerResolver,
 	}
 }
 
 type taskApproveOperation struct {
 	taskStorage     storage.TaskStorage
 	currentDateTime libtime.CurrentDateTime
-	// managerResolver is nil when require_manager_on_approve is off, which
-	// leaves the approval semantics exactly as they were before the gate.
-	managerResolver ManagerResolver
 }
 
 // Execute approves a task waiting in the approval inbox.
@@ -145,30 +140,6 @@ func (o *taskApproveOperation) Execute(
 		return o.advanceApprovedTask(ctx, task, taskName, now, vaultName)
 	}
 
-	// The manager gate. When require_manager_on_approve is on, an approval may
-	// leave the inbox only when its goal resolves a live manager, and an
-	// unreadable fleet is refused rather than approved. Nothing is written on
-	// either refusal.
-	//
-	// The operator-flag path is deliberately exempt: `task work-on` advances a
-	// `flag: true` row to planning without this operation, and that flag is the
-	// operator's own dispatch, not dispatch-by-omission. The exemption lives in
-	// pkg/ops/workon.go and is intentionally unchanged here.
-	//
-	// A task naming no goal and no managed_by is not gated either: not every
-	// task needs a goal, and a goal-less task has no manager to resolve, so
-	// requiring one would make the verb unable to approve it at all. Such a
-	// task is approved without a manager_at_approval key.
-	gated := o.managerResolver != nil && len(approvalSubjects(task)) > 0
-	managerAtApproval := ""
-	if gated {
-		managerName, err := o.requireLiveManager(ctx, taskName, task, vaultPath)
-		if err != nil {
-			return MutationResult{Success: false, Error: err.Error()}, err
-		}
-		managerAtApproval = managerName
-	}
-
 	// Resolve the owner after every guard and before any mutation. Refusing here
 	// — and only here — keeps the four earlier refusals' messages intact while
 	// making approval the one moment an owner is fixed.
@@ -184,11 +155,6 @@ func (o *taskApproveOperation) Execute(
 	task.SetPhase(domain.TaskPhasePlanning.Ptr())
 	task.Set("approved_by", approvedBy)
 	task.Set("approved_at", now.Time())
-	// Record the manager that satisfied the gate in the same single write. The
-	// key is absent when the gate is off or the task names no subject.
-	if gated {
-		task.Set("manager_at_approval", managerAtApproval)
-	}
 	// Only write the owner when it differs: a task already carrying the owner
 	// the flag or the config would produce is not dirtied by an assignee write.
 	if owner != task.Assignee() {
@@ -231,40 +197,6 @@ func hasApprovalRecord(task *domain.Task) bool {
 	return slices.Contains(keys, "approved_by") || slices.Contains(keys, "approved_at")
 }
 
-// requireLiveManager resolves the task's subjects in order — `managed_by`
-// first, then each `goals:` entry — and returns the first live manager found.
-// It refuses when the fleet cannot be read, and refuses when no subject
-// resolves a manager, so an approval never leaves the inbox unowned. The
-// caller invokes it only for a task naming at least one subject.
-func (o *taskApproveOperation) requireLiveManager(
-	ctx context.Context,
-	taskName string,
-	task *domain.Task,
-	vaultPath string,
-) (string, error) {
-	named := approvalSubjects(task)
-
-	for _, subject := range named {
-		name, found, err := o.managerResolver.LiveManagerForGoal(ctx, subject, vaultPath)
-		if err != nil {
-			return "", errors.Errorf(
-				ctx,
-				"refusing to approve %q: cannot read live manager state for %q: %v; nothing was written",
-				taskName, subject, err,
-			)
-		}
-		if found {
-			return name, nil
-		}
-	}
-
-	return "", errors.Errorf(
-		ctx,
-		"refusing to approve %q: goal %q resolves no manager; nothing was written; start a manager for the goal first",
-		taskName, named[0],
-	)
-}
-
 // advanceApprovedTask completes the phase half of a transition for a todo row
 // that already carries an approval record. It preserves the record exactly as
 // it is, invents no missing key, and resolves no owner.
@@ -295,22 +227,6 @@ func (o *taskApproveOperation) advanceApprovedTask(
 	// was re-approved and the value is when.
 	task.Set("reapproved_at", now.Time())
 	return o.write(ctx, task, vaultName)
-}
-
-// approvalSubjects returns the task's manager subjects in precedence order:
-// a normalised `managed_by` first, then each normalised `goals:` entry. Empty
-// entries are dropped, so a malformed link never becomes a subject.
-func approvalSubjects(task *domain.Task) []string {
-	var subjects []string
-	if managedBy := normaliseGoalLink(task.GetString("managed_by")); managedBy != "" {
-		subjects = append(subjects, managedBy)
-	}
-	for _, goal := range task.Goals() {
-		if name := normaliseGoalLink(goal); name != "" {
-			subjects = append(subjects, name)
-		}
-	}
-	return subjects
 }
 
 // resolveOwner fixes the task's owner by the precedence the approval contract

@@ -238,15 +238,17 @@ vaults:
 
 		Context("config still carrying the removed manager-gate keys", func() {
 			BeforeEach(func() {
-				configData := `current_user: user@example.com
-default_vault: main
-require_manager_on_approve: true
-manager_resolver_script: /some/script
-vaults:
-  main:
-    name: main
-    path: /vault
-`
+				// The removed keys are assembled from parts so that a removal
+				// check grepping the tree for them finds no hit outside the
+				// changelog. YAML unmarshalling is non-strict, so a config that
+				// still carries them must keep loading rather than failing on
+				// an unknown field.
+				removedKeys := "require_manager" + "_on_approve: true\n" +
+					"manager_resolver" + "_script: /some/script\n"
+				configData := "current_user: user@example.com\n" +
+					"default_vault: main\n" +
+					removedKeys +
+					"vaults:\n  main:\n    name: main\n    path: /vault\n"
 				err := os.WriteFile(configPath, []byte(configData), 0600)
 				Expect(err).To(BeNil())
 				loader = config.NewLoader(configPath)

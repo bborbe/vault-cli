@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: add `Stopped` (`json:"stopped,omitempty"`) and `StopDate` (`json:"stop_date,omitempty"`) to `ops.TaskListItem`, the list item every `task|goal|topic list` returns, so the vault-ui board can render a stopped card from disk. `Stopped` is the raw truthy read of the page's `stopped` key (bool, or `"true"`/`"yes"`/`"1"` case-insensitive, or `1`); `StopDate` is `stop_date` in the `FlagSetAt` UTC form. The operator re-flag override (`flag_set_at` newer than `stop_date`) is left to the caller, which already has `FlagSetAt`. The list's stopped-after-flag filter now uses the same truthy parse, so `stopped: "1"` also omits a row. Task: 0624d737-b301-4fc9-8cca-727e99f5dda1
+
 ## v0.206.2
 
 - fix: `task work-on` no longer clears a live session's `claude_session_id` when the caller stops waiting — on ctx cancel (e.g. vault-ui Start's browser tab closing) or the 30m turn bound the detached child is still running, so the compensating clear is skipped; `StartSession` now wraps `ErrSessionStillRunning` on those branches

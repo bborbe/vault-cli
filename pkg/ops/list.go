@@ -62,8 +62,16 @@ type TaskListItem struct {
 	Flag            bool     `json:"flag,omitempty"`
 	FlagSetBy       string   `json:"flag_set_by,omitempty"`
 	FlagSetAt       string   `json:"flag_set_at,omitempty"`
-	BlockedBy       []string `json:"blocked_by,omitempty"`
-	Blocked         *bool    `json:"blocked,omitempty"`
+	// Stopped is the raw truthy read of the page's `stopped` key (bool, or a
+	// string/number such as "true", "yes", "1"). It is the operator's Stop
+	// mark as written, not the effective state: a later operator re-flag
+	// (FlagSetAt after StopDate) overrides it, and the caller applies that.
+	Stopped bool `json:"stopped,omitempty"`
+	// StopDate is the instant the page was stopped, in the same UTC form as
+	// FlagSetAt; empty when missing or unparseable.
+	StopDate  string   `json:"stop_date,omitempty"`
+	BlockedBy []string `json:"blocked_by,omitempty"`
+	Blocked   *bool    `json:"blocked,omitempty"`
 }
 
 // Execute lists tasks from the vault, optionally filtered by status, assignee, and goal.
@@ -120,6 +128,8 @@ func (l *listOperation) Execute(
 			Flag:      task.Flag(),
 			FlagSetBy: task.GetString("flag_set_by"),
 			FlagSetAt: formatFlagSetAt(task.FrontmatterMap),
+			Stopped:   isStopped(task.FrontmatterMap),
+			StopDate:  formatUTCInstant(task.FrontmatterMap, "stop_date"),
 		}
 		if d := task.DeferDate(); d != nil {
 			items[i].DeferDate = d.String()
@@ -153,11 +163,42 @@ func (l *listOperation) Execute(
 // renders as the empty string, which the read models omit from JSON. It takes
 // the shared frontmatter map so both Task and Page callers can use it.
 func formatFlagSetAt(fm domain.FrontmatterMap) string {
-	t := fm.GetTime("flag_set_at")
+	return formatUTCInstant(fm, "flag_set_at")
+}
+
+// formatUTCInstant renders the time stored under key as a UTC
+// "2006-01-02T15:04:05Z" string; missing or unparseable renders as "".
+func formatUTCInstant(fm domain.FrontmatterMap, key string) string {
+	t := fm.GetTime(key)
 	if t == nil {
 		return ""
 	}
 	return t.UTC().Format("2006-01-02T15:04:05Z")
+}
+
+// isStopped reads the `stopped` key with the tolerant truthy parse the
+// operator's Stop writers need: a YAML bool, a string ("true", "yes", "1",
+// case-insensitive, surrounding space ignored), or the integer 1. Anything
+// else — absent, "false", 0, an unknown shape — is not stopped.
+func isStopped(fm domain.FrontmatterMap) bool {
+	switch v := fm.Get("stopped").(type) {
+	case bool:
+		return v
+	case string:
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "true", "yes", "1":
+			return true
+		}
+		return false
+	case int:
+		return v == 1
+	case int64:
+		return v == 1
+	case uint64:
+		return v == 1
+	default:
+		return false
+	}
 }
 
 // stoppedAfterFlag reports whether the operator stopped this row AFTER flagging
@@ -172,7 +213,7 @@ func formatFlagSetAt(fm domain.FrontmatterMap) string {
 // own layout and time.Parse(time.RFC3339) rejects — that mistake makes every
 // stopped row invisible while a string-only fixture keeps the suite green.
 func stoppedAfterFlag(fm domain.FrontmatterMap) bool {
-	if !fm.GetBool("stopped") {
+	if !isStopped(fm) {
 		return false
 	}
 	stopDate := fm.GetTime("stop_date")

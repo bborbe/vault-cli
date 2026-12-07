@@ -38,6 +38,7 @@ var _ = Describe("task list omits a task stopped after it was flagged", func() {
 		{"not-stopped", map[string]any{"status": "in_progress", "flag_set_at": flagAfter}, true},
 		{"stopped-false", map[string]any{"status": "in_progress", "stopped": false, "flag_set_at": flagAfter}, true},
 		{"stopped-bool-true", map[string]any{"status": "in_progress", "stopped": true, "stop_date": stopAt, "flag_set_at": flagBefore}, false},
+		{"stopped-string-one", map[string]any{"status": "in_progress", "stopped": "1", "stop_date": stopAt, "flag_set_at": flagBefore}, false},
 	}
 
 	It("omits a task stopped after it was flagged", func() {

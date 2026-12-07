@@ -75,12 +75,11 @@ var _ = Describe("splitFrontmatter", func() {
 		fragments := []string{"---", "\n", "---\n", "\n---\n", "-", "\r", "\r\n", "a", "key: v", " ", "\xff"}
 		rng := rand.New(rand.NewSource(1)) // #nosec G404 -- deterministic test input, not security sensitive
 		for i := 0; i < 20000; i++ {
-			var b strings.Builder
-			n := rng.Intn(9)
-			for j := 0; j < n; j++ {
-				b.WriteString(fragments[rng.Intn(len(fragments))])
+			parts := make([]string, rng.Intn(9))
+			for j := range parts {
+				parts[j] = fragments[rng.Intn(len(fragments))]
 			}
-			expectSplitMatchesLegacy(b.String())
+			expectSplitMatchesLegacy(strings.Join(parts, ""))
 		}
 	})
 })
@@ -90,6 +89,7 @@ var _ = Describe("splitFrontmatter", func() {
 var benchmarkPage = []byte("---\nstatus: in_progress\nphase: execution\nassignee: bborbe\n---\nTags: [[Task]]\n\n" +
 	strings.Repeat("- [ ] a subtask line with some words in it\n", 300))
 
+// BenchmarkSplitFrontmatter measures the byte-scan split on benchmarkPage.
 func BenchmarkSplitFrontmatter(b *testing.B) {
 	b.SetBytes(int64(len(benchmarkPage)))
 	for i := 0; i < b.N; i++ {
@@ -97,6 +97,8 @@ func BenchmarkSplitFrontmatter(b *testing.B) {
 	}
 }
 
+// BenchmarkLegacyFrontmatterRegex measures the replaced regexp on the same page,
+// as the baseline BenchmarkSplitFrontmatter is compared against.
 func BenchmarkLegacyFrontmatterRegex(b *testing.B) {
 	b.SetBytes(int64(len(benchmarkPage)))
 	for i := 0; i < b.N; i++ {

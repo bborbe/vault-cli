@@ -20,6 +20,8 @@ import (
 	"github.com/bborbe/vault-cli/pkg/domain"
 )
 
+// The frontmatter delimiters: the opening line and the closing line with the
+// newline that ends the block. Delimiters, not enum values, so they stay untyped.
 const (
 	frontmatterOpen  = "---\n"
 	frontmatterClose = "\n---\n"

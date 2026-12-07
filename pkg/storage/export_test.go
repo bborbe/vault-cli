@@ -50,3 +50,13 @@ func FindFileByNameForTest(
 ) (string, string, error) {
 	return b.findFileByName(ctx, dir, name)
 }
+
+// SplitFrontmatterForTest exposes splitFrontmatter for testing.
+func SplitFrontmatterForTest(content []byte) ([]byte, []byte, bool) {
+	return splitFrontmatter(content)
+}
+
+// SplitFrontmatterStringForTest exposes splitFrontmatterString for testing.
+func SplitFrontmatterStringForTest(content string) (string, string, bool) {
+	return splitFrontmatterString(content)
+}

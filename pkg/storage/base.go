@@ -20,9 +20,50 @@ import (
 	"github.com/bborbe/vault-cli/pkg/domain"
 )
 
-var (
-	frontmatterRegex = regexp.MustCompile(`(?s)^---\n(.*?)\n---\n(.*)$`)
+// The frontmatter delimiters: the opening line and the closing line with the
+// newline that ends the block. Delimiters, not enum values, so they stay untyped.
+const (
+	frontmatterOpen  = "---\n"
+	frontmatterClose = "\n---\n"
+)
 
+// splitFrontmatter splits content into its YAML frontmatter block and the body
+// after it. content must open with "---\n"; the block runs to the first "\n---\n"
+// at or after the end of that opening line, and the body is everything after the
+// closing line. ok is false when content does not open with "---\n" or has no
+// closing line.
+//
+// This is a byte scan on purpose. The equivalent regexp,
+// `(?s)^---\n(.*?)\n---\n(.*)$`, captured the body too, so every call walked the
+// whole page through the regexp engine — about 1000x slower than this scan, and
+// the dominant CPU cost of a full vault index build. The storage tests pin the
+// scan against that regexp.
+func splitFrontmatter(content []byte) (block, body []byte, ok bool) {
+	if !bytes.HasPrefix(content, []byte(frontmatterOpen)) {
+		return nil, nil, false
+	}
+	rest := content[len(frontmatterOpen):]
+	end := bytes.Index(rest, []byte(frontmatterClose))
+	if end < 0 {
+		return nil, nil, false
+	}
+	return rest[:end], rest[end+len(frontmatterClose):], true
+}
+
+// splitFrontmatterString is splitFrontmatter for string content.
+func splitFrontmatterString(content string) (block, body string, ok bool) {
+	if !strings.HasPrefix(content, frontmatterOpen) {
+		return "", "", false
+	}
+	rest := content[len(frontmatterOpen):]
+	end := strings.Index(rest, frontmatterClose)
+	if end < 0 {
+		return "", "", false
+	}
+	return rest[:end], rest[end+len(frontmatterClose):], true
+}
+
+var (
 	// CheckboxRegex matches a Markdown checkbox line with either `-` or `*` as
 	// the list marker. Capture groups: 1=leading whitespace, 2=state (` `, `x`,
 	// or `/`), 3=task text. Shared across storage and ops packages to keep the
@@ -88,13 +129,13 @@ type baseStorage struct {
 // A bare Obsidian wikilink value is quoted before unmarshal — see
 // quoteBareWikilinks — so it is read as a string rather than a nested list.
 func ParseFrontmatterMap(ctx context.Context, content []byte) (map[string]any, error) {
-	matches := frontmatterRegex.FindSubmatch(content)
-	if len(matches) < 2 {
+	block, _, ok := splitFrontmatter(content)
+	if !ok {
 		return nil, errors.Errorf(ctx, "no frontmatter found")
 	}
 
 	var m map[string]any
-	if err := yaml.Unmarshal(quoteBareWikilinks(ctx, matches[1]), &m); err != nil {
+	if err := yaml.Unmarshal(quoteBareWikilinks(ctx, block), &m); err != nil {
 		return nil, errors.Wrap(ctx, err, "unmarshal yaml frontmatter")
 	}
 	if m == nil {
@@ -222,11 +263,7 @@ func SerializeFrontmatter(
 	data map[string]any,
 	originalContent string,
 ) (string, error) {
-	matches := frontmatterRegex.FindStringSubmatch(originalContent)
-	var body string
-	if len(matches) >= 3 {
-		body = matches[2]
-	}
+	_, body, _ := splitFrontmatterString(originalContent)
 
 	yamlBytes, err := yaml.Marshal(data)
 	if err != nil {

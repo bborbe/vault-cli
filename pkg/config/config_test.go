@@ -236,6 +236,29 @@ vaults:
 			})
 		})
 
+		Context("config still carrying the removed manager-gate keys", func() {
+			BeforeEach(func() {
+				configData := `current_user: user@example.com
+default_vault: main
+require_manager_on_approve: true
+manager_resolver_script: /some/script
+vaults:
+  main:
+    name: main
+    path: /vault
+`
+				err := os.WriteFile(configPath, []byte(configData), 0600)
+				Expect(err).To(BeNil())
+				loader = config.NewLoader(configPath)
+			})
+
+			It("still loads without error", func() {
+				cfg, err := loader.Load(ctx)
+				Expect(err).To(BeNil())
+				Expect(cfg.DefaultVault).To(Equal("main"))
+			})
+		})
+
 		Context("malformed YAML", func() {
 			BeforeEach(func() {
 				configData := `current_user: user@example.com

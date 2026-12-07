@@ -190,6 +190,13 @@ This is a test task.
 				Expect(task.FilePath).To(Equal(namedPath))
 			})
 
+			It("returns ErrNotFound when the vault has no tasks directory", func() {
+				Expect(os.RemoveAll(tasksDir)).To(Succeed())
+
+				_, err := store.FindTaskByName(ctx, vaultDir, identifier)
+				Expect(errors.Is(err, storage.ErrNotFound)).To(BeTrue())
+			})
+
 			It("ReadTask finds a task by its task_identifier", func() {
 				taskPath := filepath.Join(tasksDir, "Identified Task.md")
 				Expect(os.WriteFile(taskPath, []byte(identifiedContent(identifier)), 0600)).To(Succeed())

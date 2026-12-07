@@ -47,11 +47,11 @@ func (t *taskStorage) ReadTask(
 
 // findTaskByIdentifier is the fallback for a name that matched no filename:
 // it returns the task whose frontmatter task_identifier equals the name
-// exactly. Callers such as the vault-ui board address a task by its
-// task_identifier rather than its page name. It runs only when the filename
-// lookup reported ErrNotFound, so a filename match always takes precedence;
-// ok is false when the fallback did not apply or found nothing, leaving the
-// caller to return its original not-found error.
+// exactly, so a task can be addressed by its task_identifier as well as by
+// its page name. It runs only when the filename lookup reported ErrNotFound,
+// so a filename match always takes precedence. ok is false when the fallback
+// did not apply or found nothing — including a vault with no tasks directory —
+// leaving the caller to return its original not-found error.
 func (t *taskStorage) findTaskByIdentifier(
 	ctx context.Context,
 	vaultPath string,
@@ -59,6 +59,9 @@ func (t *taskStorage) findTaskByIdentifier(
 	lookupErr error,
 ) (*domain.Task, bool, error) {
 	if identifier == "" || !errors.Is(lookupErr, ErrNotFound) {
+		return nil, false, nil
+	}
+	if _, err := os.Stat(filepath.Join(vaultPath, t.config.TasksDir)); os.IsNotExist(err) {
 		return nil, false, nil
 	}
 	var found *domain.Task

@@ -6,6 +6,7 @@ package storage_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -126,6 +127,84 @@ This is a test task.
 			Expect(err).To(BeNil())
 			Expect(task).NotTo(BeNil())
 			Expect(task.Name).To(Equal("Root Task"))
+		})
+
+		Context("task_identifier fallback", func() {
+			const identifier = "97097153-0572-51d4-af70-e7c07a07549d"
+
+			identifiedContent := func(id string) string {
+				return "---\nstatus: todo\npage_type: task\ntask_identifier: " + id + "\n---\n# Identified\n"
+			}
+
+			It("finds a task by its task_identifier when no filename matches", func() {
+				subDir := filepath.Join(tasksDir, "done")
+				Expect(os.MkdirAll(subDir, 0755)).To(Succeed())
+				taskPath := filepath.Join(subDir, "Identified Task.md")
+				Expect(os.WriteFile(taskPath, []byte(identifiedContent(identifier)), 0600)).To(Succeed())
+				Expect(os.WriteFile(
+					filepath.Join(tasksDir, "Other Task.md"),
+					[]byte(identifiedContent("11111111-2222-3333-4444-555555555555")),
+					0600,
+				)).To(Succeed())
+
+				task, err := store.FindTaskByName(ctx, vaultDir, identifier)
+				Expect(err).To(BeNil())
+				Expect(task).NotTo(BeNil())
+				Expect(task.Name).To(Equal("Identified Task"))
+				Expect(task.FilePath).To(Equal(taskPath))
+			})
+
+			It("returns ErrNotFound for an unknown UUID", func() {
+				Expect(os.WriteFile(
+					filepath.Join(tasksDir, "Identified Task.md"),
+					[]byte(identifiedContent(identifier)),
+					0600,
+				)).To(Succeed())
+
+				_, err := store.FindTaskByName(ctx, vaultDir, "00000000-0000-0000-0000-000000000000")
+				Expect(errors.Is(err, storage.ErrNotFound)).To(BeTrue())
+			})
+
+			It("returns ErrNotFound for an unmatched non-UUID name", func() {
+				Expect(os.WriteFile(
+					filepath.Join(tasksDir, "Identified Task.md"),
+					[]byte(identifiedContent(identifier)),
+					0600,
+				)).To(Succeed())
+
+				_, err := store.FindTaskByName(ctx, vaultDir, "No Such Task")
+				Expect(errors.Is(err, storage.ErrNotFound)).To(BeTrue())
+			})
+
+			It("prefers a filename match over a task_identifier match", func() {
+				Expect(os.WriteFile(
+					filepath.Join(tasksDir, "Identified Task.md"),
+					[]byte(identifiedContent("Named Task")),
+					0600,
+				)).To(Succeed())
+				namedPath := filepath.Join(tasksDir, "Named Task.md")
+				Expect(os.WriteFile(namedPath, []byte(taskContent()), 0600)).To(Succeed())
+
+				task, err := store.FindTaskByName(ctx, vaultDir, "Named Task")
+				Expect(err).To(BeNil())
+				Expect(task.FilePath).To(Equal(namedPath))
+			})
+
+			It("returns ErrNotFound when the vault has no tasks directory", func() {
+				Expect(os.RemoveAll(tasksDir)).To(Succeed())
+
+				_, err := store.FindTaskByName(ctx, vaultDir, identifier)
+				Expect(errors.Is(err, storage.ErrNotFound)).To(BeTrue())
+			})
+
+			It("ReadTask finds a task by its task_identifier", func() {
+				taskPath := filepath.Join(tasksDir, "Identified Task.md")
+				Expect(os.WriteFile(taskPath, []byte(identifiedContent(identifier)), 0600)).To(Succeed())
+
+				task, err := store.ReadTask(ctx, vaultDir, domain.TaskID(identifier))
+				Expect(err).To(BeNil())
+				Expect(task.FilePath).To(Equal(taskPath))
+			})
 		})
 	})
 

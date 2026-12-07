@@ -5,6 +5,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -37,9 +38,64 @@ func (t *taskStorage) ReadTask(
 	tasksDir := filepath.Join(vaultPath, t.config.TasksDir)
 	matchedPath, matchedName, err := t.findFileByName(ctx, tasksDir, taskID.String())
 	if err != nil {
+		if task, ok, idErr := t.findTaskByIdentifier(ctx, vaultPath, taskID.String(), err); ok {
+			return task, idErr
+		}
 		return nil, errors.Wrap(ctx, err, fmt.Sprintf("find task %s", taskID))
 	}
 	return t.readTaskFromPath(ctx, matchedPath, matchedName, vaultPath)
+}
+
+// findTaskByIdentifier is the fallback for a name that matched no filename:
+// it returns the task whose frontmatter task_identifier equals the name
+// exactly, so a task can be addressed by its task_identifier as well as by
+// its page name. It runs only when the filename lookup reported ErrNotFound,
+// so a filename match always takes precedence. ok is false when the fallback
+// did not apply or found nothing — including a vault with no tasks directory —
+// leaving the caller to return its original not-found error.
+func (t *taskStorage) findTaskByIdentifier(
+	ctx context.Context,
+	vaultPath string,
+	identifier string,
+	lookupErr error,
+) (*domain.Task, bool, error) {
+	if identifier == "" || !errors.Is(lookupErr, ErrNotFound) {
+		return nil, false, nil
+	}
+	tasksDir := filepath.Join(vaultPath, t.config.TasksDir)
+	if _, err := os.Stat(tasksDir); os.IsNotExist(err) {
+		return nil, false, nil
+	}
+	// Only a file whose raw bytes contain the identifier can carry it as its
+	// task_identifier, so every other file is skipped without a frontmatter
+	// parse — a lookup miss stays a cheap directory scan.
+	needle := []byte(identifier)
+	var found *domain.Task
+	err := filepath.WalkDir(tasksDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return errors.Wrapf(ctx, err, "walk tasks dir")
+		}
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ".md") {
+			return nil
+		}
+		content, readErr := os.ReadFile(path) //#nosec G122 G304 -- path comes from walking the vault's own tasks dir, same as walkTaskFiles
+		if readErr != nil || !bytes.Contains(content, needle) {
+			return nil
+		}
+		task, parseErr := t.readTaskFromPath(ctx, path, strings.TrimSuffix(d.Name(), ".md"), vaultPath)
+		if parseErr != nil || task.TaskIdentifier() != identifier {
+			return nil
+		}
+		found = task
+		return filepath.SkipAll
+	})
+	if err != nil {
+		return nil, true, errors.Wrap(ctx, err, "find task by task_identifier")
+	}
+	if found == nil {
+		return nil, false, nil
+	}
+	return found, true, nil
 }
 
 // WriteTask writes a task to a markdown file.
@@ -72,6 +128,9 @@ func (t *taskStorage) FindTaskByName(
 	tasksDir := filepath.Join(vaultPath, t.config.TasksDir)
 	matchedPath, matchedName, err := t.findFileByName(ctx, tasksDir, name)
 	if err != nil {
+		if task, ok, idErr := t.findTaskByIdentifier(ctx, vaultPath, name, err); ok {
+			return task, idErr
+		}
 		return nil, errors.Wrap(ctx, err, "find task file")
 	}
 	return t.readTaskFromPath(ctx, matchedPath, matchedName, vaultPath)

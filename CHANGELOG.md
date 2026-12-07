@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: add `Stopped` (`json:"stopped,omitempty"`) and `StopDate` (`json:"stop_date,omitempty"`) to `ops.TaskListItem`, the list item every `task|goal|topic list` returns, so the vault-ui board can render a stopped card from disk. `Stopped` is the raw truthy read of the page's `stopped` key (bool, or `"true"`/`"yes"`/`"1"` case-insensitive, or `1`); `StopDate` is `stop_date` in the `FlagSetAt` UTC form. The operator re-flag override (`flag_set_at` newer than `stop_date`) is left to the caller, which already has `FlagSetAt`. The list's stopped-after-flag filter now uses the same truthy parse, so `stopped: "1"` also omits a row. Task: 0624d737-b301-4fc9-8cca-727e99f5dda1
+
 ## v0.206.1
 
 - perf: split a page's frontmatter with a byte scan instead of the `(?s)^---\n(.*?)\n---\n(.*)$` regexp in `ParseFrontmatterMap`, `SerializeFrontmatter` and `PatchFrontmatter` — the regexp's `(.*)` body capture walked every page through the regexp engine, so a full vault index build spent most of its CPU there (5.0 s vs 5 ms over 14,847 task pages; 579 µs vs 22 ns per page in the new benchmark). Output is identical: the new tests check the scan against the old regexp on 19 edge cases (CRLF, BOM, no closing line, `---` in the body, invalid UTF-8) and 20,000 generated inputs. Task: 45f8bfb1-6062-4d92-aad3-dcde2ec3ee33

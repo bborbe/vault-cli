@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.206.2
 
 - fix: `task work-on` no longer clears a live session's `claude_session_id` when the caller stops waiting — on ctx cancel (e.g. vault-ui Start's browser tab closing) or the 30m turn bound the detached child is still running, so the compensating clear is skipped; `StartSession` now wraps `ErrSessionStillRunning` on those branches
 

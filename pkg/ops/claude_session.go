@@ -297,18 +297,28 @@ func (c *claudeSessionStarter) runDetachedTurn(
 		// Return it unwrapped so the child's own result text leads (see rejectTurn).
 		return validateErr
 	case err := <-waitCh:
-		// Both outcomes are errors so the caller persists no session id. The child
-		// is detached and keeps running in either case; we only stop waiting on it.
+		// Both outcomes are errors: the turn has not completed. The child is detached
+		// and keeps running in either case; we only stop waiting on it. Both wrap
+		// ErrSessionStillRunning so a caller that persisted the id before the spawn
+		// knows the session is alive and must not clear it.
 		if err != nil {
-			return errors.Wrap(ctx, err, "claude session wait cancelled")
+			return errors.Wrapf(ctx, ErrSessionStillRunning, "claude session wait cancelled: %v", err)
 		}
-		return errors.Errorf(
+		return errors.Wrapf(
 			ctx,
+			ErrSessionStillRunning,
 			"claude session turn did not complete within %v",
 			c.sessionTurnTimeout,
 		)
 	}
 }
+
+// ErrSessionStillRunning marks a StartSession failure where the parent stopped
+// waiting (request context cancelled, or sessionTurnTimeout reached) while the
+// detached child is still running. The session exists and is live, so a caller
+// must not erase an id it already persisted for it: doing so lets the flagged-tick
+// see the row as unowned and open a second session on it.
+var ErrSessionStillRunning = stderrors.New("claude session still running")
 
 // errClaudeOutputUnparseable marks a turn result that could not be parsed at all,
 // as opposed to one that parsed and then failed a predicate. The distinction is

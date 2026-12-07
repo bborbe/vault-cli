@@ -697,6 +697,7 @@ var _ = Describe("ClaudeSessionStarter", func() {
 			err := starter.StartSession(ctx, "session-abc", "prompt", "/my/vault", "", false)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("did not complete within"))
+			Expect(errors.Is(err, ops.ErrSessionStillRunning)).To(BeTrue())
 		})
 
 		It("treats context cancellation as an error so no id is persisted", func() {
@@ -714,6 +715,7 @@ var _ = Describe("ClaudeSessionStarter", func() {
 			err := starter.StartSession(ctx, "session-abc", "prompt", "/my/vault", "", false)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("wait cancelled"))
+			Expect(errors.Is(err, ops.ErrSessionStillRunning)).To(BeTrue())
 		})
 
 		It("wraps a spawn failure", func() {

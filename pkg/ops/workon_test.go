@@ -1221,6 +1221,30 @@ var _ = Describe("WorkOnOperation", func() {
 			Expect(writtenMetricsSessions[2]).NotTo(ContainElement(pinnedSessionID))
 		})
 
+		Context("when the parent stopped waiting but the session is still running", func() {
+			BeforeEach(func() {
+				// The real starter wraps ErrSessionStillRunning on the ctx-cancel and
+				// turn-timeout branches; the detached child is alive and owns the id.
+				mockStarter.StartSessionReturns(
+					errors.Wrap(ctx, ops.ErrSessionStillRunning, "claude session wait cancelled: context canceled"),
+				)
+			})
+
+			It("returns an error that still matches ErrSessionStillRunning", func() {
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("start work-on session"))
+				Expect(errors.Is(err, ops.ErrSessionStillRunning)).To(BeTrue())
+			})
+
+			It("keeps the pre-persisted session id and its metrics entry", func() {
+				// Execute write (0), pre-spawn persist write (1); NO compensating clear.
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(2))
+				Expect(writtenIDs[1]).To(Equal(pinnedSessionID))
+				Expect(writtenMetricsSessions[1]).To(Equal([]string{pinnedSessionID}))
+				Expect(task.ClaudeSessionID()).To(Equal(pinnedSessionID))
+			})
+		})
+
 		Context("when the compensating clear itself fails", func() {
 			BeforeEach(func() {
 				mockTaskStorage.FindTaskByNameReturnsOnCall(0, task, nil)

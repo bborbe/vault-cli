@@ -221,6 +221,15 @@ copy would revert the child's writes. If the clear itself fails it is logged as 
 warning and never masks the original spawn error. The **goal path** persists nothing
 on failure and needs no clear.
 
+**Exception — the child is still running.** When the parent merely stopped waiting
+(ctx cancelled, e.g. the browser tab closed during a vault-ui Start, or the 30m bound
+expired), `StartSession` returns an error wrapping `ErrSessionStillRunning`. The
+detached child is alive and owns the id, so the task path skips the compensating clear
+and keeps the id and its metrics entry; it still returns the error. Clearing there made
+the row look unowned while the session heartbeated, and the flagged-tick opened a
+second session on it (observed 2026-12-07). The clear runs only when the child has
+exited with a failed turn, or the spawn itself failed.
+
 The persist step itself can also fail — the re-read or the write. When it does, the
 caller is handed an **empty** id, never the one it minted. Nothing landed on disk, so
 reporting the id would advertise a session the UI cannot resume, which is the same lie
@@ -279,6 +288,7 @@ running *without* the parent's lock. On the task path the id is pre-persisted, a
 safety argument is layered: during the running window Resume is not offered for a live
 turn (the Vault UI resolver fix, shipped separately) and the per-session lock (spec
 042) refuses a second writer on the same id, so the child running unlocked is not
-targetable; on any failure the compensating clear removes the id, so it cannot stay
-resumable-looking. The goal path keeps its post-exit ordering, so there the id is only
+targetable; on a failure where the child has exited (or never started) the
+compensating clear removes the id, so it cannot stay resumable-looking. On ctx cancel
+or the 30m bound the child is alive, so the id is kept (see `## Failure path`). The goal path keeps its post-exit ordering, so there the id is only
 on disk once the child has exited.

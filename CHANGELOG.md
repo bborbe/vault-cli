@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `task work-on` no longer clears a live session's `claude_session_id` when the caller stops waiting — on ctx cancel (e.g. vault-ui Start's browser tab closing) or the 30m turn bound the detached child is still running, so the compensating clear is skipped; `StartSession` now wraps `ErrSessionStillRunning` on those branches
+
 ## v0.206.1
 
 - perf: split a page's frontmatter with a byte scan instead of the `(?s)^---\n(.*?)\n---\n(.*)$` regexp in `ParseFrontmatterMap`, `SerializeFrontmatter` and `PatchFrontmatter` — the regexp's `(.*)` body capture walked every page through the regexp engine, so a full vault index build spent most of its CPU there (5.0 s vs 5 ms over 14,847 task pages; 579 µs vs 22 ns per page in the new benchmark). Output is identical: the new tests check the scan against the old regexp on 19 edge cases (CRLF, BOM, no closing line, `---` in the body, invalid UTF-8) and 20,000 generated inputs. Task: 45f8bfb1-6062-4d92-aad3-dcde2ec3ee33

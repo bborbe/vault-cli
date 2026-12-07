@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.205.1
 
 - fix: a task lookup whose name matches no filename now falls back to an exact match on the frontmatter `task_identifier`, so callers that address a task by its UUID (the vault-ui board's flag/status/phase writes) no longer fail with `find task file: <uuid>: file not found`; a filename match still takes precedence
 

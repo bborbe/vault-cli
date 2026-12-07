@@ -31,12 +31,10 @@ func PatchFrontmatter(
 	updates map[string]any,
 	originalContent string,
 ) (string, error) {
-	matches := frontmatterRegex.FindStringSubmatch(originalContent)
-	if len(matches) < 3 {
+	block, body, ok := splitFrontmatterString(originalContent)
+	if !ok {
 		return "", errors.Errorf(ctx, "no frontmatter found")
 	}
-	block := matches[1]
-	body := matches[2]
 	lines := strings.Split(block, "\n")
 
 	keys := make([]string, 0, len(updates))

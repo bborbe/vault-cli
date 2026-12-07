@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- perf: split a page's frontmatter with a byte scan instead of the `(?s)^---\n(.*?)\n---\n(.*)$` regexp in `ParseFrontmatterMap`, `SerializeFrontmatter` and `PatchFrontmatter` — the regexp's `(.*)` body capture walked every page through the regexp engine, so a full vault index build spent most of its CPU there (5.0 s vs 5 ms over 14,847 task pages; 579 µs vs 22 ns per page in the new benchmark). Output is identical: the new tests check the scan against the old regexp on 19 edge cases (CRLF, BOM, no closing line, `---` in the body, invalid UTF-8) and 20,000 generated inputs. Task: 45f8bfb1-6062-4d92-aad3-dcde2ec3ee33
+
 ## v0.206.0
 
 - feat: remove the require_manager_on_approve gate (breaking for library callers) — task approve never requires a live manager; NewTaskApproveOperation drops its ManagerResolver parameter; manager_at_approval is no longer written

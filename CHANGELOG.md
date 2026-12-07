@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.206.0
 
 - feat: remove the require_manager_on_approve gate (breaking for library callers) — task approve never requires a live manager; NewTaskApproveOperation drops its ManagerResolver parameter; manager_at_approval is no longer written
 

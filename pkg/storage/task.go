@@ -5,6 +5,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -61,24 +62,33 @@ func (t *taskStorage) findTaskByIdentifier(
 	if identifier == "" || !errors.Is(lookupErr, ErrNotFound) {
 		return nil, false, nil
 	}
-	if _, err := os.Stat(filepath.Join(vaultPath, t.config.TasksDir)); os.IsNotExist(err) {
+	tasksDir := filepath.Join(vaultPath, t.config.TasksDir)
+	if _, err := os.Stat(tasksDir); os.IsNotExist(err) {
 		return nil, false, nil
 	}
+	// Only a file whose raw bytes contain the identifier can carry it as its
+	// task_identifier, so every other file is skipped without a frontmatter
+	// parse — a lookup miss stays a cheap directory scan.
+	needle := []byte(identifier)
 	var found *domain.Task
-	err := t.walkTaskFiles(
-		ctx,
-		vaultPath,
-		func(task *domain.Task, _ string, _ string, readErr error) error {
-			if readErr != nil {
-				return nil
-			}
-			if task.TaskIdentifier() == identifier {
-				found = task
-				return filepath.SkipAll
-			}
+	err := filepath.WalkDir(tasksDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return errors.Wrapf(ctx, err, "walk tasks dir")
+		}
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ".md") {
 			return nil
-		},
-	)
+		}
+		content, readErr := os.ReadFile(path) //#nosec G122 G304 -- path comes from walking the vault's own tasks dir, same as walkTaskFiles
+		if readErr != nil || !bytes.Contains(content, needle) {
+			return nil
+		}
+		task, parseErr := t.readTaskFromPath(ctx, path, strings.TrimSuffix(d.Name(), ".md"), vaultPath)
+		if parseErr != nil || task.TaskIdentifier() != identifier {
+			return nil
+		}
+		found = task
+		return filepath.SkipAll
+	})
 	if err != nil {
 		return nil, true, errors.Wrap(ctx, err, "find task by task_identifier")
 	}

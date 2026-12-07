@@ -584,6 +584,15 @@ func (w *workOnOperation) handleClaudeSession(
 		return "", errors.Wrap(ctx, err, "persist claude session before spawn")
 	}
 	if err := starter.StartSession(ctx, sessionID, prompt, sessionDir, task.Name, isInteractive); err != nil {
+		if errors.Is(err, ErrSessionStillRunning) {
+			// The parent stopped waiting (caller context cancelled, e.g. a browser
+			// disconnect on vault-ui Start, or the turn bound expired) but the detached
+			// child is alive and owns this id. Keep the id and its metrics entry:
+			// clearing them makes the row look unowned and the flagged-tick opens a
+			// second session on it.
+			slog.Info("claude session still running; keeping session id", "task", task.Name, "session", sessionID)
+			return "", errors.Wrap(ctx, err, "start claude session")
+		}
 		// Compensating clear: a failed turn must not leave a resumable-looking id on
 		// disk. Re-read and clear only the id and this run's metrics entry, preserving
 		// any frontmatter the child wrote before failing.

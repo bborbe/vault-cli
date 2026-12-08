@@ -365,9 +365,19 @@ For single-environment artifacts (CLI tools, libraries, docs):
 
 **This is the most frequently missed step.** Dev passing does not mean prod will pass — different infra, different load, different secrets. Auto-deploy via CI verifies the deploy mechanic, NOT the new behavior on prod.
 
-### Front-end / UI features: a human must click it
+### Front-end / UI features: drive the rendered UI
 
-For any artifact with a **rendered UI** (web frontend, button, modal, card, list, form), end-to-end verification means **a human clicks through the actual rendered interface in the browser**: the control appears, the click works, the modal opens, the card/list/state updates. Backend/API round-trips (`curl`, endpoint tests), static string assertions on the JS, and code review **do NOT satisfy the UI verification** — they never exercise rendering or interaction, which is exactly where UI bugs live. Deploy to a test or prod instance, hand the user a concrete click-through checklist, and **wait for their confirmation** before ticking any UI success criterion or marking the task complete. The agent cannot self-satisfy this item — it requires the human operator's browser test.
+For any artifact with a **rendered UI** (web frontend, button, modal, card, list, form), end-to-end verification means **exercising the actual rendered interface in a browser**: the control appears, the click works, the modal opens, the card/list/state updates. Backend/API round-trips (`curl`, endpoint tests), static string assertions on the JS, and code review **do NOT satisfy the UI verification** — they never exercise rendering or interaction, which is exactly where UI bugs live.
+
+**The agent drives the browser itself** with a browser-automation tool (for example `playwright-cli`). The tool opens the deployed instance, reads DOM state, clicks controls that have no side effects, and takes a screenshot that the agent then reads. Where no such tool is installed, that absence is the gap to report; it does not hand the check to a human. Write the criterion as an agent-driven render check with an observable (*"the Done column renders N cards, the other columns 0"*), never as *"the operator confirms"*. A criterion that names the operator is still the agent's to drive; a human look afterwards is a supplement, not the verification.
+
+**A human click-through is required only for what no tool can reach.** Name which one applies in the criterion:
+
+- a judgement of taste or wording (*"does this read right to a customer"*)
+- auth only the operator holds (browser OAuth, 2FA, a session the agent cannot obtain)
+- a side-effecting flow on prod that must not be scripted (a real payment, a real send)
+
+Measured 2026-12-04 → 2026-12-08: a criterion written as *"the operator has confirmed the rendered board"* held a deployed, working fix open for four days and five re-asks; `playwright-cli` closed it in about two minutes.
 
 ### Anti-pattern: dishonest ticks
 
@@ -388,7 +398,7 @@ Ticking a verification subtask with body containing any of these phrases (case-i
 - *"handed to the pipeline"* / *"dispatched to the agent"* / *"queued for the agent"* (dispatch is not completion — tick on the landed output, not the handoff)
 - *"tasks emitted ≠ work landed"* (emitting N producer tasks says nothing about whether any produced a merged result)
 - *"deferred to follow-up goal"* (then the current goal isn't done — change the scope or do the verification)
-- *"verified via curl / api / endpoint test"* on a UI feature (backend round-trips never exercise the rendered UI — a human must click it)
+- *"verified via curl / api / endpoint test"* on a UI feature (backend round-trips never exercise the rendered UI — drive it in a browser)
 - *"static tests pass = ui works"* / *"code review confirms the ui"* (neither renders or clicks the interface)
 
 Keep the subtask `[ ]` until real-environment execution evidence exists.

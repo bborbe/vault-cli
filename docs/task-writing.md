@@ -229,6 +229,39 @@ vault-cli task set "<name>" blocked_by ""     # or: vault-cli task clear "<name>
 vault-cli task add "<name>" blocked_by "[[Blocker Task]]"
 ```
 
+### Human review task
+
+Operator work that is too large for an attention card is its own task with `role: human`, listed in the waiting agent task's `blocked_by` — never a step or a `(BLOCKING)` box inside the agent task, which the agent cannot tick and the operator never sees as work. Whether a piece of operator work is a card or a task is decided by the size test in claude-supervisor `docs/attention-and-delegation.md` § 4 (installed at `~/.claude/plugins/marketplaces/claude-supervisor/docs/attention-and-delegation.md`). Read the test there; this guide cites it and does not restate it.
+
+The operator finds these tasks by filtering the board on `role: human`, so the task must be finishable from its own page, without opening the agent task that waits on it. Three parts are required in the body:
+
+- **Link** — where the thing to review or the tool to use is: a URL or an absolute path, on its own line.
+- **Questions** — a numbered list of what the operator answers or does, each item answerable on its own.
+- **Artifact** — one line starting `Artifact:` naming what the task leaves behind and where. The waiting agent task cites this, so it names a place, not a feeling.
+
+The Success Criteria name the artifact, and the title says what the operator does (`Review the Generated LoRA Sample Images`), not what the agent needs.
+
+Worked example — the body of a review task split out of a "train the LoRA" agent task:
+
+```markdown
+Review the 40 sample images from training run 7 and decide whether the LoRA is good enough to publish.
+
+Link: https://comfy.example.internal/gallery/run-7
+
+1. Do the faces stay consistent across the 40 images?
+2. Which image numbers show artifacts on hands or text?
+3. Is the style strong enough at weight 0.8, or does it need another run?
+4. Publish this run, or train again?
+
+Artifact: answers recorded under `# Open Questions` in this task; rejected image numbers listed in `# Progress`.
+
+# Success Criteria
+- [ ] All four questions are answered in `# Open Questions`
+- [ ] The publish-or-retrain decision is recorded in `# Progress`
+```
+
+On the agent side, the split leaves three marks: the review task in the agent task's `blocked_by` (see [Dependencies](#dependencies-blocked_by)), a one-line pointer in its `# Tasks` where the inline step was, and a dated `# Progress` entry naming both tasks.
+
 ### Required sections
 
 In this order — a convention, not an enforced one:

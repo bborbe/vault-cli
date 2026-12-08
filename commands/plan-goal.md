@@ -79,6 +79,8 @@ Three checks beyond the auditor's general scoring — all hard (any failure → 
 
 Any hard check failing → mandatory question in step 6; can't exit on auditor score alone.
 
+**Operator work is planned as its own task — checked here, surfaced in step 6.** Read the Success Criteria and `# Tasks` for work only the operator can do: exporting files from an external tool, reviewing generated output, play-testing a build, a sign-off. For each, apply the size test in claude-supervisor `docs/attention-and-delegation.md` § 4 (installed at `~/.claude/plugins/marketplaces/claude-supervisor/docs/attention-and-delegation.md`) — operator work that fails it is filed up front as its own `role: human` task and listed in the dependent agent task's `blocked_by`; operator work that passes it is an attention card and gets no task. Read the test there; never restate its threshold here. A goal whose plan leaves task-sized operator work inside an agent task, or unlisted, has a gap: the agent task will stall on a step it cannot do, and the operator's board never shows the work.
+
 ### 6. Surface gaps + fix loop
 
 Translate findings (auditor + non-negotiable checks) into questions. Rules:
@@ -89,7 +91,7 @@ Translate findings (auditor + non-negotiable checks) into questions. Rules:
 - Quote the offending line/section so owner sees what triggered the question
 - Use `AskUserQuestion` for the actual ask
 
-For a **missing section**, offer to scaffold it (from the goal template / `goal-writing.md` shape) or point the owner to fill it. For an **unresolved task wikilink**, offer: create the task now (`/vault-cli:create-task "<title>"`), remove the wikilink, or leave it (blocks execution-ready). Apply each answer via `Edit`. Re-run the auditor after each batch. Print delta `Score: X → Y`. Loop until score ≥ 8 AND all three hard non-negotiables pass OR owner says "good enough."
+For a **missing section**, offer to scaffold it (from the goal template / `goal-writing.md` shape) or point the owner to fill it. For an **unresolved task wikilink**, offer: create the task now (`/vault-cli:create-task "<title>"`), remove the wikilink, or leave it (blocks execution-ready). For **task-sized operator work with no `role: human` task**, offer: file it now (`/vault-cli:create-task "<what the operator does>"`, shaped per `docs/task-writing.md` § Human review task) and add it to the dependent task's `blocked_by` (`vault-cli task add "<agent task>" blocked_by "[[<review task>]]"`), or leave it. Apply each answer via `Edit`. Re-run the auditor after each batch. Print delta `Score: X → Y`. Loop until score ≥ 8 AND all three hard non-negotiables pass OR owner says "good enough."
 
 **Propagate, don't just patch** — see `plan-task.md` § 6 for the rule and why it costs a round per section when skipped. Goal files restate criteria across `# Tasks`, `# Definition of Done`, the Summary and `# Non-goals` — the goal-side counterpart of the task's `# Out of Scope` — so an edit applied to the criterion alone leaves those sections still carrying the claim you just removed. This fix loop mirrors plan-task's; the propagation rule has one home, pointed at from here.
 

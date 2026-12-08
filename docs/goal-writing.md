@@ -483,9 +483,16 @@ Why: Obsidian renders `[[Wikilinks]]` as clickable; clicking auto-creates the ta
 > hand edit in Obsidian, or for a shell-level frontmatter write — exactly the "any path"
 > cases the 2026-09-19 removal was about. A tick written only by the hook would rebuild that
 > single-path defect, so the same writer also runs as a periodic pass (`--sync-boxes`,
-> vault-wide over `24 Goals/`) on a launchd job at the 900 s cadence the vault's other sweeps
-> use. The hook makes the Claude path instant; the periodic pass closes everything else
-> within one interval.
+> vault-wide over `24 Goals/`) from a `SessionStart` hook in that vault's
+> `.claude/settings.json`. The hook makes the Claude path instant; the session-start pass
+> closes everything else.
+>
+> **Why not a launchd job** (tried and reverted the same day): a launchd-spawned process
+> cannot read a *newly created* file under `~/Documents`. The vault's existing
+> `com.bborbe.goal-closure-sweep` job works only because its script carries a
+> `com.apple.macl` TCC grant; a job pointed at a fresh script exited `2` with
+> `Operation not permitted`, and no TCC prompt can appear for a background job. A Claude
+> session already holds the folder's access, so the session-start hook needs no grant.
 >
 > The vault-wide pass **adds no rows**: rule w7 still forbids a vault-wide row backfill,
 > which is the aborted `[[Backfill the Missing Goal-Task Links]]`. It only repairs the box of

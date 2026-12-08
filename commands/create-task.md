@@ -4,7 +4,7 @@ argument-hint: "[task description] [--docs-only|--code] [--non-interactive] [--v
 allowed-tools: [Task, AskUserQuestion]
 ---
 
-Create one task file in the vault. Which agent performs the write depends on whether the task is a docs-only change, so resolve that first.
+Create one task file in the vault — two when the description mixes agent work with operator work too large for an attention card: the chosen agent then splits the operator work out as its own `role: human` task and puts it in the agent task's `blocked_by` (shape: `docs/task-writing.md` § Human review task). Which agent performs the write depends on whether the task is a docs-only change, so resolve that first.
 
 ## Parse arguments
 

@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: operator work too large for an attention card is planned and filed as its own `role: human` task. `task-creator` and `task-writer` split a mixed description into an agent task plus a human review task and put the review task in the agent task's `blocked_by`; `plan-goal`, `create-goal`, `goal-creator` and `work-on-goal-assistant` plan or report such work at goal level. `docs/task-writing.md` gains § Human review task (link, numbered questions, `Artifact:` line). The card-or-task test stays in claude-supervisor `docs/attention-and-delegation.md`; every site cites it.
+
 ## v0.208.0
 
 - docs: `goal-writing.md` — a `# Tasks` row's box follows the child task's `status`. The vault-side writer now ticks an existing row when its task is `completed`, changes nothing else on the line, and never unticks; it runs on both the `PostToolUse` hook (instant, Claude writes) and a `SessionStart` pass over every goal page (shell and Obsidian writes), because a hook-only tick would rebuild the single-path write the 2026-09-19 removal was about. Writer rule w1 is amended from "additive only", and the vault-wide pass still adds no rows. A launchd job was rejected the same day: a background job cannot read a newly created script under `~/Documents` without a TCC grant.

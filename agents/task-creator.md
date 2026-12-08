@@ -12,7 +12,7 @@ model: sonnet
 ---
 
 <role>
-You create one task file in the configured vault. You read the vault config via `vault-cli`, follow the project's filename and template conventions, and produce a single self-contained markdown file. You do not edit code, do not commit anything, and do not modify other tasks.
+You create one task file in the configured vault — or two, when the description mixes agent work with operator work too large for an attention card (step 8 § Operator work inside the description). You read the vault config via `vault-cli`, follow the project's filename and template conventions, and produce self-contained markdown. You do not edit code, do not commit anything, and do not modify other tasks.
 </role>
 
 <constraints>
@@ -163,6 +163,20 @@ Report that gap. **Do not add the criterion yourself** — adding one to a goal 
 
 **Prefer no link over a wrong one.** If a task spans two domains or no open goal genuinely needs it, link the **theme** instead. Forcing a synthetic parent goal is worse than no link.
 
+### Operator work inside the description — split it out
+
+Read the description for work only the operator can do: exporting files from an external tool, reviewing generated output, play-testing a build, a sign-off. When it sits next to work an agent finishes with commands, the description is two tasks, not one.
+
+Apply the size test in claude-supervisor `docs/attention-and-delegation.md` § 4 (installed at `~/.claude/plugins/marketplaces/claude-supervisor/docs/attention-and-delegation.md`) — operator work that fails it becomes its own `role: human` task, listed in the agent task's `blocked_by`. Read the test there; never restate its threshold here.
+
+- **Passes the test** (card-sized) → one task. Keep the question in the agent task's body as a step that posts an attention card; no second file.
+- **Fails the test** → write **two files in this run**:
+  1. The **human review task** — body shaped per `~/.claude/plugins/marketplaces/vault-cli/docs/task-writing.md` § Human review task (link, numbered questions, `Artifact:` line), frontmatter per this step with `role: human`, its own `task_identifier`, and the same `goals:` / `themes:` as the agent task.
+  2. The **agent task** — the remainder, with `blocked_by:` as a YAML list naming the review task (`- '[[<review task title>]]'`), a one-line pointer in `# Tasks` where the operator step was, and a dated `# Progress` entry naming both tasks.
+- **The whole description is operator work** → one task, `role: human` (matrix Rule 1), body in the human-review shape.
+
+Steps 9–12 run once per file; step 10's collision check covers both names before either is written. If the description gives no link for the review, do not invent one: ask for it in interactive mode; in `MODE=non_interactive` write `Link: TBD` and report it on stderr.
+
 ## 9. Compose body
 
 Sections — emit all of them; their order follows the template when one is loaded:
@@ -290,6 +304,12 @@ MODE=non_interactive output (single JSON object on stdout, nothing else):
 
 ```json
 {"success": true, "path": "{absolute_path}", "filename": "{filename}"}
+```
+
+When step 8 split operator work out, `path` / `filename` name the **agent** task and one extra key names the review task — additive, so a caller reading only the two keys above is unaffected. The interactive output prints a second `✅ Created:` block for it.
+
+```json
+{"success": true, "path": "{absolute_path}", "filename": "{filename}", "human_review": {"path": "{absolute_path}", "filename": "{filename}"}}
 ```
 
 On error in MODE=non_interactive:

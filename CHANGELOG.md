@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: add a `running` frontmatter field to tasks, goals and topics — "a session should be alive on this page". Read and written through `task|goal|topic set <name> running true|false` and `get`, with an empty value clearing the key. It carries no provenance (`--by` is refused) and no ordering stamp: the fleet tick reads the boolean, never a timestamp. A terminal status (`completed` / `aborted`) clears `running` in the same write, on all three kinds, so a finished page can never be reopened by a tick that sees `running: true` with no live session. `task lint` treats it as a bare boolean. Task: 938f46db-aeff-43a0-a417-9888e9684097
+
 ## v0.207.1
 
 - docs: `task-writing.md` § Front-end / UI features now has the agent drive the rendered UI itself with a browser-automation tool (e.g. `playwright-cli`) instead of waiting for a human click-through; a human check is required only for taste/wording, operator-only auth, or a side-effecting prod flow, and the criterion must name which. The matching dishonest-tick bullet now says "drive it in a browser"

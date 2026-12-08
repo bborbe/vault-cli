@@ -131,6 +131,7 @@ blocked_by:                                      # optional — dependencies; un
 flag: true                                       # optional — set by the operator, it IS the approval (opened automatically)
 flag_set_by: operator                            # optional — who last set `flag`; written with it, never after
 flag_set_at: 2026-09-30T08:00:00Z                # optional — RFC3339, same write as `flag`
+running: true                                    # optional — "a session should be alive on this page"
 role: agent                                      # written at creation (omitted only if the matrix is unreadable) — agent | human | manager (declared only); rules: claude-supervisor docs/role-mode-matrix.md
 mode: headless                                   # written at creation — headless | interactive; same matrix
 launcher: cc-private-claude                      # optional — launcher script a worker opens with
@@ -181,6 +182,14 @@ The write path is `vault-cli task set <name> flag true --by <actor>`. `--by` is 
 **A truthy flag write also promotes the status.** When `flag` is set to `true` (or `yes`) on a task parked at `next`, `backlog`, or the legacy `todo` alias, the same single write sets `status: in_progress`. The flag is the operator's signal to start the row, so leaving it at `next`/`backlog` makes the flagged-open selector skip the very row the operator flagged. The promotion is one-directional: a task already at `in_progress` stays there, and a task at `completed`, `aborted`, or `hold` is never touched — the flag does not resurrect a closed or held row. `task update` likewise never demotes a flagged task to `next` on zero ticked checkboxes; it promotes it to `in_progress`, or keeps a closed/held status.
 
 **An absent `flag_set_by` on a row carrying `flag: true` marks a row written before the field existed** — never a row the operator set, and never to be read as operator-set. (A row carrying `flag: false` has no writer to attribute, so it carries neither provenance key; absence there is the falsy case, not the pre-field one.) The precedent is the attention store's `provenance_class` (*"the store does not reject a push that omits it — an absent value marks a pre-2026-09-23 item"*): absence has to mean something explicit, and the disposition of the pre-field rows is recorded where the change that introduced the field was made.
+
+### The running field (`running`)
+
+`running` is a real YAML boolean that means **"a session should be alive on this page"**. It is the positive signal the fleet tick reads: Start sets it, Stop clears it, and the tick reopens any row carrying it that has no live session — flagged or not. It is written on tasks, goals and topics alike.
+
+- Write it with `vault-cli task set <name> running true|false` (and the `goal` / `topic` equivalents); `false` stores a real `running: false`, while an empty value (`running ""`) removes the key entirely, the same way `flag` clears.
+- There is **no provenance**: unlike `flag`, `running` carries no `flag_set_by` / `flag_set_at` equivalent and no ordering stamp. The tick reads the boolean, never a timestamp, so a writer and an instant would record nothing a reader uses. `--by` is refused for this key.
+- A **terminal status clears it.** `task complete`, `task set <name> status aborted`, and the same transitions on goals and topics remove `running` in the same write, because a completed or aborted page left with `running: true` would be reopened forever. A move back to a non-terminal status does not restore it — `running` is set by Start, not by a status change.
 
 ### Dependencies (`blocked_by`)
 

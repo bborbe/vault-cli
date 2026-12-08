@@ -118,6 +118,64 @@ var _ = Describe("GoalFrontmatter", func() {
 		})
 	})
 
+	Describe("Running", func() {
+		DescribeTable("coerces the stored value",
+			func(stored any, expected bool) {
+				fm = domain.NewGoalFrontmatter(map[string]any{"running": stored})
+				Expect(fm.Running()).To(Equal(expected))
+			},
+			Entry("bool true", true, true),
+			Entry("bool false", false, false),
+			Entry("string yes", "yes", true),
+			Entry("string no", "no", false),
+			Entry("unparseable string", "banana", false),
+			Entry("nil value", nil, false),
+		)
+
+		It("stores a real YAML bool and clears it", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.Get("running")).To(Equal(true))
+			fm.ClearRunning()
+			Expect(fm.Get("running")).To(BeNil())
+		})
+	})
+
+	Describe("SetField running", func() {
+		It("sets from 'yes' and clears on empty", func() {
+			Expect(fm.SetField(ctx, "running", "yes")).To(Succeed())
+			Expect(fm.Running()).To(BeTrue())
+			Expect(fm.SetField(ctx, "running", "")).To(Succeed())
+			Expect(fm.Get("running")).To(BeNil())
+		})
+
+		It("rejects an invalid value", func() {
+			err := fm.SetField(ctx, "running", "banana")
+			Expect(err).To(HaveOccurred())
+			Expect(errors.Is(err, validation.Error)).To(BeTrue())
+		})
+	})
+
+	Describe("SetStatus clears running", func() {
+		It("clears running on completed", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetStatus(domain.GoalStatusCompleted)).To(Succeed())
+			Expect(fm.Running()).To(BeFalse())
+		})
+
+		It("clears running on aborted", func() {
+			fm = domain.NewGoalFrontmatter(map[string]any{"aborted_reason": "no longer needed", "gate_successor": "none"})
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetStatus(domain.GoalStatusAborted)).To(Succeed())
+			Expect(fm.Running()).To(BeFalse())
+		})
+
+		It("leaves running untouched on a non-terminal status", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetStatus(domain.GoalStatusInProgress)).To(Succeed())
+			Expect(fm.Running()).To(BeTrue())
+		})
+	})
+
 	Describe("SetField / GetField - unknown field round-trip", func() {
 		It("stores and retrieves unknown fields without error", func() {
 			Expect(fm.SetField(ctx, "custom_note", "hello")).To(Succeed())

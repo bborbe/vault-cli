@@ -262,6 +262,54 @@ var _ = Describe("TopicFrontmatter", func() {
 		})
 	})
 
+	Describe("Running", func() {
+		DescribeTable("coerces the stored value",
+			func(stored any, expected bool) {
+				fm = domain.NewTopicFrontmatter(map[string]any{"running": stored})
+				Expect(fm.Running()).To(Equal(expected))
+			},
+			Entry("bool true", true, true),
+			Entry("bool false", false, false),
+			Entry("string yes", "yes", true),
+			Entry("string no", "no", false),
+			Entry("unparseable string", "banana", false),
+			Entry("nil value", nil, false),
+		)
+
+		It("stores a real YAML bool and clears it", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.Get("running")).To(Equal(true))
+			fm.ClearRunning()
+			Expect(fm.Get("running")).To(BeNil())
+		})
+
+		It("sets from 'yes' through SetField and clears on empty", func() {
+			Expect(fm.SetField(ctx, "running", "yes")).To(Succeed())
+			Expect(fm.Running()).To(BeTrue())
+			Expect(fm.SetField(ctx, "running", "")).To(Succeed())
+			Expect(fm.Get("running")).To(BeNil())
+		})
+
+		It("clears running when status becomes completed", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetField(ctx, "status", "completed")).To(Succeed())
+			Expect(fm.Running()).To(BeFalse())
+			Expect(fm.Get("running")).To(BeNil())
+		})
+
+		It("clears running when status becomes aborted", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetField(ctx, "status", "aborted")).To(Succeed())
+			Expect(fm.Running()).To(BeFalse())
+		})
+
+		It("leaves running untouched on a non-terminal status", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetField(ctx, "status", "in_progress")).To(Succeed())
+			Expect(fm.Running()).To(BeTrue())
+		})
+	})
+
 	Describe("round-trip", func() {
 		It("preserves every key including unknown ones through GetField and SetField", func() {
 			fm = domain.NewTopicFrontmatter(map[string]any{

@@ -115,6 +115,19 @@ var _ = Describe("CompleteOperation", func() {
 		})
 	})
 
+	Context("running field", func() {
+		BeforeEach(func() {
+			Expect(task.SetRunning(ctx, true)).To(Succeed())
+		})
+
+		It("clears running when the task completes", func() {
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Running()).To(BeFalse())
+			Expect(writtenTask.Get("running")).To(BeNil())
+		})
+	})
+
 	Context("task not found", func() {
 		BeforeEach(func() {
 			mockTaskStorage.FindTaskByNameReturns(nil, ErrTest)

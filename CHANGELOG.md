@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- docs: `goal-writing.md` — a `# Tasks` row's box follows the child task's `status`. The vault-side writer now ticks an existing row when its task is `completed`, changes nothing else on the line, and never unticks; it runs on both the `PostToolUse` hook (instant, Claude writes) and a `SessionStart` pass over every goal page (shell and Obsidian writes), because a hook-only tick would rebuild the single-path write the 2026-09-19 removal was about. Writer rule w1 is amended from "additive only", and the vault-wide pass still adds no rows. A launchd job was rejected the same day: a background job cannot read a newly created script under `~/Documents` without a TCC grant.
+
 ## v0.207.1
 
 - docs: `task-writing.md` § Front-end / UI features now has the agent drive the rendered UI itself with a browser-automation tool (e.g. `playwright-cli`) instead of waiting for a human click-through; a human check is required only for taste/wording, operator-only auth, or a side-effecting prod flow, and the criterion must name which. The matching dishonest-tick bullet now says "drive it in a browser"

@@ -138,6 +138,12 @@ var _ = Describe("GoalFrontmatter", func() {
 			fm.ClearRunning()
 			Expect(fm.Get("running")).To(BeNil())
 		})
+
+		It("renders through GetField and is empty when absent", func() {
+			Expect(fm.GetField("running")).To(Equal(""))
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.GetField("running")).To(Equal("true"))
+		})
 	})
 
 	Describe("SetField running", func() {

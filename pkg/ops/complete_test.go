@@ -561,6 +561,7 @@ status: todo
 			task.SetRecurring("daily")
 			_ = task.SetStatus(domain.TaskStatusInProgress)
 			task.SetClaudeSessionID("test-session-uuid")
+			Expect(task.SetRunning(ctx, true)).To(Succeed())
 			task.Content = `---
 status: in_progress
 recurring: daily
@@ -607,6 +608,13 @@ recurring: daily
 			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
 			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
 			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusInProgress))
+		})
+
+		It("clears running so the next occurrence waits for its defer_date", func() {
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Running()).To(BeFalse())
+			Expect(writtenTask.Get("running")).To(BeNil())
 		})
 	})
 

@@ -189,7 +189,7 @@ The write path is `vault-cli task set <name> flag true --by <actor>`. `--by` is 
 
 - Write it with `vault-cli task set <name> running true|false` (and the `goal` / `topic` equivalents); `false` stores a real `running: false`, while an empty value (`running ""`) removes the key entirely, the same way `flag` clears.
 - There is **no provenance**: unlike `flag`, `running` carries no `flag_set_by` / `flag_set_at` equivalent and no ordering stamp. The tick reads the boolean, never a timestamp, so a writer and an instant would record nothing a reader uses. `--by` is refused for this key.
-- A **terminal status clears it.** `task complete`, `task set <name> status aborted`, and the same transitions on goals and topics remove `running` in the same write, because a completed or aborted page left with `running: true` would be reopened forever. A move back to a non-terminal status does not restore it — `running` is set by Start, not by a status change.
+- **Finishing clears it.** `task complete` (including a recurring task's occurrence reset, which never reaches a terminal status), `task set <name> status aborted`, and the same transitions on goals and topics remove `running` in the same write, because a finished page left with `running: true` would be reopened forever. A move back to a non-terminal status does not restore it — `running` is set by Start, not by a status change.
 
 ### Dependencies (`blocked_by`)
 

@@ -283,6 +283,12 @@ var _ = Describe("TopicFrontmatter", func() {
 			Expect(fm.Get("running")).To(BeNil())
 		})
 
+		It("renders through GetField and is empty when absent", func() {
+			Expect(fm.GetField("running")).To(Equal(""))
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.GetField("running")).To(Equal("true"))
+		})
+
 		It("sets from 'yes' through SetField and clears on empty", func() {
 			Expect(fm.SetField(ctx, "running", "yes")).To(Succeed())
 			Expect(fm.Running()).To(BeTrue())

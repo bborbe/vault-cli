@@ -341,6 +341,13 @@ func (c *completeOperation) handleRecurringTask(
 	// 5. Clear claude_session_id so next occurrence starts fresh
 	task.ClearClaudeSessionID()
 
+	// 5a. Clear running as well. A recurring task never reaches a terminal
+	// status — the occurrence is reset, not completed — so the clear in
+	// TaskFrontmatter.SetStatus does not run here. Without this, the finished
+	// occurrence keeps `running: true`, has no live session, and the tick reopens
+	// it immediately instead of waiting for its next defer_date.
+	task.ClearRunning()
+
 	// 6. Status remains as-is (do NOT set to completed)
 
 	// 7. Archive this cycle's metrics and clear the active accumulator so the next

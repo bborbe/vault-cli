@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- docs: `task-writing.md` § Front-end / UI features now has the agent drive the rendered UI itself (`playwright-cli`) instead of waiting for a human click-through; a human check is required only for taste/wording, operator-only auth, or a side-effecting prod flow, and the criterion must name which
+
 ## v0.207.0
 
 - feat: add `Stopped` (`json:"stopped,omitempty"`) and `StopDate` (`json:"stop_date,omitempty"`) to `ops.TaskListItem`, the list item every `task|goal|topic list` returns, so the vault-ui board can render a stopped card from disk. `Stopped` is the raw truthy read of the page's `stopped` key (bool, or `"true"`/`"yes"`/`"1"` case-insensitive, or `1`); `StopDate` is `stop_date` in the `FlagSetAt` UTC form. The operator re-flag override (`flag_set_at` newer than `stop_date`) is left to the caller, which already has `FlagSetAt`. The list's stopped-after-flag filter now uses the same truthy parse, so `stopped: "1"` also omits a row. Task: 0624d737-b301-4fc9-8cca-727e99f5dda1

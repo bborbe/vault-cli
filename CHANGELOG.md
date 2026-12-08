@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- chore: update Go to 1.27.5 and github.com/bborbe/boltkv to v1.18.0, github.com/bborbe/collection to v1.21.10, github.com/bborbe/cqrs to v0.6.19, github.com/bborbe/errors to v1.7.2, github.com/bborbe/kafka to v1.30.5, github.com/bborbe/kv to v1.21.32, github.com/bborbe/log to v1.7.11, github.com/bborbe/notification to v0.7.14, github.com/bborbe/run to v1.13.1, github.com/bborbe/time to v1.27.31, github.com/bborbe/validation to v1.5.13, github.com/onsi/ginkgo/v2 to v2.36.0, github.com/onsi/gomega to v1.45.0, go.etcd.io/bbolt to v1.5.1
+
 ## v0.208.0
 
 - docs: `goal-writing.md` — a `# Tasks` row's box follows the child task's `status`. The vault-side writer now ticks an existing row when its task is `completed`, changes nothing else on the line, and never unticks; it runs on both the `PostToolUse` hook (instant, Claude writes) and a `SessionStart` pass over every goal page (shell and Obsidian writes), because a hook-only tick would rebuild the single-path write the 2026-09-19 removal was about. Writer rule w1 is amended from "additive only", and the vault-wide pass still adds no rows. A launchd job was rejected the same day: a background job cannot read a newly created script under `~/Documents` without a TCC grant.

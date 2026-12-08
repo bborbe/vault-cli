@@ -459,8 +459,37 @@ Why: Obsidian renders `[[Wikilinks]]` as clickable; clicking auto-creates the ta
 > directions in step.
 >
 > The writer is **additive**: it adds a row for a non-terminal task that declares an existing
-> goal, and never removes one. Reverse gaps — listed but not declaring at any status — stay
+> goal, and never removes one. (Since 2026-12-08 it also ticks an existing row's box — see the
+> entry below.) Reverse gaps — listed but not declaring at any status — stay
 > the measuring script's to report, not the writer's to repair.
+
+> **2026-12-08 — the box follows the child's `status`, and the writer stops being purely
+> additive.**
+> A `# Tasks` row is a claim about the task's state, not only about its membership: a row
+> whose child is `completed` reads `- [x]`; a row whose child is `aborted`, or not terminal,
+> stays `- [ ]`. That is the `[[Task Writing Guide]]` § Personal vault criterion trace rule,
+> and until 2026-12-08 the writer could not keep it — it only ever appended `- [ ]`, so 85
+> completed rows across 21 `in_progress` goal pages still read `- [ ]`.
+>
+> So writer rule **w1** ("never rewrites a row") is amended: the writer **ticks** an existing
+> row when the task's `status` is `completed`, changing the box and nothing else — the
+> wikilink and its `— closes SC<n>` / `— supports …` / `— no criterion: …` suffix stay
+> byte-identical, and the page keeps exactly one row for the task. It **never unticks**: a
+> lowered box is not this writer's to raise, and a task that reopens keeps its tick until
+> someone rules on it.
+>
+> **Two paths, because one cannot cover the writers.** The `PostToolUse` hook sees only
+> Claude tool writes. It does not fire for `vault-cli task complete` run from a shell, for a
+> hand edit in Obsidian, or for a shell-level frontmatter write — exactly the "any path"
+> cases the 2026-09-19 removal was about. A tick written only by the hook would rebuild that
+> single-path defect, so the same writer also runs as a periodic pass (`--sync-boxes`,
+> vault-wide over `24 Goals/`) on a launchd job at the 900 s cadence the vault's other sweeps
+> use. The hook makes the Claude path instant; the periodic pass closes everything else
+> within one interval.
+>
+> The vault-wide pass **adds no rows**: rule w7 still forbids a vault-wide row backfill,
+> which is the aborted `[[Backfill the Missing Goal-Task Links]]`. It only repairs the box of
+> a row that already exists, which is why it can be vault-wide when row-adding cannot.
 
 ### Foundation/skeleton work
 

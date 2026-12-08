@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.207.1
 
 - docs: `task-writing.md` § Front-end / UI features now has the agent drive the rendered UI itself with a browser-automation tool (e.g. `playwright-cli`) instead of waiting for a human click-through; a human check is required only for taste/wording, operator-only auth, or a side-effecting prod flow, and the criterion must name which. The matching dishonest-tick bullet now says "drive it in a browser"
 

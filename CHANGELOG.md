@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.209.0
 
 - feat: operator work too large for an attention card is planned and filed as its own `role: human` task. `task-creator` and `task-writer` split a mixed description into an agent task plus a human review task and put the review task in the agent task's `blocked_by`; `plan-goal`, `create-goal`, `goal-creator` and `work-on-goal-assistant` plan or report such work at goal level. `docs/task-writing.md` gains § Human review task (link, numbered questions, `Artifact:` line). The card-or-task test stays in claude-supervisor `docs/attention-and-delegation.md`; every site cites it.
 

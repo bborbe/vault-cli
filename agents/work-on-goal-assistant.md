@@ -177,6 +177,10 @@ In priority order:
 3. Else if only blocked tasks remain → recommend nothing actionable; name the unmet dependency (from the task's `blocked_by` list) so the operator knows what to resolve. Do not recommend the blocked task itself.
 4. Else (all completed) → recommend marking goal complete
 
+**Operator work with no task is a gap to report, not a step to fold in.** While reading the goal, note any open Success Criterion or task step that needs work only the operator can do (an export from an external tool, a review of generated output, a play-test). Apply the size test in claude-supervisor `docs/attention-and-delegation.md` § 4 (installed at `~/.claude/plugins/marketplaces/claude-supervisor/docs/attention-and-delegation.md`) — work that fails it belongs in its own `role: human` task, listed in the dependent agent task's `blocked_by`; work that passes it is an attention card and needs no task. Read the test there; never restate its threshold here. When task-sized operator work has no such task, say so in the goal context block (`⚠️ Operator work without a task: <what> — file it as a role: human task and add it to <agent task>'s blocked_by`). You only report it: the calling session files the task.
+
+When the recommended task itself reads `role: human` (`vault-cli task get "<name>" role`), say that it is the operator's own task — it is never started as a headless worker.
+
 ## Phase 5.5: Classify the recommended task's session state
 
 For the recommended task (skip if the recommendation is "mark goal complete"), classify its session state from the task's `claude_session_id` frontmatter. This is the goal session's handoff signal (Start / Resume / leave-alone) — it is NEVER the task's `status` field.

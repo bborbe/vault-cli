@@ -83,6 +83,16 @@ Required fields:
 
 Do NOT set `assignee`. Do NOT set fields the operator did not ask for — `role:` and `mode:` above are the deliberate exception.
 
+### Operator work inside the description — split it out
+
+When the description mixes docs work an agent finishes with operator work (a review of the result, a sign-off, an export from an external tool), apply the size test in claude-supervisor `docs/attention-and-delegation.md` § 4 (installed at `~/.claude/plugins/marketplaces/claude-supervisor/docs/attention-and-delegation.md`) — operator work that fails it becomes its own `role: human` task, listed in the agent task's `blocked_by`. Read the test there; never restate its threshold here.
+
+- **Passes the test** (card-sized) → one task; the question stays in the body as a step that posts an attention card.
+- **Fails the test** → write two files in this run: the human review task, body shaped per `~/.claude/plugins/marketplaces/vault-cli/docs/task-writing.md` § Human review task, with `role: human` and its own `task_identifier`; and the agent task, with `blocked_by:` as a YAML list naming the review task, a pointer line in `# Tasks`, and a dated `# Progress` entry naming both. Steps 5–7 run once per file, and step 6 clears both names before either is written.
+- **The whole description is operator work** → one task, `role: human`, in the human-review shape.
+
+Report the second file on **stderr** in `MODE=non_interactive` — the stdout key set stays as `<output_format>` fixes it.
+
 ## 5. Compose the body
 
 If `task_template` is set in the vault config and the file exists:

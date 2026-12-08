@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.208.0
 
 - docs: `goal-writing.md` — a `# Tasks` row's box follows the child task's `status`. The vault-side writer now ticks an existing row when its task is `completed`, changes nothing else on the line, and never unticks; it runs on both the `PostToolUse` hook (instant, Claude writes) and a `SessionStart` pass over every goal page (shell and Obsidian writes), because a hook-only tick would rebuild the single-path write the 2026-09-19 removal was about. Writer rule w1 is amended from "additive only", and the vault-wide pass still adds no rows. A launchd job was rejected the same day: a background job cannot read a newly created script under `~/Documents` without a TCC grant.
 

@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.212.0
 
 - feat: `task lint` reports a `level_shipping` task whose `# Definition of Done` lacks the `DoD5` measured-fun gate line, so a level cannot close on green checks alone
 

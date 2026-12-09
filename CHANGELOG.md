@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.213.0
 
 - fix: `goal counts` and `topic counts` read the tolerant task listing so one unreadable task file no longer aborts the command; the skipped file names are carried in `CountsResult.Skipped` and printed on a `skipped:` line (JSON key `skipped`) instead of silently dropping them. Task: 6b0da83a-7426-49ae-89a5-7271cb48a3be
 

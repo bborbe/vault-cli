@@ -22,6 +22,8 @@ import (
 // again when the row is flagged. An ABSENT `running` keeps the row listed — the
 // cutover writes the field, so a pre-cutover page must behave exactly as before.
 var _ = Describe("task list omits a task whose page is not running", func() {
+	stopAt := time.Date(2026, 11, 24, 18, 5, 33, 0, time.UTC)
+	flagBefore := time.Date(2026, 11, 24, 17, 10, 0, 0, time.UTC)
 	flagAt := time.Date(2026, 11, 24, 19, 36, 58, 408271000, time.UTC)
 
 	cases := []struct {
@@ -38,6 +40,15 @@ var _ = Describe("task list omits a task whose page is not running", func() {
 		{"running-true-string", map[string]any{"status": "in_progress", "running": "true"}, true},
 		{"running-absent", map[string]any{"status": "in_progress"}, true},
 		{"running-absent-with-flag", map[string]any{"status": "in_progress", "flag_set_at": flagAt}, true},
+		// ⚠️ CUTOVER-DELETABLE: a WORKER's bare stop writes `stopped: true` on the task
+		// page and no state file, so the legacy field must keep filtering until the
+		// cutover, with its flag-recency ordering intact.
+		{"legacy-stopped-after-flag", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagBefore}, false},
+		{"legacy-flag-after-stop", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagAt}, true},
+		{"legacy-no-stop-date", map[string]any{"status": "in_progress", "stopped": "true", "flag_set_at": flagAt}, false},
+		{"legacy-unparseable-stop-date", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": "not-a-date", "flag_set_at": flagAt}, false},
+		{"legacy-not-stopped", map[string]any{"status": "in_progress", "flag_set_at": flagAt}, true},
+		{"legacy-stopped-false", map[string]any{"status": "in_progress", "stopped": false, "flag_set_at": flagAt}, true},
 	}
 
 	It("omits a task whose page is not running", func() {

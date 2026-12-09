@@ -178,12 +178,19 @@ func formatUTCInstant(fm domain.FrontmatterMap, key string) string {
 
 // isStopped reports whether the page says its session is not running.
 //
-// The `running` field is the source: an explicit false — a YAML bool, or the string
+// The preferred source is `running`: an explicit false — a YAML bool, or the string
 // "false"/"no"/"0", or the integer 0 — is a stand-down. An ABSENT `running` is NOT
-// stopped: the cutover writes the field, so a page that predates it keeps listing
-// exactly as it does today, and reading absence as "stopped" would retire the whole
-// vault on deploy. The `stopped` field this replaced is no longer consulted.
+// stopped, so a page that predates the cutover keeps listing exactly as today.
+//
+// ⚠️ CUTOVER-DELETABLE: the legacy `stopped` field is still read, because a WORKER's
+// bare stop writes `stopped: true` on the task page and no state file. Dropping this
+// before the cutover lists a task the operator deliberately stopped.
 func isStopped(fm domain.FrontmatterMap) bool {
+	return notRunning(fm) || legacyStopped(fm)
+}
+
+// notRunning reports an explicit `running: false`.
+func notRunning(fm domain.FrontmatterMap) bool {
 	switch v := fm.Get("running").(type) {
 	case bool:
 		return !v
@@ -204,14 +211,55 @@ func isStopped(fm domain.FrontmatterMap) bool {
 	}
 }
 
+// legacyStopped reads the `stopped` key with the tolerant truthy parse the
+// operator's Stop writers emit: a YAML bool, a string ("true", "yes", "1",
+// case-insensitive, surrounding space ignored), or the integer 1. Anything
+// else — absent, "false", 0, an unknown shape — is not stopped.
+func legacyStopped(fm domain.FrontmatterMap) bool {
+	switch v := fm.Get("stopped").(type) {
+	case bool:
+		return v
+	case string:
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "true", "yes", "1":
+			return true
+		}
+		return false
+	case int:
+		return v == 1
+	case int64:
+		return v == 1
+	case uint64:
+		return v == 1
+	default:
+		return false
+	}
+}
+
 // stoppedAfterFlag reports whether the row is a deliberate retirement.
 //
-// `running` is a boolean and carries no instant, so the old flag-recency ordering
-// ("stopped AFTER flagged") no longer applies: an explicit `running: false` is the
-// state, and the tick sets `running` again when the operator flags the row. The name
-// and the call sites are kept; only the ordering clause is gone.
+// `running` is a boolean and carries no instant, so it wins outright. The legacy
+// `stopped` path keeps its flag-recency ordering: a row flagged again after its stop
+// still lists — that is the operator's newest mark, and a missing or unparseable
+// stamp is fail-closed because absent evidence never re-surfaces a retired row.
+//
+// ⚠️ The two stamps are read with GetTime, never GetString+time.Parse: a YAML-parsed
+// page carries them as time.Time, which GetString renders in Go's own layout and
+// time.Parse(time.RFC3339) rejects — that mistake makes every stopped row invisible
+// while a string-only fixture keeps the suite green.
 func stoppedAfterFlag(fm domain.FrontmatterMap) bool {
-	return isStopped(fm)
+	if notRunning(fm) {
+		return true
+	}
+	if !legacyStopped(fm) {
+		return false
+	}
+	stopDate := fm.GetTime("stop_date")
+	flagSetAt := fm.GetTime("flag_set_at")
+	if stopDate == nil || flagSetAt == nil {
+		return true
+	}
+	return !flagSetAt.After(*stopDate)
 }
 
 // filterTasks filters tasks by status, assignee, and goal.

@@ -16,32 +16,42 @@ import (
 	"github.com/bborbe/vault-cli/pkg/ops"
 )
 
-// The ordering cases carry time.Time values, not strings: that is the shape a
-// YAML-parsed vault page has, and a string-only fixture cannot catch a
-// GetString+time.Parse accessor mistake — which makes every stopped row
-// invisible while the suite stays green.
-var _ = Describe("task list omits a task stopped after it was flagged", func() {
+// The list drops a row whose page says its session is not running. `running` is a
+// boolean with no instant, so the old stop-vs-flag ordering no longer applies: the
+// operator's explicit `running: false` is the state, and the tick sets `running`
+// again when the row is flagged. An ABSENT `running` keeps the row listed — the
+// cutover writes the field, so a pre-cutover page must behave exactly as before.
+var _ = Describe("task list omits a task whose page is not running", func() {
 	stopAt := time.Date(2026, 11, 24, 18, 5, 33, 0, time.UTC)
 	flagBefore := time.Date(2026, 11, 24, 17, 10, 0, 0, time.UTC)
-	flagAfter := time.Date(2026, 11, 24, 19, 36, 58, 408271000, time.UTC)
+	flagAt := time.Date(2026, 11, 24, 19, 36, 58, 408271000, time.UTC)
 
 	cases := []struct {
 		name        string
 		frontmatter map[string]any
 		listed      bool
 	}{
-		{"stopped-after-flag", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagBefore}, false},
-		{"flag-after-stop", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagAfter}, true},
-		{"no-stop-date", map[string]any{"status": "in_progress", "stopped": "true", "flag_set_at": flagAfter}, false},
-		{"unparseable-stop-date", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": "not-a-date", "flag_set_at": flagAfter}, false},
-		{"unparseable-flag-instant", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": "not-a-time"}, false},
-		{"not-stopped", map[string]any{"status": "in_progress", "flag_set_at": flagAfter}, true},
-		{"stopped-false", map[string]any{"status": "in_progress", "stopped": false, "flag_set_at": flagAfter}, true},
-		{"stopped-bool-true", map[string]any{"status": "in_progress", "stopped": true, "stop_date": stopAt, "flag_set_at": flagBefore}, false},
-		{"stopped-string-one", map[string]any{"status": "in_progress", "stopped": "1", "stop_date": stopAt, "flag_set_at": flagBefore}, false},
+		{"running-false-bool", map[string]any{"status": "in_progress", "running": false}, false},
+		{"running-false-string", map[string]any{"status": "in_progress", "running": "false"}, false},
+		{"running-no-string", map[string]any{"status": "in_progress", "running": "no"}, false},
+		{"running-zero-int", map[string]any{"status": "in_progress", "running": 0}, false},
+		{"running-false-despite-newer-flag", map[string]any{"status": "in_progress", "running": false, "flag_set_at": flagAt}, false},
+		{"running-true", map[string]any{"status": "in_progress", "running": true}, true},
+		{"running-true-string", map[string]any{"status": "in_progress", "running": "true"}, true},
+		{"running-absent", map[string]any{"status": "in_progress"}, true},
+		{"running-absent-with-flag", map[string]any{"status": "in_progress", "flag_set_at": flagAt}, true},
+		// ⚠️ CUTOVER-DELETABLE: a WORKER's bare stop writes `stopped: true` on the task
+		// page and no state file, so the legacy field must keep filtering until the
+		// cutover, with its flag-recency ordering intact.
+		{"legacy-stopped-after-flag", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagBefore}, false},
+		{"legacy-flag-after-stop", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagAt}, true},
+		{"legacy-no-stop-date", map[string]any{"status": "in_progress", "stopped": "true", "flag_set_at": flagAt}, false},
+		{"legacy-unparseable-stop-date", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": "not-a-date", "flag_set_at": flagAt}, false},
+		{"legacy-not-stopped", map[string]any{"status": "in_progress", "flag_set_at": flagAt}, true},
+		{"legacy-stopped-false", map[string]any{"status": "in_progress", "stopped": false, "flag_set_at": flagAt}, true},
 	}
 
-	It("omits a task stopped after it was flagged", func() {
+	It("omits a task whose page is not running", func() {
 		ctx := context.Background()
 		for _, c := range cases {
 			pageStorage := &mocks.PageStorage{}

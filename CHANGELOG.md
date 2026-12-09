@@ -14,6 +14,14 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 - feat: add `goal counts` and `topic counts` — print a page's derived counts (child task rows split by status, plus the page's own SC and DoD checkbox tallies) and, with `--check`, name every `# Status Summary` figure that disagrees with disk and exit non-zero. Read-only: it reports a stale count and never rewrites the section, so the summary prose stays hand-written. Child rows resolve from the frontmatter relation — `goals:` for a goal, the `goals:` / `topics:` / `topic:` union for a topic — never from the page's `# Tasks` list, which mixes membership with context. Task: 6b0da83a-7426-49ae-89a5-7271cb48a3be
 
+## v0.212.0
+
+- feat: `task lint` reports a `level_shipping` task whose `# Definition of Done` lacks the `DoD5` measured-fun gate line, so a level cannot close on green checks alone
+
+## v0.211.0
+
+- **task list reads `running`**: `isStopped` now also reads the page's `running` field — an explicit false is a stand-down, and an absent `running` still lists the row, so a pre-cutover vault is unchanged. The legacy `stopped`/`stop_date` pair keeps its flag-recency ordering and stays as a fallback until the cutover, because a worker's bare stop writes `stopped: true` with no state file. `StopDate` remains a display-only passthrough until the vault-ui chip moves.
+
 ## v0.210.0
 
 - feat: add a `running` frontmatter field to tasks, goals and topics — "a session should be alive on this page". Read and written through `task|goal|topic set <name> running true|false` and `get`, with an empty value clearing the key. It carries no provenance (`--by` is refused) and no ordering stamp: the fleet tick reads the boolean, never a timestamp. A terminal status (`completed` / `aborted`) clears `running` in the same write, on all three kinds, and a recurring task's occurrence reset clears it too, so a finished page can never be reopened by a tick that sees `running: true` with no live session. `task lint` treats it as a bare boolean. Task: 938f46db-aeff-43a0-a417-9888e9684097

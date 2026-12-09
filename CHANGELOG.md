@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- **task list reads `running`**: `isStopped` now also reads the page's `running` field — an explicit false is a stand-down, and an absent `running` still lists the row, so a pre-cutover vault is unchanged. The legacy `stopped`/`stop_date` pair keeps its flag-recency ordering and stays as a fallback until the cutover, because a worker's bare stop writes `stopped: true` with no state file. `StopDate` remains a display-only passthrough until the vault-ui chip moves.
+
 ## v0.210.0
 
 - feat: add a `running` frontmatter field to tasks, goals and topics — "a session should be alive on this page". Read and written through `task|goal|topic set <name> running true|false` and `get`, with an empty value clearing the key. It carries no provenance (`--by` is refused) and no ordering stamp: the fleet tick reads the boolean, never a timestamp. A terminal status (`completed` / `aborted`) clears `running` in the same write, on all three kinds, and a recurring task's occurrence reset clears it too, so a finished page can never be reopened by a tick that sees `running: true` with no live session. `task lint` treats it as a bare boolean. Task: 938f46db-aeff-43a0-a417-9888e9684097

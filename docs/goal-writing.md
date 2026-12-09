@@ -257,11 +257,11 @@ What is derived, and from where:
 
 | Figure | Source |
 |---|---|
-| Child rows — total / completed / aborted / open | every task whose `goals:` frontmatter names this goal |
+| Child rows — total / completed / aborted / open | every task whose `goals:` frontmatter names this goal, matched after the link is normalised (`[[Name]]` and `[[Name|alias]]` both count as `Name`) |
 | `SC n/m` | the `# Success Criteria` checkboxes on the page itself |
-| `DoD n/m` | the `# Definition of Done` checkboxes on the page itself |
+| `DoD n/m` | the page's closure section — `# Definition of Done` on a goal, `# Completion Gate` on a topic |
 
-⚠️ **Child rows come from the `goals:` relation, never from the `# Tasks` list.** The `# Tasks` list mixes membership with context — it carries rows that are not tasks and omits members that were never listed — so counting it reports a different number than the relation does.
+⚠️ **Child rows come from the `goals:` relation, never from the `# Tasks` list.** The `# Tasks` list mixes membership with context — it carries rows that are not tasks and omits members that were never listed — so counting it reports a different number than the relation does. The relation values are wikilinks, so a comparison must normalise them first.
 
 ⚠️ **The command writes nothing.** It reports a stale figure; it never rewrites the section. The prose stays hand-written, and a disagreement is the manager's to resolve. A count the parser does not recognize is not compared, so an unusual phrasing is never reported as an error.
 

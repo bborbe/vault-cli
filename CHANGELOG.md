@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- chore: update Go to 1.27.5 and github.com/bborbe/boltkv to v1.18.0, github.com/bborbe/collection to v1.21.11, github.com/bborbe/cqrs to v0.6.19, github.com/bborbe/errors to v1.7.2, github.com/bborbe/kafka to v1.30.6, github.com/bborbe/kv to v1.21.33, github.com/bborbe/log to v1.7.11, github.com/bborbe/notification to v0.7.14, github.com/bborbe/run to v1.13.1, github.com/bborbe/time to v1.27.32, github.com/bborbe/validation to v1.5.14, github.com/onsi/ginkgo/v2 to v2.36.0, github.com/onsi/gomega to v1.45.0, go.etcd.io/bbolt to v1.5.1
+
 ## v0.209.0
 
 - feat: operator work too large for an attention card is planned and filed as its own `role: human` task. `task-creator` and `task-writer` split a mixed description into an agent task plus a human review task and put the review task in the agent task's `blocked_by`; `plan-goal`, `create-goal`, `goal-creator` and `work-on-goal-assistant` plan or report such work at goal level. `docs/task-writing.md` gains § Human review task (link, numbered questions, `Artifact:` line). The card-or-task test stays in claude-supervisor `docs/attention-and-delegation.md`; every site cites it.

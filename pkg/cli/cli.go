@@ -1267,6 +1267,148 @@ func createEntityShowCommand(
 	}
 }
 
+// createCountsCommand builds a read-only `counts <name>` command. The body is
+// name-addressed: the vault dispatcher resolves the name so exactly one vault's
+// result is emitted, and the operation itself never writes.
+//
+// The --check flag is CLI-only: the operation always computes Mismatches, and
+// the flag decides whether the mismatch lines are printed and whether a
+// disagreement exits non-zero.
+func createCountsCommand(
+	ctx context.Context,
+	configLoader *config.Loader,
+	vaultName *string,
+	outputFormat *string,
+	entityType string,
+	newCountsOp func(cfg *storage.Config) ops.CountsOperation,
+) *cobra.Command {
+	var check bool
+
+	cmd := &cobra.Command{
+		Use:   "counts <name>",
+		Short: fmt.Sprintf("Report derived counts for a %s", entityType),
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			name := args[0]
+			vaults, err := getVaults(ctx, configLoader, vaultName)
+			if err != nil {
+				return errors.Wrap(ctx, err, "get vaults")
+			}
+
+			stale := 0
+			dispatcher := ops.NewVaultDispatcher()
+			err = dispatcher.FirstSuccess(ctx, vaults, func(vault *config.Vault) error {
+				var runErr error
+				stale, runErr = runCountsVault(
+					ctx, vault, name, *outputFormat, check, newCountsOp,
+				)
+				return runErr
+			})
+			if err != nil {
+				return err
+			}
+			if stale > 0 {
+				return errors.Errorf(ctx, "%s %q has %d stale count(s)", entityType, name, stale)
+			}
+			return nil
+		},
+	}
+
+	cmd.Flags().BoolVar(&check, "check", false,
+		"Compare the Status Summary figures against disk; exit non-zero on a mismatch")
+	return cmd
+}
+
+// createGoalCountsCommand wires the counts command for goal pages.
+func createGoalCountsCommand(
+	ctx context.Context,
+	configLoader *config.Loader,
+	vaultName *string,
+	outputFormat *string,
+) *cobra.Command {
+	return createCountsCommand(ctx, configLoader, vaultName, outputFormat, "goal",
+		func(cfg *storage.Config) ops.CountsOperation {
+			return ops.NewGoalCountsOperation(
+				storage.NewGoalStorage(cfg),
+				storage.NewTaskStorage(cfg),
+			)
+		},
+	)
+}
+
+// createTopicCountsCommand wires the counts command for topic pages.
+func createTopicCountsCommand(
+	ctx context.Context,
+	configLoader *config.Loader,
+	vaultName *string,
+	outputFormat *string,
+) *cobra.Command {
+	return createCountsCommand(ctx, configLoader, vaultName, outputFormat, "topic",
+		func(cfg *storage.Config) ops.CountsOperation {
+			return ops.NewTopicCountsOperation(
+				storage.NewTopicStorage(cfg),
+				storage.NewTaskStorage(cfg),
+			)
+		},
+	)
+}
+
+// runCountsVault executes the counts operation against one vault, prints the
+// result, and returns the number of mismatches when --check is set.
+func runCountsVault(
+	ctx context.Context,
+	vault *config.Vault,
+	name, outputFormat string,
+	check bool,
+	newCountsOp func(cfg *storage.Config) ops.CountsOperation,
+) (int, error) {
+	storageConfig := storage.NewConfigFromVault(vault)
+	result, err := newCountsOp(storageConfig).Execute(ctx, vault.Path, name)
+	if err != nil {
+		return 0, err
+	}
+	if OutputFormat(outputFormat).IsJSON() {
+		if err := PrintJSON(result); err != nil {
+			return 0, errors.Wrap(ctx, err, "print json")
+		}
+	} else {
+		printCounts(result)
+		if check {
+			printCountMismatches(result)
+		}
+	}
+	if check {
+		return len(result.Mismatches), nil
+	}
+	return 0, nil
+}
+
+// printCounts prints the derived figures in plain form.
+func printCounts(result ops.CountsResult) {
+	fmt.Printf("%s: %s\n", result.Name, result.FilePath)
+	fmt.Printf(
+		"children: %d total, %d completed, %d aborted, %d open\n",
+		result.ChildTotal, result.ChildCompleted, result.ChildAborted, result.ChildOpen,
+	)
+	fmt.Printf("SC: %d/%d\n", result.SCTicked, result.SCTotal)
+	fmt.Printf("DoD: %d/%d\n", result.DoDTicked, result.DoDTotal)
+	// A skipped file names what the counts could not see. The line is omitted
+	// when nothing was skipped, matching the weekly rollup's skip line.
+	if len(result.Skipped) != 0 {
+		fmt.Printf("skipped: %s\n", strings.Join(result.Skipped, ", "))
+	}
+}
+
+// printCountMismatches prints one line per stale Status Summary figure.
+func printCountMismatches(result ops.CountsResult) {
+	for _, mismatch := range result.Mismatches {
+		fmt.Printf(
+			"%s: %s wrote %s, derived %s (line: %s)\n",
+			result.Name, mismatch.Field, mismatch.Written, mismatch.Derived, mismatch.Line,
+		)
+	}
+}
+
 //nolint:dupl // Entity list commands have similar structure but operate on different types
 func createEntityListAddCommand(
 	ctx context.Context,
@@ -1560,6 +1702,7 @@ func createGoalCommands(
 		},
 	))
 	cmd.AddCommand(createGoalCompleteCommand(ctx, configLoader, vaultName, outputFormat))
+	cmd.AddCommand(createGoalCountsCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createGoalApproveCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createGoalDeferCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createWorkOnGoalCommand(ctx, configLoader, vaultName, outputFormat))
@@ -1906,6 +2049,7 @@ func createTopicCommands(
 		},
 	))
 	cmd.AddCommand(createTopicCompleteCommand(ctx, configLoader, vaultName, outputFormat))
+	cmd.AddCommand(createTopicCountsCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTopicApproveCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTopicDeferCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createWorkOnTopicCommand(ctx, configLoader, vaultName, outputFormat))

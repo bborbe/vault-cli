@@ -233,7 +233,7 @@ In order:
 1. `Tags: [[Goal]]` (after frontmatter, before content separator)
 2. **Summary** — first paragraph after the `---` separator. 1-2 sentences stating the **outcome** (what's true when done) + benefit. See [Summary (First Sentence)](#summary-first-sentence) for the outcome-vs-mechanism sniff test and examples.
 3. `# Impact` — strategic value, theme connection, quantified where possible
-4. `# Status Summary` — Progress / Current / Next / Blockers (one line each)
+4. `# Status Summary` — Progress / Current / Next / Blockers (one line each). The prose is hand-written; the **counts** inside it are derived from disk and are checked, not maintained by hand — see [Counts in the Status Summary](#counts-in-the-status-summary).
 5. `# Success Criteria` — 3-5 binary, measurable checkbox outcomes — *what we want when done*
 6. `# Definition of Done` — closure steps that verify completion — *how we know we're done* (peer to Success Criteria; see [Definition of Done](#definition-of-done))
 7. `# Non-goals` — 3-7 concrete deferrals (what's out of scope; link follow-up tasks/goals)
@@ -241,6 +241,33 @@ In order:
 9. `# Related` — themes / sister goals / docs
 
 Optional: `# Risk Management` (appendix for high-stakes goals).
+
+### Counts in the Status Summary
+
+The `# Status Summary` prose is hand-written — a manager writes the reading, the next step and the blocker. But any **number** in it is a copy of something already on disk, and a copy goes stale the moment a child task closes.
+
+Every count in the section is derived from disk and checked by one command:
+
+```bash
+vault-cli goal counts "<name>"            # print the derived figures
+vault-cli goal counts "<name>" --check    # compare them to the page; exit non-zero on a disagreement
+```
+
+What is derived, and from where:
+
+| Figure | Source |
+|---|---|
+| Child rows — total / completed / aborted / open | every task whose `goals:` frontmatter names this goal, matched after the link is normalised (`[[Name]]` and `[[Name|alias]]` both count as `Name`) |
+| `SC n/m` | the `# Success Criteria` checkboxes on the page itself |
+| `DoD n/m` | the page's closure section — `# Definition of Done` on a goal, `# Completion Gate` on a topic |
+
+The counts are derived from the task files the command can read. A file it cannot read or parse is not silently dropped: its name is printed on a `skipped:` line (and carried in the JSON `skipped` field), so an incomplete task set is visible rather than presented as complete.
+
+⚠️ **Child rows come from the `goals:` relation, never from the `# Tasks` list.** The `# Tasks` list mixes membership with context — it carries rows that are not tasks and omits members that were never listed — so counting it reports a different number than the relation does. The relation values are wikilinks, so a comparison must normalise them first.
+
+⚠️ **The command writes nothing.** It reports a stale figure; it never rewrites the section. The prose stays hand-written, and a disagreement is the manager's to resolve. A count the parser does not recognize is not compared, so an unusual phrasing is never reported as an error.
+
+The same rule and the same verb exist for topics (`vault-cli topic counts "<name>" --check`), where a child is a task naming the topic through `goals:`, `topics:` or `topic:`.
 
 ### Non-goals — the scope-creep guard
 

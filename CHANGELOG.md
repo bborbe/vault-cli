@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.211.0
 
 - **task list reads `running`**: `isStopped` now also reads the page's `running` field — an explicit false is a stand-down, and an absent `running` still lists the row, so a pre-cutover vault is unchanged. The legacy `stopped`/`stop_date` pair keeps its flag-recency ordering and stays as a fallback until the cutover, because a worker's bare stop writes `stopped: true` with no state file. `StopDate` remains a display-only passthrough until the vault-ui chip moves.
 

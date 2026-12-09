@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/bborbe/errors"
@@ -17,9 +18,10 @@ import (
 )
 
 // CountMismatch reports one figure written in a page's Status Summary that
-// disagrees with the figure derived from disk. Written and Derived are ratios
-// rendered as "<numerator>/<denominator>" so a numerator and denominator are
-// reported together.
+// disagrees with the figure derived from disk. For SC and DoD, Written and
+// Derived are ratios rendered as "<numerator>/<denominator>" so a numerator and
+// denominator are reported together. For the child figures they are plain
+// integers rendered as decimal strings.
 type CountMismatch struct {
 	Line    string `json:"line"`
 	Written string `json:"written"`
@@ -183,6 +185,10 @@ func buildCountsResult(
 		result.SCTotal,
 		result.DoDTicked,
 		result.DoDTotal,
+		result.ChildTotal,
+		result.ChildCompleted,
+		result.ChildAborted,
+		result.ChildOpen,
 	)
 	return result
 }
@@ -254,7 +260,58 @@ var (
 
 	// countsDoDLabelRegex matches the closure label in either form.
 	countsDoDLabelRegex = regexp.MustCompile(`(?i)\b(dod|definition of done)\b`)
+
+	// countsChildPopulationRegex matches a phrase that names the child task
+	// population. A line carrying none of these is never scanned for a child
+	// figure, because the figure on it belongs to a different population.
+	countsChildPopulationRegex = regexp.MustCompile(`(?i)\b(task rows|member tasks|member rows)\b`)
+
+	// countsChildTotalRegex matches a child total, either as "<n> task rows"
+	// (and the member variants) or as "<n>/<m> task rows" where the denominator
+	// is the total.
+	countsChildTotalRegex = regexp.MustCompile(
+		`(?i)(?:(\d+)\s*/\s*(\d+)|(\d+))\s+(?:task rows|member tasks|member rows)\b`,
+	)
+
+	// countsChildCompletedRegex matches "<n> completed".
+	countsChildCompletedRegex = regexp.MustCompile(`(\d+)\s+completed\b`)
+
+	// countsChildAbortedRegex matches "<n> aborted".
+	countsChildAbortedRegex = regexp.MustCompile(`(\d+)\s+aborted\b`)
+
+	// countsChildOpenRegex matches "<n> open".
+	countsChildOpenRegex = regexp.MustCompile(`(\d+)\s+open\b`)
+
+	// countsOfPrefixRegex matches a number that follows "of", as in
+	// "9 of 10 completed" — a fraction with a different denominator.
+	countsOfPrefixRegex = regexp.MustCompile(`(?i)\bof\s*$`)
+
+	// countsBoxesOpenRegex matches "<n>/<m> boxes, <n> open", a checkbox tally
+	// that is not the child population.
+	countsBoxesOpenRegex = regexp.MustCompile(`(?i)\d+\s*/\s*\d+\s+boxes\s*,\s*\d+\s+open`)
+
+	// countsDoneOpenRegex matches "<n> done / <n> open", a done/open pair.
+	countsDoneOpenRegex = regexp.MustCompile(`(?i)\d+\s+done\s*/\s*\d+\s+open`)
+
+	// countsHistoricalRegex matches a marker that an earlier reading is being
+	// recorded. Status Summaries are append-only logs, so such a line is never
+	// compared.
+	countsHistoricalRegex = regexp.MustCompile(
+		`(?i)\b(historical|superseded|provenance|snapshot)\b|` +
+			`\bas of\s+\S*\d|\brefreshed\s+\S*\d`,
+	)
+
+	// countsNextWordRegex extracts the word that follows a figure.
+	countsNextWordRegex = regexp.MustCompile(`^\s*([A-Za-z]+)`)
 )
+
+// childFields names the child-task figures compared in a Status Summary.
+var childFields = map[string]bool{
+	"child_total":     true,
+	"child_completed": true,
+	"child_aborted":   true,
+	"child_open":      true,
+}
 
 // statusSummaryMismatches parses the figures written in the Status Summary
 // section and returns one entry per figure that disagrees with disk. A figure
@@ -262,23 +319,53 @@ var (
 func statusSummaryMismatches(
 	body string,
 	scTicked, scTotal, dodTicked, dodTotal int,
+	childTotal, childCompleted, childAborted, childOpen int,
 ) []CountMismatch {
 	lines, found := findSection(body, "# Status Summary")
 	if !found {
 		return nil
 	}
 	var mismatches []CountMismatch
+	seenChild := map[string]bool{}
 	for _, line := range lines {
-		mismatches = append(
-			mismatches,
-			lineMismatches(line, scTicked, scTotal, dodTicked, dodTotal)...,
-		)
+		for _, mismatch := range lineMismatches(
+			line,
+			scTicked,
+			scTotal,
+			dodTicked,
+			dodTotal,
+			childTotal,
+			childCompleted,
+			childAborted,
+			childOpen,
+		) {
+			if childFields[mismatch.Field] {
+				if seenChild[mismatch.Field] {
+					continue
+				}
+				seenChild[mismatch.Field] = true
+			}
+			mismatches = append(mismatches, mismatch)
+		}
 	}
 	return mismatches
 }
 
 // lineMismatches compares every recognized figure on one line against disk.
 func lineMismatches(
+	line string,
+	scTicked, scTotal, dodTicked, dodTotal int,
+	childTotal, childCompleted, childAborted, childOpen int,
+) []CountMismatch {
+	mismatches := ratioMismatches(line, scTicked, scTotal, dodTicked, dodTotal)
+	return append(
+		mismatches,
+		childLineMismatches(line, childTotal, childCompleted, childAborted, childOpen)...,
+	)
+}
+
+// ratioMismatches compares the SC and DoD ratios written on one line.
+func ratioMismatches(
 	line string,
 	scTicked, scTotal, dodTicked, dodTotal int,
 ) []CountMismatch {
@@ -308,6 +395,162 @@ func lineMismatches(
 		})
 	}
 	return mismatches
+}
+
+// childLineMismatches compares the child-task figures written on one line
+// against disk. It only scans a line that names the child population, never
+// compares a figure from a different population, and skips a historical line.
+func childLineMismatches(
+	line string,
+	childTotal, childCompleted, childAborted, childOpen int,
+) []CountMismatch {
+	text := strings.NewReplacer("`", "", "*", "").Replace(line)
+	if !countsChildPopulationRegex.MatchString(text) {
+		return nil
+	}
+	if countsHistoricalRegex.MatchString(text) {
+		return nil
+	}
+	trimmed := strings.TrimSpace(line)
+	var mismatches []CountMismatch
+	if value, ok := childTotalValue(text); ok {
+		mismatches = appendChildMismatch(mismatches, trimmed, "child_total", value, childTotal)
+	}
+	if value, ok := childCompletedValue(text); ok {
+		mismatches = appendChildMismatch(
+			mismatches,
+			trimmed,
+			"child_completed",
+			value,
+			childCompleted,
+		)
+	}
+	if value, ok := childAbortedValue(text); ok {
+		mismatches = appendChildMismatch(mismatches, trimmed, "child_aborted", value, childAborted)
+	}
+	if value, ok := childOpenValue(text); ok {
+		mismatches = appendChildMismatch(mismatches, trimmed, "child_open", value, childOpen)
+	}
+	return mismatches
+}
+
+// appendChildMismatch records a child figure disagreement, if there is one.
+func appendChildMismatch(
+	mismatches []CountMismatch,
+	line, field string,
+	written, derived int,
+) []CountMismatch {
+	if written == derived {
+		return mismatches
+	}
+	return append(mismatches, CountMismatch{
+		Line:    line,
+		Written: strconv.Itoa(written),
+		Derived: strconv.Itoa(derived),
+		Field:   field,
+	})
+}
+
+// childTotalValue returns the child total written on a line.
+func childTotalValue(text string) (int, bool) {
+	matches := countsChildTotalRegex.FindStringSubmatch(text)
+	if matches == nil {
+		return 0, false
+	}
+	raw := matches[2]
+	if raw == "" {
+		raw = matches[3]
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, false
+	}
+	return value, true
+}
+
+// childCompletedValue returns the completed figure written on a line, skipping
+// the shapes that count a different population.
+func childCompletedValue(text string) (int, bool) {
+	return firstChildFigure(
+		text,
+		countsChildCompletedRegex,
+		func(before, after string) bool {
+			if countsOfPrefixRegex.MatchString(before) {
+				return true
+			}
+			if strings.HasPrefix(strings.TrimLeft(after, " "), "/aborted") {
+				return true
+			}
+			return nextWord(after) == "goals"
+		},
+	)
+}
+
+// childAbortedValue returns the aborted figure written on a line, skipping the
+// shapes that count a different population.
+func childAbortedValue(text string) (int, bool) {
+	return firstChildFigure(
+		text,
+		countsChildAbortedRegex,
+		func(_, after string) bool {
+			switch nextWord(after) {
+			case "as", "rows", "row", "task", "vehicle", "vehicles":
+				return true
+			}
+			return false
+		},
+	)
+}
+
+// childOpenValue returns the open figure written on a line, skipping the shapes
+// that count a different population.
+func childOpenValue(text string) (int, bool) {
+	if countsBoxesOpenRegex.MatchString(text) || countsDoneOpenRegex.MatchString(text) {
+		return 0, false
+	}
+	return firstChildFigure(
+		text,
+		countsChildOpenRegex,
+		func(_, after string) bool {
+			switch nextWord(after) {
+			case "box", "boxes", "linked", "rows", "row":
+				return true
+			}
+			return false
+		},
+	)
+}
+
+// firstChildFigure returns the first figure of a line whose surrounding text is
+// not excluded.
+func firstChildFigure(
+	text string,
+	pattern *regexp.Regexp,
+	excluded func(before, after string) bool,
+) (int, bool) {
+	for _, location := range pattern.FindAllStringSubmatchIndex(text, -1) {
+		before := text[:location[0]]
+		after := text[location[1]:]
+		if excluded(before, after) {
+			continue
+		}
+		value, err := strconv.Atoi(text[location[2]:location[3]])
+		if err != nil {
+			continue
+		}
+		return value, true
+	}
+	return 0, false
+}
+
+// nextWord returns the lower-cased word that follows a figure, or "" when the
+// next character is not a letter.
+func nextWord(after string) string {
+	matches := countsNextWordRegex.FindStringSubmatch(after)
+	if matches == nil {
+		return ""
+	}
+	return strings.ToLower(matches[1])
 }
 
 // segmentLabel returns "SC", "DoD" or "" for a Status Summary segment. Bold

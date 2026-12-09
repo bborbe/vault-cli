@@ -10,6 +10,7 @@ import (
 	stderrors "errors"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -186,6 +187,176 @@ var _ = Describe("CountsOperation", func() {
 			Expect(err).To(BeNil())
 			return result
 		}
+
+		executeGoalTasks := func(body string, tasks []*domain.Task) ops.CountsResult {
+			mockGoals.FindGoalByNameReturns(countsGoalPage("My Goal", body), nil)
+			mockTasks.ListTasksTolerantReturns(tasks, nil, nil)
+			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
+			result, err := op.Execute(ctx, "/vault", "My Goal")
+			Expect(err).To(BeNil())
+			return result
+		}
+
+		// childTasks builds children linked to My Goal with the given statuses.
+		childTasks := func(statuses ...string) []*domain.Task {
+			tasks := make([]*domain.Task, 0, len(statuses))
+			for index, status := range statuses {
+				tasks = append(tasks, countsTask(
+					"child-"+strconv.Itoa(index),
+					status,
+					map[string]any{"goals": []string{"[[My Goal]]"}},
+				))
+			}
+			return tasks
+		}
+
+		It("compares every child figure written on a task-rows line", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n"+
+					"**92 task rows — 75 terminal (66 completed, 9 aborted), 17 open**\n",
+				childTasks("completed", "completed", "aborted", "next", "next"),
+			)
+
+			Expect(result.Mismatches).To(HaveLen(4))
+			Expect(result.Mismatches[0].Field).To(Equal("child_total"))
+			Expect(result.Mismatches[0].Written).To(Equal("92"))
+			Expect(result.Mismatches[0].Derived).To(Equal("5"))
+			Expect(result.Mismatches[1].Field).To(Equal("child_completed"))
+			Expect(result.Mismatches[1].Written).To(Equal("66"))
+			Expect(result.Mismatches[1].Derived).To(Equal("2"))
+			Expect(result.Mismatches[2].Field).To(Equal("child_aborted"))
+			Expect(result.Mismatches[2].Written).To(Equal("9"))
+			Expect(result.Mismatches[2].Derived).To(Equal("1"))
+			Expect(result.Mismatches[3].Field).To(Equal("child_open"))
+			Expect(result.Mismatches[3].Written).To(Equal("17"))
+			Expect(result.Mismatches[3].Derived).To(Equal("2"))
+		})
+
+		It("reports no mismatch when the child figures agree", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n"+
+					"3 task rows — 1 terminal (1 completed, 1 aborted), 1 open\n",
+				childTasks("completed", "aborted", "next"),
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("does not compare an open figure followed by boxes", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n5 task rows · 0 open boxes\n",
+				childTasks("completed", "completed", "aborted", "next", "next"),
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("does not compare a boxes/open tally or a done/open pair", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n"+
+					"5 task rows · 17/17 boxes, 0 open\n"+
+					"5 task rows · 12 done / 3 open\n",
+				childTasks("completed", "completed", "aborted", "next", "next"),
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("does not compare a fraction or a terminal completed/aborted pair", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n"+
+					"5 task rows · 9 of 10 completed\n"+
+					"5 task rows · 50 completed/aborted\n",
+				childTasks("completed", "completed", "aborted", "next", "next"),
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("does not compare goals or a narrative aborted", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n5 task rows · 9 completed goals · 2 aborted as moot\n",
+				childTasks("completed", "completed", "aborted", "next", "next"),
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("does not treat a bare rows figure as a child total", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n5 task rows · 60 rows · 60 ticked\n",
+				childTasks("completed", "completed", "aborted", "next", "next"),
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("compares figures whose status words are backticked", func() {
+			statuses := make([]string, 0, 64)
+			for i := 0; i < 40; i++ {
+				statuses = append(statuses, "completed")
+			}
+			for i := 0; i < 24; i++ {
+				statuses = append(statuses, "aborted")
+			}
+
+			result := executeGoalTasks(
+				"# Status Summary\n"+
+					"**64 member tasks — 41 `completed` · 23 `aborted` · 0 open**\n",
+				childTasks(statuses...),
+			)
+
+			Expect(result.Mismatches).To(HaveLen(2))
+			Expect(result.Mismatches[0].Field).To(Equal("child_completed"))
+			Expect(result.Mismatches[0].Written).To(Equal("41"))
+			Expect(result.Mismatches[0].Derived).To(Equal("40"))
+			Expect(result.Mismatches[1].Field).To(Equal("child_aborted"))
+			Expect(result.Mismatches[1].Written).To(Equal("23"))
+			Expect(result.Mismatches[1].Derived).To(Equal("24"))
+		})
+
+		It("skips a historical snapshot line", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n"+
+					"5 task rows · **Snapshot 2026-11-16T16:35 (historical — superseded by the "+
+					"Progress line above; kept for provenance):** **73 terminal · 18 open**\n",
+				childTasks("completed", "completed", "aborted", "next", "next"),
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("reports at most one mismatch per field across lines", func() {
+			result := executeGoalTasks(
+				"# Status Summary\n5 task rows\n7 task rows\n",
+				childTasks("completed", "completed", "aborted", "next", "next"),
+			)
+
+			Expect(result.Mismatches).To(HaveLen(1))
+			Expect(result.Mismatches[0].Field).To(Equal("child_total"))
+			Expect(result.Mismatches[0].Written).To(Equal("7"))
+			Expect(result.Mismatches[0].Derived).To(Equal("5"))
+		})
+
+		It("ignores the mixed shapes a real goal page carries", func() {
+			statuses := make([]string, 0, 64)
+			for i := 0; i < 41; i++ {
+				statuses = append(statuses, "completed")
+			}
+			for i := 0; i < 23; i++ {
+				statuses = append(statuses, "aborted")
+			}
+
+			result := executeGoalTasks(
+				"# Status Summary\n"+
+					"**64 member tasks — 41 `completed` · 23 `aborted` · 0 open**\n"+
+					"12 done / 3 open\n"+
+					"17/17 boxes, 0 open\n",
+				childTasks(statuses...),
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
 
 		It("reports no mismatch when the written figures are correct", func() {
 			result := executeGoal(

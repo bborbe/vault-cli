@@ -261,6 +261,10 @@ What is derived, and from where:
 | `SC n/m` | the `# Success Criteria` checkboxes on the page itself |
 | `DoD n/m` | the page's closure section — `# Definition of Done` on a goal, `# Completion Gate` on a topic |
 
+`--check` compares the child-task figures as well as the `SC` and closure tallies. A child figure is only read from a line that names the child population, so a line must spell the total as `<n> task rows`, `<n> member tasks` or `<n> member rows` (a `<n>/<m> …` form uses the denominator as the total). On such a line the figures `<n> completed`, `<n> aborted` and `<n> open` are compared too.
+
+Phrasings that count a **different population** are deliberately not compared: `tracked tasks` and `linked tasks` (a different membership), a bare `<n> rows` (the `# Tasks` list), `<n>/<m> boxes` and `<n> done / <n> open` (checkbox and done/open tallies), `9 of 10 completed` (a fraction with a different denominator), `50 completed/aborted` (a terminal count), `9 completed goals` (goals, not tasks) and `2 aborted as moot` (a narrative use). A line marked `historical`, `superseded`, `snapshot`, `as of <date>` or `refreshed <date>` records an earlier reading and is skipped, and at most one mismatch is reported per figure per page.
+
 The counts are derived from the task files the command can read. A file it cannot read or parse is not silently dropped: its name is printed on a `skipped:` line (and carried in the JSON `skipped` field), so an incomplete task set is visible rather than presented as complete.
 
 ⚠️ **Child rows come from the `goals:` relation, never from the `# Tasks` list.** The `# Tasks` list mixes membership with context — it carries rows that are not tasks and omits members that were never listed — so counting it reports a different number than the relation does. The relation values are wikilinks, so a comparison must normalise them first.

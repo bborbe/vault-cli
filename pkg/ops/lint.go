@@ -77,6 +77,7 @@ var (
 // right container. The set was measured across the private-personal vaults.
 var booleanFields = map[string]struct{}{
 	"flag":               {},
+	"running":            {},
 	"manager_pin":        {},
 	"goal_loop":          {},
 	"auto_abort_prior":   {},

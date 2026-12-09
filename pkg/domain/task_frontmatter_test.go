@@ -250,6 +250,73 @@ var _ = Describe("TaskFrontmatter", func() {
 		})
 	})
 
+	Describe("Running", func() {
+		DescribeTable("coerces the stored value",
+			func(stored any, expected bool) {
+				fm = domain.NewTaskFrontmatter(map[string]any{"running": stored})
+				Expect(fm.Running()).To(Equal(expected))
+			},
+			Entry("bool true", true, true),
+			Entry("bool false", false, false),
+			Entry("string yes", "yes", true),
+			Entry("string no", "no", false),
+			Entry("unparseable string", "banana", false),
+			Entry("nil value", nil, false),
+		)
+
+		It("returns false for a missing key", func() {
+			fm = domain.NewTaskFrontmatter(map[string]any{"status": "todo"})
+			Expect(fm.Running()).To(BeFalse())
+		})
+	})
+
+	Describe("SetRunning", func() {
+		It("stores a real YAML bool, not the string", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.Running()).To(BeTrue())
+			Expect(fm.Get("running")).To(Equal(true))
+		})
+	})
+
+	Describe("ClearRunning", func() {
+		It("removes the key entirely", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			fm.ClearRunning()
+			Expect(fm.Running()).To(BeFalse())
+			Expect(fm.Get("running")).To(BeNil())
+		})
+
+		It("is a no-op when the key is absent", func() {
+			fm.ClearRunning()
+			Expect(fm.Get("running")).To(BeNil())
+		})
+	})
+
+	Describe("SetStatus clears running", func() {
+		It("clears running on completed", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetStatus(domain.TaskStatusCompleted)).To(Succeed())
+			Expect(fm.Running()).To(BeFalse())
+			Expect(fm.Get("running")).To(BeNil())
+		})
+
+		It("clears running on aborted", func() {
+			fm = domain.NewTaskFrontmatter(map[string]any{
+				"aborted_reason": "test reason",
+				"gate_successor": "none",
+			})
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetStatus(domain.TaskStatusAborted)).To(Succeed())
+			Expect(fm.Running()).To(BeFalse())
+		})
+
+		It("leaves running untouched on a non-terminal status", func() {
+			Expect(fm.SetRunning(ctx, true)).To(Succeed())
+			Expect(fm.SetStatus(domain.TaskStatusInProgress)).To(Succeed())
+			Expect(fm.Running()).To(BeTrue())
+		})
+	})
+
 	Describe("Goals", func() {
 		It("returns nil for missing key", func() {
 			Expect(fm.Goals()).To(BeNil())
@@ -704,6 +771,15 @@ var _ = Describe("TaskFrontmatter", func() {
 			fm = domain.NewTaskFrontmatter(map[string]any{"flag": false})
 			Expect(fm.GetField("flag")).To(Equal("false"))
 		})
+
+		It("returns empty for an absent running", func() {
+			Expect(fm.GetField("running")).To(Equal(""))
+		})
+
+		It("returns true for running true", func() {
+			fm = domain.NewTaskFrontmatter(map[string]any{"running": true})
+			Expect(fm.GetField("running")).To(Equal("true"))
+		})
 	})
 
 	Describe("SetField", func() {
@@ -766,6 +842,29 @@ var _ = Describe("TaskFrontmatter", func() {
 			Expect(fm.SetField(ctx, "flag", "true")).To(Succeed())
 			Expect(fm.SetField(ctx, "flag", "")).To(Succeed())
 			Expect(fm.Get("flag")).To(BeNil())
+		})
+
+		It("sets running true from the string 'yes'", func() {
+			Expect(fm.SetField(ctx, "running", "yes")).To(Succeed())
+			Expect(fm.Running()).To(BeTrue())
+		})
+
+		It("sets running false from the string 'FALSE'", func() {
+			Expect(fm.SetField(ctx, "running", "FALSE")).To(Succeed())
+			Expect(fm.Running()).To(BeFalse())
+		})
+
+		It("returns a validation error for an invalid running value", func() {
+			err := fm.SetField(ctx, "running", "banana")
+			Expect(err).To(HaveOccurred())
+			Expect(errors.Is(err, validation.Error)).To(BeTrue())
+			Expect(err.Error()).To(ContainSubstring("banana"))
+		})
+
+		It("clears running on empty string", func() {
+			Expect(fm.SetField(ctx, "running", "true")).To(Succeed())
+			Expect(fm.SetField(ctx, "running", "")).To(Succeed())
+			Expect(fm.Get("running")).To(BeNil())
 		})
 	})
 

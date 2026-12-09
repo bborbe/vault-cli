@@ -88,6 +88,12 @@ func (f TaskFrontmatter) Priority() Priority {
 // unrecognised value.
 func (f TaskFrontmatter) Flag() bool { return f.GetBool("flag") }
 
+// Running reads the "running" key via GetBool coercion.
+// True means "a session should be alive on this page": Start sets it, Stop clears
+// it, and the tick reopens a row carrying it that has no live session. False for
+// a missing key, a false value, or an unrecognised value.
+func (f TaskFrontmatter) Running() bool { return f.GetBool("running") }
+
 // Assignee reads "assignee" key as string.
 func (f TaskFrontmatter) Assignee() string { return f.GetString("assignee") }
 
@@ -224,6 +230,15 @@ func (f *TaskFrontmatter) SetStatus(s TaskStatus) error {
 		}
 	}
 	f.Set("status", string(s))
+	// A terminal task cannot be running: the tick reopens any row carrying
+	// `running` that has no live session, so a completed or aborted row left with
+	// `running: true` would be reopened forever. Clearing here covers both
+	// `task complete` and the generic `task set <name> status completed|aborted`
+	// path, because both reach this method. Moving back to a non-terminal status
+	// does not restore it — running is set by Start, not by a status change.
+	if s == TaskStatusCompleted || s == TaskStatusAborted {
+		f.ClearRunning()
+	}
 	return nil
 }
 
@@ -358,6 +373,21 @@ func (f *TaskFrontmatter) ClearFlag() {
 	f.Delete("flag_set_at")
 }
 
+// SetRunning stores the running flag as a real YAML bool. A bool has no invalid
+// state, so this setter mirrors SetFlag: it always returns nil and validation
+// happens at the string boundary in setRunningField. The parameter is named `_`
+// because the unparam linter rejects an unused named parameter.
+func (f *TaskFrontmatter) SetRunning(_ context.Context, v bool) error {
+	f.Set("running", v)
+	return nil
+}
+
+// ClearRunning removes the running key entirely, so the task reads back as not
+// running and the key is never emitted on the next write. There is no provenance
+// to remove: unlike the flag, running carries no writer or ordering stamp — the
+// tick reads the boolean, never a timestamp.
+func (f *TaskFrontmatter) ClearRunning() { f.Delete("running") }
+
 // SetPhase stores the phase pointer in the map. Deletes the key if p is nil.
 func (f *TaskFrontmatter) SetPhase(p *TaskPhase) {
 	if p == nil {
@@ -411,11 +441,8 @@ func (f TaskFrontmatter) GetField(key string) string {
 			return ""
 		}
 		return strconv.Itoa(int(p))
-	case "flag":
-		if f.Get("flag") == nil {
-			return ""
-		}
-		return strconv.FormatBool(f.GetBool("flag"))
+	case "flag", "running":
+		return f.boolFieldString(key)
 	case "assignee":
 		return f.Assignee()
 	case "defer_date":
@@ -507,6 +534,25 @@ func (f *TaskFrontmatter) setFlagField(ctx context.Context, value string) error 
 	}
 }
 
+// setRunningField parses a boolean string and stores the running flag, or clears
+// on empty. Accepted values match GetBool's coercion: "true"/"yes" and
+// "false"/"no", case-insensitive with surrounding whitespace trimmed. The
+// canonical form stored is a real YAML bool (true or false).
+func (f *TaskFrontmatter) setRunningField(ctx context.Context, value string) error {
+	if value == "" {
+		f.ClearRunning()
+		return nil
+	}
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "true", "yes":
+		return f.SetRunning(ctx, true)
+	case "false", "no":
+		return f.SetRunning(ctx, false)
+	default:
+		return errors.Wrapf(ctx, validation.Error, "invalid running value '%s' (accepted values: true/yes/false/no)", value)
+	}
+}
+
 // setPhaseField normalises the value (accepting aliases) and stores the phase, or clears on empty.
 func (f *TaskFrontmatter) setPhaseField(ctx context.Context, value string) error {
 	if value == "" {
@@ -539,6 +585,8 @@ func (f *TaskFrontmatter) SetField(ctx context.Context, key, value string) error
 		return f.setPriorityField(ctx, value)
 	case "flag":
 		return f.setFlagField(ctx, value)
+	case "running":
+		return f.setRunningField(ctx, value)
 	case "assignee":
 		f.SetAssignee(value)
 	case "defer_date":
@@ -585,6 +633,16 @@ func (f *TaskFrontmatter) ClearField(key string) {
 		f.Delete("flag_set_by")
 		f.Delete("flag_set_at")
 	}
+}
+
+// boolFieldString renders a boolean frontmatter key as "true"/"false", or "" when
+// the key is absent. Shared by the flag and running cases so GetField stays
+// within the function-length budget.
+func (f TaskFrontmatter) boolFieldString(key string) string {
+	if f.Get(key) == nil {
+		return ""
+	}
+	return strconv.FormatBool(f.GetBool(key))
 }
 
 // dateFieldString returns d.String() when d is non-nil, empty string otherwise.

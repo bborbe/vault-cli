@@ -641,7 +641,7 @@ type EntityListRemoveOperation interface {
 var knownGoalScalarFields = map[string]bool{
 	"status": true, "page_type": true, "theme": true, "priority": true,
 	"assignee": true, "start_date": true, "target_date": true,
-	"completed": true, "defer_date": true,
+	"completed": true, "defer_date": true, "flag": true, "running": true,
 }
 
 type goalTagsListOperation struct {
@@ -853,6 +853,7 @@ func NewVisionListRemoveOperation(visionStorage storage.VisionStorage) EntityLis
 var knownTopicScalarFields = map[string]bool{
 	"status": true, "page_type": true, "phase": true,
 	"assignee": true, "defer_date": true, "claude_session_id": true,
+	"flag": true, "running": true,
 }
 
 type topicTagsListOperation struct {
@@ -933,7 +934,7 @@ var knownTaskScalarFields = map[string]bool{
 	"defer_date": true, "planned_date": true, "due_date": true,
 	"phase": true, "claude_session_id": true, "recurring": true,
 	"last_completed": true, "last_completed_date": true, "completed_date": true,
-	"created_date": true, "task_identifier": true,
+	"created_date": true, "task_identifier": true, "flag": true, "running": true,
 }
 
 // Execute applies the list operation (add or remove) to the named field on the task.

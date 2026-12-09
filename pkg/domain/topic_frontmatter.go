@@ -6,6 +6,7 @@ package domain
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/bborbe/errors"
@@ -26,6 +27,21 @@ func NewTopicFrontmatter(data map[string]any) TopicFrontmatter {
 
 // Tags reads "tags" key via GetStringSlice.
 func (f TopicFrontmatter) Tags() []string { return f.GetStringSlice("tags") }
+
+// Running reads the "running" key via GetBool coercion. True means "a session
+// should be alive on this page": Start sets it, Stop clears it, and the tick
+// reopens a row carrying it that has no live session.
+func (f TopicFrontmatter) Running() bool { return f.GetBool("running") }
+
+// SetRunning stores the running flag as a real YAML bool.
+func (f *TopicFrontmatter) SetRunning(_ context.Context, v bool) error {
+	f.Set("running", v)
+	return nil
+}
+
+// ClearRunning removes the running key entirely. There is no provenance to
+// remove: running carries no writer or ordering stamp.
+func (f *TopicFrontmatter) ClearRunning() { f.Delete("running") }
 
 // SetTags stores tags in the map. Deletes key if v is nil or empty.
 func (f *TopicFrontmatter) SetTags(v []string) {
@@ -134,6 +150,11 @@ func (f TopicFrontmatter) GetField(key string) string {
 		return string(*ph)
 	case "tags":
 		return strings.Join(f.Tags(), ",")
+	case "running":
+		if f.Get("running") == nil {
+			return ""
+		}
+		return strconv.FormatBool(f.GetBool("running"))
 	case "defer_date":
 		return dateFieldString(f.DeferDate())
 	default:
@@ -150,6 +171,18 @@ func (f *TopicFrontmatter) SetField(ctx context.Context, key, value string) erro
 		return f.setDeferDateFromString(ctx, value)
 	case "flag":
 		return f.setFlagField(ctx, value)
+	case "running":
+		return f.setRunningField(ctx, value)
+	case "status":
+		f.Set("status", value)
+		// A terminal topic cannot be running: the tick reopens any row carrying
+		// `running` that has no live session, so a completed or aborted topic left
+		// with `running: true` would be reopened forever. Topics have no typed
+		// SetStatus, so the clear lives here, on the one path `topic complete` and
+		// `topic set status` both reach.
+		if value == TopicStatusCompleted || value == "aborted" {
+			f.ClearRunning()
+		}
 	default:
 		f.Set(key, value)
 	}
@@ -173,6 +206,24 @@ func (f *TopicFrontmatter) setFlagField(ctx context.Context, value string) error
 		return errors.Wrapf(ctx, validation.Error, "invalid flag value '%s' (accepted values: true/yes/false/no)", value)
 	}
 	return nil
+}
+
+// setRunningField parses a boolean string and stores the running flag, or clears
+// on empty. Accepted values match setFlagField: "true"/"yes" and "false"/"no",
+// case-insensitive with surrounding whitespace trimmed.
+func (f *TopicFrontmatter) setRunningField(ctx context.Context, value string) error {
+	if value == "" {
+		f.ClearRunning()
+		return nil
+	}
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "true", "yes":
+		return f.SetRunning(ctx, true)
+	case "false", "no":
+		return f.SetRunning(ctx, false)
+	default:
+		return errors.Wrapf(ctx, validation.Error, "invalid running value '%s' (accepted values: true/yes/false/no)", value)
+	}
 }
 
 // ClearField removes a frontmatter field by key. Clearing "flag" also removes

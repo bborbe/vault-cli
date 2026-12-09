@@ -10,6 +10,8 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+- feat: add a `running` frontmatter field to tasks, goals and topics — "a session should be alive on this page". Read and written through `task|goal|topic set <name> running true|false` and `get`, with an empty value clearing the key. It carries no provenance (`--by` is refused) and no ordering stamp: the fleet tick reads the boolean, never a timestamp. A terminal status (`completed` / `aborted`) clears `running` in the same write, on all three kinds, and a recurring task's occurrence reset clears it too, so a finished page can never be reopened by a tick that sees `running: true` with no live session. `task lint` treats it as a bare boolean. Task: 938f46db-aeff-43a0-a417-9888e9684097
+
 - chore: update Go to 1.27.5 and github.com/bborbe/boltkv to v1.18.0, github.com/bborbe/collection to v1.21.11, github.com/bborbe/cqrs to v0.6.19, github.com/bborbe/errors to v1.7.2, github.com/bborbe/kafka to v1.30.6, github.com/bborbe/kv to v1.21.33, github.com/bborbe/log to v1.7.11, github.com/bborbe/notification to v0.7.14, github.com/bborbe/run to v1.13.1, github.com/bborbe/time to v1.27.32, github.com/bborbe/validation to v1.5.14, github.com/onsi/ginkgo/v2 to v2.36.0, github.com/onsi/gomega to v1.45.0, go.etcd.io/bbolt to v1.5.1
 
 ## v0.209.0

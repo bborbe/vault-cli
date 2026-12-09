@@ -3620,6 +3620,29 @@ Body text.
 		}
 	})
 
+	It("QUOTED_BOOLEAN detects and fixes a quoted running field", func() {
+		path := writeFile(
+			tasksDir,
+			"Running.md",
+			"---\nstatus: todo\ntask_identifier: 22222222-2222-4222-a222-222222222222\nrunning: \"true\"\n---\n\nBody\n",
+		)
+
+		issues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", false)
+		Expect(err).To(BeNil())
+
+		found := quotedBooleanIssues(issues)
+		Expect(found).To(HaveLen(1))
+		Expect(found[0].Description).To(ContainSubstring(`"running"`))
+		Expect(found[0].Fixable).To(BeTrue())
+
+		_, err = lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", true)
+		Expect(err).To(BeNil())
+		content, err := os.ReadFile(path) //#nosec G304 -- test file
+		Expect(err).To(BeNil())
+		Expect(string(content)).To(ContainSubstring("running: true"))
+		Expect(string(content)).NotTo(ContainSubstring(`running: "true"`))
+	})
+
 	It("QUOTED_BOOLEAN detection works through Execute for a goal page", func() {
 		writeFile(goalsDir, "Goal.md", quotedBooleansFixture)
 

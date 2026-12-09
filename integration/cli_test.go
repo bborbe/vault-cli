@@ -498,6 +498,7 @@ var _ = Describe("vault-cli integration tests", func() {
 			Entry("goal set", "goal", "set"),
 			Entry("goal clear", "goal", "clear"),
 			Entry("goal complete", "goal", "complete"),
+			Entry("goal counts", "goal", "counts"),
 			Entry("goal approve", "goal", "approve"),
 			Entry("goal add", "goal", "add"),
 			Entry("goal remove", "goal", "remove"),
@@ -511,6 +512,7 @@ var _ = Describe("vault-cli integration tests", func() {
 			Entry("topic set", "topic", "set"),
 			Entry("topic clear", "topic", "clear"),
 			Entry("topic complete", "topic", "complete"),
+			Entry("topic counts", "topic", "counts"),
 			Entry("topic approve", "topic", "approve"),
 			Entry("topic defer", "topic", "defer"),
 			Entry("topic add", "topic", "add"),
@@ -564,6 +566,109 @@ var _ = Describe("vault-cli integration tests", func() {
 			Entry("config set-baseline", "config", "set-baseline"),
 			Entry("config set-a2a-default-cluster", "config", "set-a2a-default-cluster"),
 		)
+	})
+
+	Describe("vault-cli goal counts", func() {
+		runCommand := func(configPath string, args ...string) *gexec.Session {
+			fullArgs := append([]string{"--config", configPath, "--vault", "test"}, args...)
+			session, err := gexec.Start(
+				exec.Command(binPath, fullArgs...),
+				GinkgoWriter,
+				GinkgoWriter,
+			)
+			Expect(err).NotTo(HaveOccurred())
+			return session
+		}
+
+		It("exits non-zero and prints one line per mismatch on a stale fixture", func() {
+			_, configPath, cleanup := createTempVaultWithGoals(
+				map[string]string{},
+				map[string]string{
+					"my-goal": "---\nstatus: in_progress\n---\n" +
+						"# Status Summary\nSC 0/1 · DoD 1/1\n" +
+						"# Success Criteria\n- [x] done\n" +
+						"# Definition of Done\n- [x] done\n",
+				},
+			)
+			defer cleanup()
+
+			session := runCommand(configPath, "goal", "counts", "my-goal", "--check")
+			Eventually(session).Should(gexec.Exit(1))
+			out := string(session.Out.Contents())
+			Expect(out).To(ContainSubstring("wrote 0/1"))
+			Expect(out).To(ContainSubstring("derived 1/1"))
+			Expect(strings.Count(out, "wrote ")).To(Equal(1))
+		})
+
+		It("exits zero on a correct fixture", func() {
+			_, configPath, cleanup := createTempVaultWithGoals(
+				map[string]string{},
+				map[string]string{
+					"my-goal": "---\nstatus: in_progress\n---\n" +
+						"# Status Summary\nSC 1/1 · DoD 1/1\n" +
+						"# Success Criteria\n- [x] done\n" +
+						"# Definition of Done\n- [x] done\n",
+				},
+			)
+			defer cleanup()
+
+			Eventually(runCommand(configPath, "goal", "counts", "my-goal", "--check")).
+				Should(gexec.Exit(0))
+		})
+
+		It("emits a JSON object with snake_case keys", func() {
+			_, configPath, cleanup := createTempVaultWithGoals(
+				map[string]string{},
+				map[string]string{
+					"my-goal": "---\nstatus: in_progress\n---\n" +
+						"# Success Criteria\n- [x] done\n" +
+						"# Definition of Done\n- [x] done\n",
+				},
+			)
+			defer cleanup()
+
+			session := runCommand(configPath, "goal", "counts", "my-goal", "--output", "json")
+			Eventually(session).Should(gexec.Exit(0))
+
+			var result map[string]any
+			Expect(json.Unmarshal(session.Out.Contents(), &result)).To(Succeed())
+			Expect(result).To(HaveKey("name"))
+			Expect(result).To(HaveKey("file_path"))
+			Expect(result).To(HaveKey("child_total"))
+			Expect(result).To(HaveKey("sc_ticked"))
+			Expect(result).To(HaveKey("dod_ticked"))
+			Expect(result).To(HaveKey("mismatches"))
+		})
+
+		It("emits exactly one object when the goal lives in the second vault", func() {
+			_, _, configPath, cleanup := createTwoTempVaults(
+				nil,
+				nil,
+				nil,
+				map[string]string{
+					"my-goal": "---\nstatus: in_progress\n---\n" +
+						"# Success Criteria\n- [x] done\n" +
+						"# Definition of Done\n- [x] done\n",
+				},
+			)
+			defer cleanup()
+
+			cmd := exec.Command(
+				binPath,
+				"--config", configPath,
+				"goal", "counts", "my-goal",
+				"--output", "json",
+			)
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			Eventually(session).Should(gexec.Exit(0))
+
+			out := string(session.Out.Contents())
+			Expect(strings.Count(out, `"name"`)).To(Equal(1))
+			var result map[string]any
+			Expect(json.Unmarshal(session.Out.Contents(), &result)).To(Succeed())
+			Expect(result).To(HaveKeyWithValue("name", "my-goal"))
+		})
 	})
 
 	Describe("vault-cli config list --output json topics_dir", func() {
@@ -6817,7 +6922,7 @@ page_type: goal
 	})
 
 	Describe("vault-cli topic command family", func() {
-		It("topic --help lists exactly the thirteen leaves", func() {
+		It("topic --help lists exactly the fourteen leaves", func() {
 			cmd := exec.Command(binPath, "topic", "--help")
 			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
 			Expect(err).NotTo(HaveOccurred())
@@ -6825,10 +6930,10 @@ page_type: goal
 
 			leaves := helpLeafNames(string(session.Out.Contents()))
 			Expect(leaves).NotTo(BeEmpty())
-			Expect(leaves).To(HaveLen(13))
+			Expect(leaves).To(HaveLen(14))
 			Expect(leaves).To(ConsistOf(
-				"add", "approve", "clear", "complete", "defer", "get", "lint", "list",
-				"remove", "search", "set", "show", "work-on",
+				"add", "approve", "clear", "complete", "counts", "defer", "get", "lint",
+				"list", "remove", "search", "set", "show", "work-on",
 			))
 		})
 

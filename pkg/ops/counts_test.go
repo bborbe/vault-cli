@@ -1,0 +1,360 @@
+// Copyright (c) 2026 Benjamin Borbe All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+package ops_test
+
+import (
+	"context"
+	"encoding/json"
+	stderrors "errors"
+	"os"
+	"path/filepath"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/bborbe/vault-cli/mocks"
+	"github.com/bborbe/vault-cli/pkg/domain"
+	"github.com/bborbe/vault-cli/pkg/ops"
+	"github.com/bborbe/vault-cli/pkg/storage"
+)
+
+// countsGoalPage builds a goal page from a markdown body placed after the
+// frontmatter block.
+func countsGoalPage(name, body string) *domain.Goal {
+	return domain.NewGoal(
+		map[string]any{"status": "in_progress"},
+		domain.FileMetadata{Name: name, FilePath: "/vault/Goals/" + name + ".md"},
+		domain.Content("---\nstatus: in_progress\n---\n"+body),
+	)
+}
+
+// countsTopicPage builds a topic page from a markdown body.
+func countsTopicPage(name, body string) *domain.Topic {
+	return domain.NewTopic(
+		map[string]any{"status": "in_progress"},
+		domain.FileMetadata{Name: name, FilePath: "/vault/Topics/" + name + ".md"},
+		domain.Content("---\nstatus: in_progress\n---\n"+body),
+	)
+}
+
+// countsTask builds a task with the given frontmatter relations.
+func countsTask(name, status string, data map[string]any) *domain.Task {
+	frontmatter := map[string]any{"status": status}
+	for key, value := range data {
+		frontmatter[key] = value
+	}
+	return domain.NewTask(
+		frontmatter,
+		domain.FileMetadata{Name: name},
+		domain.Content(""),
+	)
+}
+
+var _ = Describe("CountsOperation", func() {
+	var (
+		ctx       context.Context
+		mockGoals *mocks.GoalStorage
+		mockTasks *mocks.TaskStorage
+		mockTopic *mocks.TopicStorage
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		mockGoals = &mocks.GoalStorage{}
+		mockTasks = &mocks.TaskStorage{}
+		mockTopic = &mocks.TopicStorage{}
+	})
+
+	Describe("goal child rows", func() {
+		It("buckets completed, aborted and open children, counting an empty status as open", func() {
+			page := countsGoalPage("My Goal", "# Success Criteria\n- [x] done\n")
+			mockGoals.FindGoalByNameReturns(page, nil)
+			mockTasks.ListTasksStrictReturns([]*domain.Task{
+				countsTask("done", "completed", map[string]any{"goals": []string{"[[My Goal]]"}}),
+				countsTask("gone", "aborted", map[string]any{"goals": []string{"[[My Goal]]"}}),
+				countsTask("open", "", map[string]any{"goals": []string{"[[My Goal]]"}}),
+			}, nil)
+
+			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
+			result, err := op.Execute(ctx, "/vault", "My Goal")
+
+			Expect(err).To(BeNil())
+			Expect(result.ChildTotal).To(Equal(3))
+			Expect(result.ChildCompleted).To(Equal(1))
+			Expect(result.ChildAborted).To(Equal(1))
+			Expect(result.ChildOpen).To(Equal(1))
+		})
+
+		It("excludes a child naming a different goal", func() {
+			page := countsGoalPage("My Goal", "# Success Criteria\n- [x] done\n")
+			mockGoals.FindGoalByNameReturns(page, nil)
+			mockTasks.ListTasksStrictReturns([]*domain.Task{
+				countsTask("mine", "completed", map[string]any{"goals": []string{"[[My Goal]]"}}),
+				countsTask("other", "next", map[string]any{"goals": []string{"[[Other Goal]]"}}),
+			}, nil)
+
+			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
+			result, err := op.Execute(ctx, "/vault", "My Goal")
+
+			Expect(err).To(BeNil())
+			Expect(result.ChildTotal).To(Equal(1))
+			Expect(result.ChildCompleted).To(Equal(1))
+			Expect(result.ChildOpen).To(Equal(0))
+		})
+	})
+
+	Describe("topic child rows", func() {
+		It("counts a child linked through goals, topics or the singular topic", func() {
+			page := countsTopicPage("My Topic", "# Success Criteria\n- [x] done\n")
+			mockTopic.FindTopicByNameReturns(page, nil)
+			mockTasks.ListTasksStrictReturns([]*domain.Task{
+				countsTask("via-goal", "completed", map[string]any{"goals": []string{"[[My Topic]]"}}),
+				countsTask("via-topics", "next", map[string]any{"topics": []string{"[[My Topic]]"}}),
+				countsTask("via-topic", "aborted", map[string]any{"topic": "[[My Topic]]"}),
+				countsTask("unrelated", "next", map[string]any{"goals": []string{"[[Other]]"}}),
+			}, nil)
+
+			op := ops.NewTopicCountsOperation(mockTopic, mockTasks)
+			result, err := op.Execute(ctx, "/vault", "My Topic")
+
+			Expect(err).To(BeNil())
+			Expect(result.ChildTotal).To(Equal(3))
+			Expect(result.ChildCompleted).To(Equal(1))
+			Expect(result.ChildAborted).To(Equal(1))
+			Expect(result.ChildOpen).To(Equal(1))
+		})
+	})
+
+	Describe("section counts", func() {
+		It("counts one ticked and one unticked Success Criterion", func() {
+			page := countsGoalPage(
+				"My Goal",
+				"# Success Criteria\n- [x] one\n- [ ] two\n# Definition of Done\n- [x] done\n",
+			)
+			mockGoals.FindGoalByNameReturns(page, nil)
+			mockTasks.ListTasksStrictReturns(nil, nil)
+
+			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
+			result, err := op.Execute(ctx, "/vault", "My Goal")
+
+			Expect(err).To(BeNil())
+			Expect(result.SCTicked).To(Equal(1))
+			Expect(result.SCTotal).To(Equal(2))
+		})
+
+		It("counts the goal Definition of Done", func() {
+			page := countsGoalPage(
+				"My Goal",
+				"# Success Criteria\n- [x] done\n# Definition of Done\n- [x] one\n- [ ] two\n",
+			)
+			mockGoals.FindGoalByNameReturns(page, nil)
+			mockTasks.ListTasksStrictReturns(nil, nil)
+
+			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
+			result, err := op.Execute(ctx, "/vault", "My Goal")
+
+			Expect(err).To(BeNil())
+			Expect(result.DoDTicked).To(Equal(1))
+			Expect(result.DoDTotal).To(Equal(2))
+		})
+
+		It("counts the topic Completion Gate", func() {
+			page := countsTopicPage(
+				"My Topic",
+				"# Success Criteria\n- [x] done\n# Completion Gate\n- [x] one\n- [ ] two\n",
+			)
+			mockTopic.FindTopicByNameReturns(page, nil)
+			mockTasks.ListTasksStrictReturns(nil, nil)
+
+			op := ops.NewTopicCountsOperation(mockTopic, mockTasks)
+			result, err := op.Execute(ctx, "/vault", "My Topic")
+
+			Expect(err).To(BeNil())
+			Expect(result.DoDTicked).To(Equal(1))
+			Expect(result.DoDTotal).To(Equal(2))
+		})
+	})
+
+	Describe("Status Summary checks", func() {
+		executeGoal := func(body string) ops.CountsResult {
+			mockGoals.FindGoalByNameReturns(countsGoalPage("My Goal", body), nil)
+			mockTasks.ListTasksStrictReturns(nil, nil)
+			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
+			result, err := op.Execute(ctx, "/vault", "My Goal")
+			Expect(err).To(BeNil())
+			return result
+		}
+
+		It("reports no mismatch when the written figures are correct", func() {
+			result := executeGoal(
+				"# Status Summary\nSC 2/2 · DoD 1/2\n" +
+					"# Success Criteria\n- [x] one\n- [x] two\n" +
+					"# Definition of Done\n- [x] one\n- [ ] two\n",
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("reports one mismatch for a stale number-first figure", func() {
+			result := executeGoal(
+				"# Status Summary\n1/2 success criteria\n" +
+					"# Success Criteria\n- [x] one\n- [x] two\n" +
+					"# Definition of Done\n- [x] done\n",
+			)
+
+			Expect(result.Mismatches).To(HaveLen(1))
+			Expect(result.Mismatches[0].Field).To(Equal("SC"))
+			Expect(result.Mismatches[0].Written).To(Equal("1/2"))
+			Expect(result.Mismatches[0].Derived).To(Equal("2/2"))
+			Expect(result.Mismatches[0].Line).To(ContainSubstring("success criteria"))
+		})
+
+		It("reports one mismatch for a stale prefix figure", func() {
+			result := executeGoal(
+				"# Status Summary\nSC 1/2\n" +
+					"# Success Criteria\n- [x] one\n- [x] two\n" +
+					"# Definition of Done\n- [x] done\n",
+			)
+
+			Expect(result.Mismatches).To(HaveLen(1))
+			Expect(result.Mismatches[0].Field).To(Equal("SC"))
+			Expect(result.Mismatches[0].Written).To(Equal("1/2"))
+			Expect(result.Mismatches[0].Derived).To(Equal("2/2"))
+		})
+
+		It("reports no mismatch for prose with no recognizable figure", func() {
+			result := executeGoal(
+				"# Status Summary\nProgress is steady with no blockers.\n" +
+					"# Success Criteria\n- [x] one\n# Definition of Done\n- [x] done\n",
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+
+		It("does not compare a tasks figure", func() {
+			result := executeGoal(
+				"# Status Summary\n3/4 tasks\n" +
+					"# Success Criteria\n- [x] one\n# Definition of Done\n- [x] done\n",
+			)
+
+			Expect(result.Mismatches).To(BeEmpty())
+		})
+	})
+
+	Describe("error paths", func() {
+		It("propagates a not-found error from the goal lookup", func() {
+			mockGoals.FindGoalByNameReturns(nil, storage.ErrNotFound)
+			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
+
+			_, err := op.Execute(ctx, "/vault", "Missing")
+
+			Expect(stderrors.Is(err, storage.ErrNotFound)).To(BeTrue())
+		})
+
+		It("wraps a task listing failure for a goal", func() {
+			mockGoals.FindGoalByNameReturns(countsGoalPage("My Goal", ""), nil)
+			mockTasks.ListTasksStrictReturns(nil, stderrors.New("boom"))
+			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
+
+			_, err := op.Execute(ctx, "/vault", "My Goal")
+
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("list tasks"))
+		})
+
+		It("propagates a not-found error from the topic lookup", func() {
+			mockTopic.FindTopicByNameReturns(nil, storage.ErrNotFound)
+			op := ops.NewTopicCountsOperation(mockTopic, mockTasks)
+
+			_, err := op.Execute(ctx, "/vault", "Missing")
+
+			Expect(stderrors.Is(err, storage.ErrNotFound)).To(BeTrue())
+		})
+
+		It("wraps a task listing failure for a topic", func() {
+			mockTopic.FindTopicByNameReturns(countsTopicPage("My Topic", ""), nil)
+			mockTasks.ListTasksStrictReturns(nil, stderrors.New("boom"))
+			op := ops.NewTopicCountsOperation(mockTopic, mockTasks)
+
+			_, err := op.Execute(ctx, "/vault", "My Topic")
+
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("list tasks"))
+		})
+	})
+
+	Describe("read-only behaviour", func() {
+		It("leaves the page file byte-identical across two runs", func() {
+			vaultPath, err := os.MkdirTemp("", "vault-counts-*")
+			Expect(err).To(BeNil())
+			defer func() { _ = os.RemoveAll(vaultPath) }()
+
+			Expect(os.MkdirAll(filepath.Join(vaultPath, "Goals"), 0750)).To(Succeed())
+			Expect(os.MkdirAll(filepath.Join(vaultPath, "Tasks"), 0750)).To(Succeed())
+
+			content := "---\nstatus: in_progress\n---\n" +
+				"# Status Summary\nSC 1/1 · DoD 1/1\n" +
+				"# Success Criteria\n- [x] done\n" +
+				"# Definition of Done\n- [x] done\n"
+			goalPath := filepath.Join(vaultPath, "Goals", "My Goal.md")
+			Expect(os.WriteFile(goalPath, []byte(content), 0600)).To(Succeed())
+
+			config := &storage.Config{TasksDir: "Tasks", GoalsDir: "Goals"}
+			op := ops.NewGoalCountsOperation(
+				storage.NewGoalStorage(config),
+				storage.NewTaskStorage(config),
+			)
+
+			before, err := os.ReadFile(goalPath) //#nosec G304 -- test file
+			Expect(err).To(BeNil())
+
+			_, err = op.Execute(ctx, vaultPath, "My Goal")
+			Expect(err).To(BeNil())
+			_, err = op.Execute(ctx, vaultPath, "My Goal")
+			Expect(err).To(BeNil())
+
+			after, err := os.ReadFile(goalPath) //#nosec G304 -- test file
+			Expect(err).To(BeNil())
+			Expect(after).To(Equal(before))
+		})
+	})
+
+	Describe("JSON shape", func() {
+		It("renders every key in snake_case, including the nested mismatch", func() {
+			result := ops.CountsResult{
+				Name:       "My Goal",
+				FilePath:   "/vault/Goals/My Goal.md",
+				Mismatches: []ops.CountMismatch{{Line: "SC 1/2", Written: "1/2", Derived: "2/2", Field: "SC"}},
+			}
+
+			raw, err := json.Marshal(result)
+			Expect(err).To(BeNil())
+
+			var decoded map[string]any
+			Expect(json.Unmarshal(raw, &decoded)).To(Succeed())
+			Expect(decoded).To(HaveKey("name"))
+			Expect(decoded).To(HaveKey("file_path"))
+			Expect(decoded).To(HaveKey("child_total"))
+			Expect(decoded).To(HaveKey("child_completed"))
+			Expect(decoded).To(HaveKey("child_aborted"))
+			Expect(decoded).To(HaveKey("child_open"))
+			Expect(decoded).To(HaveKey("sc_ticked"))
+			Expect(decoded).To(HaveKey("sc_total"))
+			Expect(decoded).To(HaveKey("dod_ticked"))
+			Expect(decoded).To(HaveKey("dod_total"))
+			Expect(decoded).To(HaveKey("mismatches"))
+
+			mismatches, ok := decoded["mismatches"].([]any)
+			Expect(ok).To(BeTrue())
+			Expect(mismatches).To(HaveLen(1))
+			nested, ok := mismatches[0].(map[string]any)
+			Expect(ok).To(BeTrue())
+			Expect(nested).To(HaveKey("line"))
+			Expect(nested).To(HaveKey("written"))
+			Expect(nested).To(HaveKey("derived"))
+			Expect(nested).To(HaveKey("field"))
+		})
+	})
+})

@@ -261,6 +261,8 @@ What is derived, and from where:
 | `SC n/m` | the `# Success Criteria` checkboxes on the page itself |
 | `DoD n/m` | the page's closure section — `# Definition of Done` on a goal, `# Completion Gate` on a topic |
 
+The counts are derived from the task files the command can read. A file it cannot read or parse is not silently dropped: its name is printed on a `skipped:` line (and carried in the JSON `skipped` field), so an incomplete task set is visible rather than presented as complete.
+
 ⚠️ **Child rows come from the `goals:` relation, never from the `# Tasks` list.** The `# Tasks` list mixes membership with context — it carries rows that are not tasks and omits members that were never listed — so counting it reports a different number than the relation does. The relation values are wikilinks, so a comparison must normalise them first.
 
 ⚠️ **The command writes nothing.** It reports a stale figure; it never rewrites the section. The prose stays hand-written, and a disagreement is the manager's to resolve. A count the parser does not recognize is not compared, so an unusual phrasing is never reported as an error.

@@ -10,6 +10,8 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+- fix: `goal counts` and `topic counts` read the tolerant task listing so one unreadable task file no longer aborts the command; the skipped file names are carried in `CountsResult.Skipped` and printed on a `skipped:` line (JSON key `skipped`) instead of silently dropping them. Task: 6b0da83a-7426-49ae-89a5-7271cb48a3be
+
 - feat: add `goal counts` and `topic counts` — print a page's derived counts (child task rows split by status, plus the page's own SC and DoD checkbox tallies) and, with `--check`, name every `# Status Summary` figure that disagrees with disk and exit non-zero. Read-only: it reports a stale count and never rewrites the section, so the summary prose stays hand-written. Child rows resolve from the frontmatter relation — `goals:` for a goal, the `goals:` / `topics:` / `topic:` union for a topic — never from the page's `# Tasks` list, which mixes membership with context. Task: 6b0da83a-7426-49ae-89a5-7271cb48a3be
 
 ## v0.210.0

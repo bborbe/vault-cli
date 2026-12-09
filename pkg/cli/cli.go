@@ -1392,6 +1392,11 @@ func printCounts(result ops.CountsResult) {
 	)
 	fmt.Printf("SC: %d/%d\n", result.SCTicked, result.SCTotal)
 	fmt.Printf("DoD: %d/%d\n", result.DoDTicked, result.DoDTotal)
+	// A skipped file names what the counts could not see. The line is omitted
+	// when nothing was skipped, matching the weekly rollup's skip line.
+	if len(result.Skipped) != 0 {
+		fmt.Printf("skipped: %s\n", strings.Join(result.Skipped, ", "))
+	}
 }
 
 // printCountMismatches prints one line per stale Status Summary figure.

@@ -31,6 +31,8 @@ type CountMismatch struct {
 // Every figure is computed from the task files and the page itself; none is
 // read from the page's prose. Mismatches carries the Status Summary figures
 // that disagree with disk, and is empty when every recognized figure agrees.
+// Skipped names the task files that could not be read or parsed, so a figure
+// derived from an incomplete task set is never presented as complete.
 type CountsResult struct {
 	Name           string          `json:"name"`
 	FilePath       string          `json:"file_path"`
@@ -43,6 +45,7 @@ type CountsResult struct {
 	DoDTicked      int             `json:"dod_ticked"`
 	DoDTotal       int             `json:"dod_total"`
 	Mismatches     []CountMismatch `json:"mismatches"`
+	Skipped        []string        `json:"skipped"`
 }
 
 // CountsOperation derives the counts for a single named goal or topic page.
@@ -75,7 +78,7 @@ func (o *goalCountsOperation) Execute(
 	if err != nil {
 		return CountsResult{}, errors.Wrap(ctx, err, "find goal")
 	}
-	tasks, err := o.taskStorage.ListTasksStrict(ctx, vaultPath)
+	tasks, skipped, err := o.taskStorage.ListTasksTolerant(ctx, vaultPath)
 	if err != nil {
 		return CountsResult{}, errors.Wrap(ctx, err, "list tasks")
 	}
@@ -89,6 +92,9 @@ func (o *goalCountsOperation) Execute(
 	}
 
 	result := buildCountsResult(goal.Name, goal.FilePath, string(goal.Content), closureKindGoal, children)
+	if len(skipped) != 0 {
+		result.Skipped = skipped
+	}
 	return result, nil
 }
 
@@ -114,7 +120,7 @@ func (o *topicCountsOperation) Execute(
 	if err != nil {
 		return CountsResult{}, errors.Wrap(ctx, err, "find topic")
 	}
-	tasks, err := o.taskStorage.ListTasksStrict(ctx, vaultPath)
+	tasks, skipped, err := o.taskStorage.ListTasksTolerant(ctx, vaultPath)
 	if err != nil {
 		return CountsResult{}, errors.Wrap(ctx, err, "list tasks")
 	}
@@ -134,6 +140,9 @@ func (o *topicCountsOperation) Execute(
 		closureKindTopic,
 		children,
 	)
+	if len(skipped) != 0 {
+		result.Skipped = skipped
+	}
 	return result, nil
 }
 
@@ -161,7 +170,7 @@ func buildCountsResult(
 	kind closureKind,
 	children []*domain.Task,
 ) CountsResult {
-	result := CountsResult{Name: name, FilePath: filePath}
+	result := CountsResult{Name: name, FilePath: filePath, Skipped: []string{}}
 	result.ChildTotal, result.ChildCompleted, result.ChildAborted, result.ChildOpen =
 		childStatusCounts(children)
 

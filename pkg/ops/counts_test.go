@@ -71,11 +71,11 @@ var _ = Describe("CountsOperation", func() {
 		It("buckets completed, aborted and open children, counting an empty status as open", func() {
 			page := countsGoalPage("My Goal", "# Success Criteria\n- [x] done\n")
 			mockGoals.FindGoalByNameReturns(page, nil)
-			mockTasks.ListTasksStrictReturns([]*domain.Task{
+			mockTasks.ListTasksTolerantReturns([]*domain.Task{
 				countsTask("done", "completed", map[string]any{"goals": []string{"[[My Goal]]"}}),
 				countsTask("gone", "aborted", map[string]any{"goals": []string{"[[My Goal]]"}}),
 				countsTask("open", "", map[string]any{"goals": []string{"[[My Goal]]"}}),
-			}, nil)
+			}, nil, nil)
 
 			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
 			result, err := op.Execute(ctx, "/vault", "My Goal")
@@ -90,10 +90,10 @@ var _ = Describe("CountsOperation", func() {
 		It("excludes a child naming a different goal", func() {
 			page := countsGoalPage("My Goal", "# Success Criteria\n- [x] done\n")
 			mockGoals.FindGoalByNameReturns(page, nil)
-			mockTasks.ListTasksStrictReturns([]*domain.Task{
+			mockTasks.ListTasksTolerantReturns([]*domain.Task{
 				countsTask("mine", "completed", map[string]any{"goals": []string{"[[My Goal]]"}}),
 				countsTask("other", "next", map[string]any{"goals": []string{"[[Other Goal]]"}}),
-			}, nil)
+			}, nil, nil)
 
 			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
 			result, err := op.Execute(ctx, "/vault", "My Goal")
@@ -109,12 +109,12 @@ var _ = Describe("CountsOperation", func() {
 		It("counts a child linked through goals, topics or the singular topic", func() {
 			page := countsTopicPage("My Topic", "# Success Criteria\n- [x] done\n")
 			mockTopic.FindTopicByNameReturns(page, nil)
-			mockTasks.ListTasksStrictReturns([]*domain.Task{
+			mockTasks.ListTasksTolerantReturns([]*domain.Task{
 				countsTask("via-goal", "completed", map[string]any{"goals": []string{"[[My Topic]]"}}),
 				countsTask("via-topics", "next", map[string]any{"topics": []string{"[[My Topic]]"}}),
 				countsTask("via-topic", "aborted", map[string]any{"topic": "[[My Topic]]"}),
 				countsTask("unrelated", "next", map[string]any{"goals": []string{"[[Other]]"}}),
-			}, nil)
+			}, nil, nil)
 
 			op := ops.NewTopicCountsOperation(mockTopic, mockTasks)
 			result, err := op.Execute(ctx, "/vault", "My Topic")
@@ -134,7 +134,7 @@ var _ = Describe("CountsOperation", func() {
 				"# Success Criteria\n- [x] one\n- [ ] two\n# Definition of Done\n- [x] done\n",
 			)
 			mockGoals.FindGoalByNameReturns(page, nil)
-			mockTasks.ListTasksStrictReturns(nil, nil)
+			mockTasks.ListTasksTolerantReturns(nil, nil, nil)
 
 			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
 			result, err := op.Execute(ctx, "/vault", "My Goal")
@@ -150,7 +150,7 @@ var _ = Describe("CountsOperation", func() {
 				"# Success Criteria\n- [x] done\n# Definition of Done\n- [x] one\n- [ ] two\n",
 			)
 			mockGoals.FindGoalByNameReturns(page, nil)
-			mockTasks.ListTasksStrictReturns(nil, nil)
+			mockTasks.ListTasksTolerantReturns(nil, nil, nil)
 
 			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
 			result, err := op.Execute(ctx, "/vault", "My Goal")
@@ -166,7 +166,7 @@ var _ = Describe("CountsOperation", func() {
 				"# Success Criteria\n- [x] done\n# Completion Gate\n- [x] one\n- [ ] two\n",
 			)
 			mockTopic.FindTopicByNameReturns(page, nil)
-			mockTasks.ListTasksStrictReturns(nil, nil)
+			mockTasks.ListTasksTolerantReturns(nil, nil, nil)
 
 			op := ops.NewTopicCountsOperation(mockTopic, mockTasks)
 			result, err := op.Execute(ctx, "/vault", "My Topic")
@@ -180,7 +180,7 @@ var _ = Describe("CountsOperation", func() {
 	Describe("Status Summary checks", func() {
 		executeGoal := func(body string) ops.CountsResult {
 			mockGoals.FindGoalByNameReturns(countsGoalPage("My Goal", body), nil)
-			mockTasks.ListTasksStrictReturns(nil, nil)
+			mockTasks.ListTasksTolerantReturns(nil, nil, nil)
 			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
 			result, err := op.Execute(ctx, "/vault", "My Goal")
 			Expect(err).To(BeNil())
@@ -255,7 +255,7 @@ var _ = Describe("CountsOperation", func() {
 
 		It("wraps a task listing failure for a goal", func() {
 			mockGoals.FindGoalByNameReturns(countsGoalPage("My Goal", ""), nil)
-			mockTasks.ListTasksStrictReturns(nil, stderrors.New("boom"))
+			mockTasks.ListTasksTolerantReturns(nil, nil, stderrors.New("boom"))
 			op := ops.NewGoalCountsOperation(mockGoals, mockTasks)
 
 			_, err := op.Execute(ctx, "/vault", "My Goal")
@@ -275,7 +275,7 @@ var _ = Describe("CountsOperation", func() {
 
 		It("wraps a task listing failure for a topic", func() {
 			mockTopic.FindTopicByNameReturns(countsTopicPage("My Topic", ""), nil)
-			mockTasks.ListTasksStrictReturns(nil, stderrors.New("boom"))
+			mockTasks.ListTasksTolerantReturns(nil, nil, stderrors.New("boom"))
 			op := ops.NewTopicCountsOperation(mockTopic, mockTasks)
 
 			_, err := op.Execute(ctx, "/vault", "My Topic")
@@ -321,12 +321,56 @@ var _ = Describe("CountsOperation", func() {
 		})
 	})
 
+	Describe("tolerant task listing", func() {
+		It("counts the readable children and names a frontmatter-less file", func() {
+			vaultPath, err := os.MkdirTemp("", "vault-counts-tolerant-*")
+			Expect(err).To(BeNil())
+			defer func() { _ = os.RemoveAll(vaultPath) }()
+
+			Expect(os.MkdirAll(filepath.Join(vaultPath, "Goals"), 0750)).To(Succeed())
+			Expect(os.MkdirAll(filepath.Join(vaultPath, "Tasks"), 0750)).To(Succeed())
+
+			goalContent := "---\nstatus: in_progress\n---\n" +
+				"# Success Criteria\n- [x] done\n"
+			Expect(os.WriteFile(
+				filepath.Join(vaultPath, "Goals", "My Goal.md"),
+				[]byte(goalContent),
+				0600,
+			)).To(Succeed())
+
+			childContent := "---\nstatus: completed\ngoals:\n  - \"[[My Goal]]\"\n---\n# Child\n"
+			Expect(os.WriteFile(
+				filepath.Join(vaultPath, "Tasks", "Child.md"),
+				[]byte(childContent),
+				0600,
+			)).To(Succeed())
+			Expect(os.WriteFile(
+				filepath.Join(vaultPath, "Tasks", "Broken.md"),
+				[]byte("no frontmatter here\n"),
+				0600,
+			)).To(Succeed())
+
+			config := &storage.Config{TasksDir: "Tasks", GoalsDir: "Goals"}
+			op := ops.NewGoalCountsOperation(
+				storage.NewGoalStorage(config),
+				storage.NewTaskStorage(config),
+			)
+
+			result, err := op.Execute(ctx, vaultPath, "My Goal")
+			Expect(err).To(BeNil())
+			Expect(result.ChildTotal).To(Equal(1))
+			Expect(result.ChildCompleted).To(Equal(1))
+			Expect(result.Skipped).To(Equal([]string{"Broken.md"}))
+		})
+	})
+
 	Describe("JSON shape", func() {
 		It("renders every key in snake_case, including the nested mismatch", func() {
 			result := ops.CountsResult{
 				Name:       "My Goal",
 				FilePath:   "/vault/Goals/My Goal.md",
 				Mismatches: []ops.CountMismatch{{Line: "SC 1/2", Written: "1/2", Derived: "2/2", Field: "SC"}},
+				Skipped:    []string{"Broken.md"},
 			}
 
 			raw, err := json.Marshal(result)
@@ -345,6 +389,8 @@ var _ = Describe("CountsOperation", func() {
 			Expect(decoded).To(HaveKey("dod_ticked"))
 			Expect(decoded).To(HaveKey("dod_total"))
 			Expect(decoded).To(HaveKey("mismatches"))
+			Expect(decoded).To(HaveKey("skipped"))
+			Expect(decoded["skipped"]).To(Equal([]any{"Broken.md"}))
 
 			mismatches, ok := decoded["mismatches"].([]any)
 			Expect(ok).To(BeTrue())

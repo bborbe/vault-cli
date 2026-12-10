@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: `goal counts --check` and `topic counts --check` compare the child-task figures in the `# Status Summary` (total, completed, aborted, open) as well as the SC and closure tallies, recognizing `task rows`, `member tasks` and `member rows` while leaving different-population shapes (`tracked tasks`, `linked tasks`, bare `rows`, `boxes`, `done / open`, historical snapshots) uncompared. Task: 6b0da83a-7426-49ae-89a5-7271cb48a3be
+
 ## v0.213.0
 
 - fix: `goal counts` and `topic counts` read the tolerant task listing so one unreadable task file no longer aborts the command; the skipped file names are carried in `CountsResult.Skipped` and printed on a `skipped:` line (JSON key `skipped`) instead of silently dropping them. Task: 6b0da83a-7426-49ae-89a5-7271cb48a3be

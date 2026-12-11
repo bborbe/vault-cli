@@ -211,6 +211,7 @@ func NewRootCommand(ctx context.Context) *cobra.Command {
 			return ops.NewResolveOperation(
 				storage.NewTaskStorage(cfg),
 				storage.NewGoalStorage(cfg),
+				storage.NewTopicStorage(cfg),
 			)
 		},
 	))
@@ -1522,7 +1523,7 @@ func createResolveCommand(
 ) *cobra.Command {
 	return &cobra.Command{
 		Use:   "resolve <name>",
-		Short: "Resolve a name to its entity type (task or goal)",
+		Short: "Resolve a name to its entity type (task, goal or topic)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]

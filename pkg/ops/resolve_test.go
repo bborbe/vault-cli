@@ -18,21 +18,24 @@ import (
 
 var _ = Describe("ResolveOperation", func() {
 	var (
-		ctx             context.Context
-		resolveOp       ops.ResolveOperation
-		mockTaskStorage *mocks.TaskStorage
-		mockGoalStorage *mocks.GoalStorage
-		vaultPath       string
-		inputName       string
-		result          domain.ResolveResult
-		err             error
+		ctx              context.Context
+		resolveOp        ops.ResolveOperation
+		mockTaskStorage  *mocks.TaskStorage
+		mockGoalStorage  *mocks.GoalStorage
+		mockTopicStorage *mocks.TopicStorage
+		vaultPath        string
+		inputName        string
+		result           domain.ResolveResult
+		err              error
 	)
 
 	BeforeEach(func() {
 		ctx = context.Background()
 		mockTaskStorage = &mocks.TaskStorage{}
 		mockGoalStorage = &mocks.GoalStorage{}
-		resolveOp = ops.NewResolveOperation(mockTaskStorage, mockGoalStorage)
+		mockTopicStorage = &mocks.TopicStorage{}
+		mockTopicStorage.FindTopicByNameReturns(nil, errors.New("file not found"))
+		resolveOp = ops.NewResolveOperation(mockTaskStorage, mockGoalStorage, mockTopicStorage)
 		vaultPath = "/path/to/vault"
 		inputName = "my-entity"
 	})
@@ -51,10 +54,12 @@ var _ = Describe("ResolveOperation", func() {
 			Expect(result.Type).To(Equal("task"))
 			Expect(result.Found).To(BeTrue())
 			Expect(result.Name).To(Equal(inputName))
+			Expect(result.Candidates).To(BeEmpty())
 		})
 
-		It("does not consult goal storage (short-circuit)", func() {
+		It("does not consult goal or topic storage (short-circuit)", func() {
 			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(0))
+			Expect(mockTopicStorage.FindTopicByNameCallCount()).To(Equal(0))
 		})
 	})
 
@@ -69,6 +74,45 @@ var _ = Describe("ResolveOperation", func() {
 			Expect(result.Type).To(Equal("goal"))
 			Expect(result.Found).To(BeTrue())
 			Expect(result.Name).To(Equal(inputName))
+			Expect(result.Candidates).To(BeEmpty())
+		})
+	})
+
+	Context("topic match (task and goal not found)", func() {
+		BeforeEach(func() {
+			mockTaskStorage.FindTaskByNameReturns(nil, errors.New("file not found"))
+			mockGoalStorage.FindGoalByNameReturns(nil, errors.New("file not found"))
+			mockTopicStorage.FindTopicByNameReturns(&domain.Topic{}, nil)
+		})
+
+		It("returns found=true with type topic", func() {
+			Expect(err).To(BeNil())
+			Expect(result.Type).To(Equal("topic"))
+			Expect(result.Found).To(BeTrue())
+			Expect(result.Name).To(Equal(inputName))
+			Expect(result.Candidates).To(BeEmpty())
+		})
+	})
+
+	Context("goal and topic both match", func() {
+		BeforeEach(func() {
+			mockTaskStorage.FindTaskByNameReturns(nil, errors.New("file not found"))
+			mockGoalStorage.FindGoalByNameReturns(&domain.Goal{}, nil)
+			mockTopicStorage.FindTopicByNameReturns(&domain.Topic{}, nil)
+		})
+
+		It("reports ambiguous instead of guessing", func() {
+			Expect(err).To(BeNil())
+			Expect(result.Type).To(Equal("ambiguous"))
+			Expect(result.Found).To(BeTrue())
+			Expect(result.Name).To(Equal(inputName))
+		})
+
+		It("names both candidates", func() {
+			Expect(result.Candidates).To(Equal([]domain.ResolveCandidate{
+				{Type: "goal", Name: inputName},
+				{Type: "topic", Name: inputName},
+			}))
 		})
 	})
 
@@ -76,16 +120,18 @@ var _ = Describe("ResolveOperation", func() {
 		BeforeEach(func() {
 			mockTaskStorage.FindTaskByNameReturns(&domain.Task{}, nil)
 			mockGoalStorage.FindGoalByNameReturns(&domain.Goal{}, nil)
+			mockTopicStorage.FindTopicByNameReturns(&domain.Topic{}, nil)
 		})
 
-		It("returns task type even when goal also matches", func() {
+		It("returns task type even when goal and topic also match", func() {
 			Expect(err).To(BeNil())
 			Expect(result.Type).To(Equal("task"))
 			Expect(result.Found).To(BeTrue())
 		})
 
-		It("never consults goal storage", func() {
+		It("never consults goal or topic storage", func() {
 			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(0))
+			Expect(mockTopicStorage.FindTopicByNameCallCount()).To(Equal(0))
 		})
 	})
 
@@ -93,12 +139,14 @@ var _ = Describe("ResolveOperation", func() {
 		BeforeEach(func() {
 			mockTaskStorage.FindTaskByNameReturns(nil, errors.New("file not found"))
 			mockGoalStorage.FindGoalByNameReturns(nil, errors.New("file not found"))
+			mockTopicStorage.FindTopicByNameReturns(nil, errors.New("file not found"))
 		})
 
 		It("returns found=false with empty type", func() {
 			Expect(err).To(BeNil())
 			Expect(result.Type).To(Equal(""))
 			Expect(result.Found).To(BeFalse())
+			Expect(result.Candidates).To(BeEmpty())
 		})
 
 		It("echoes the input name", func() {
@@ -111,6 +159,7 @@ var _ = Describe("ResolveOperation", func() {
 			inputName = "Does Not Exist"
 			mockTaskStorage.FindTaskByNameReturns(nil, errors.New("file not found"))
 			mockGoalStorage.FindGoalByNameReturns(nil, errors.New("file not found"))
+			mockTopicStorage.FindTopicByNameReturns(nil, errors.New("file not found"))
 		})
 
 		It("result.Name equals the exact input name", func() {

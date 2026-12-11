@@ -660,7 +660,7 @@ func (o *goalTagsListOperation) Execute(
 	if knownGoalScalarFields[key] {
 		return errors.Errorf(ctx, "not a list field: %q", key)
 	}
-	if key != "tags" && key != "blocked_by" {
+	if key != "tags" && key != "blocked_by" && key != "topics" {
 		return errors.Errorf(ctx, "unknown field: %q", key)
 	}
 
@@ -676,6 +676,8 @@ func (o *goalTagsListOperation) Execute(
 		current = goal.Tags()
 	case "blocked_by":
 		current = goal.BlockedBy()
+	case "topics":
+		current = goal.Topics()
 	}
 
 	updated, err := applyListMutation(ctx, current, value, o.mode)
@@ -688,6 +690,8 @@ func (o *goalTagsListOperation) Execute(
 		goal.SetTags(updated)
 	case "blocked_by":
 		goal.SetBlockedBy(updated)
+	case "topics":
+		goal.SetTopics(updated)
 	}
 	if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
 		return errors.Wrap(ctx, err, "write goal")

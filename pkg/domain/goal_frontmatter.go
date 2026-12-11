@@ -272,6 +272,17 @@ func (f *GoalFrontmatter) SetBlockedBy(v []string) {
 	f.Set("blocked_by", stringSliceToAny(v))
 }
 
+// SetTopics stores the goal->topic parent list in the map. Deletes the key if v
+// is nil or empty, mirroring SetBlockedBy / SetTags, so a list emptied by
+// `remove` leaves no key behind and the goal reads as topic-less.
+func (f *GoalFrontmatter) SetTopics(v []string) {
+	if len(v) == 0 {
+		f.Delete("topics")
+		return
+	}
+	f.Set("topics", stringSliceToAny(v))
+}
+
 // SetCompleted stores the completed date in the map. Deletes key if d is nil.
 func (f *GoalFrontmatter) SetCompleted(d *libtime.Date) {
 	if d == nil {

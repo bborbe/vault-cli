@@ -8,6 +8,12 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: add `/vault-cli:launch-topic` — interview-driven topic framing (understand → explore with a topic duplicate gate and a double-declaration check → frame → sharpen with a numbered Completion Gate and a `## Goals` membership list → write to disk and back-link every member goal → verify → audit via the topic tier), the topic-level sibling of `/vault-cli:launch-goal`. Task: 42e6f666-0d99-405f-ad09-824937026245
+
+- feat: `vault-cli goal add <name> topics <value>` and `goal remove <name> topics <value>` append and drop a goal's topic membership, so a topic's `## Goals` list can be declared from both sides without hand-editing frontmatter; `remove` deletes the key when the list empties. Task: 42e6f666-0d99-405f-ad09-824937026245
+
 ## v0.214.0
 
 - feat: `goal counts --check` and `topic counts --check` compare the child-task figures in the `# Status Summary` (total, completed, aborted, open) as well as the SC and closure tallies, recognizing `task rows`, `member tasks` and `member rows` while leaving different-population shapes (`tracked tasks`, `linked tasks`, bare `rows`, `boxes`, `done / open`, historical snapshots) uncompared. Task: 6b0da83a-7426-49ae-89a5-7271cb48a3be

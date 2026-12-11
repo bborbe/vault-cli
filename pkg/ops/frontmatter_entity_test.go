@@ -689,6 +689,35 @@ var _ = Describe("NewGoalListAddOperation", func() {
 		})
 	})
 
+	Context("successfully adding a topic to the topics field", func() {
+		BeforeEach(func() {
+			field = "topics"
+			value = "[[My Topic]]"
+		})
+
+		It("appends the topic and writes the goal", func() {
+			Expect(err).To(BeNil())
+			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(1))
+			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
+			Expect(writtenGoal.Topics()).To(Equal([]string{"[[My Topic]]"}))
+		})
+
+	})
+
+	Context("the goal already declares a topic", func() {
+		BeforeEach(func() {
+			goal.SetTopics([]string{"[[Existing Topic]]"})
+			field = "topics"
+			value = "[[My Topic]]"
+		})
+
+		It("keeps the existing topic alongside the new one", func() {
+			Expect(err).To(BeNil())
+			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
+			Expect(writtenGoal.Topics()).To(Equal([]string{"[[Existing Topic]]", "[[My Topic]]"}))
+		})
+	})
+
 	Context("value already in list", func() {
 		BeforeEach(func() {
 			field = "tags"

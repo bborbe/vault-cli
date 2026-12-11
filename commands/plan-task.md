@@ -91,16 +91,9 @@ Ten checks beyond the auditor's general scoring — nine hard (any failure → a
 - **Subtasks reach the goal** — `# Tasks` section (or equivalent) lists concrete steps that, if completed, produce the SC outcomes. If subtasks are missing or vague ("Implement feature" alone), flag.
 - **E2E verify subtask present** — for shipping-class tasks (PR / release / plugin update / agent / deploy / library publish; or subtasks reference a git repo / marketplace / registry — see `task-writing.md` "Shipping Checklist"), `# Tasks` must include a subtask that runs the shipped artifact in its real environment. Four sub-checks on that subtask:
 
-    1. **No dishonest-tick phrases.** Reject if the body contains a case-insensitive substring match of any phrase from `task-writing.md:122-134`:
-        - *"deferred to first use"*
-        - *"deferred — will validate"*
-        - *"will check next session"*
-        - *"will verify on first use"*
-        - *"first deployment will test"*
-        - *"trust the audit"*
-        - *"trust CI"*
-        - *"trust the tests"*
-        - *"will validate later"*
+    1. **No dishonest ticks — judged by the evidence, not its wording.** A verification is dishonest when its evidence does not exercise the shipped artifact in its real environment, or when a broken implementation could produce the same evidence. Apply both questions to the verify subtask, to any `# Definition of Done` checkbox, and to any `# Success Criteria` line that names its own evidence. Evidence that explicitly excludes the live environment fails whatever words it uses ("the fixture's tick only, never the live fleet daemon", "rehearsed against a stub", "verified on the unit fixture", "reproduced locally with the production config"); so does evidence that is a verdict word with nothing printed behind it ("confirmed", "verified", "works"). The canonical rule is `docs/task-writing.md` § Anti-pattern — do not restate it here, and do not drift from it.
+        - **Fast path** (case-insensitive substring match, reject on sight): *"deferred to first use"*, *"deferred — will validate"*, *"will check next session"*, *"will verify on first use"*, *"first deployment will test"*, *"trust the audit"*, *"trust CI"*, *"trust the tests"*, *"will validate later"*, *"tested on dev only"*, *"ci passed = tested"*, *"auto-release tagged ≠ shipped"*, *"handed to the pipeline"*, *"dispatched to the agent"*, *"queued for the agent"*, *"tasks emitted ≠ work landed"*, *"deferred to follow-up goal"*, *"verified via curl / api / endpoint test"* on a UI feature, *"static tests pass = ui works"*, *"code review confirms the ui"*.
+        - The list is a convenience, not the boundary: a body matching none of these but failing either question above is dishonest.
 
     2. **Concrete procedure, not just a promise.** The body must describe HOW verification happens AND what result counts as success — a reader must know both *what to do* and *what to expect*. Three shapes count as concrete (any one is sufficient; combinations are stronger):
         - a **procedure to execute** — `curl /widgets`, `kubectl get pod foo`, `open the rendered page`, `run make docs-build`, `gh release list`

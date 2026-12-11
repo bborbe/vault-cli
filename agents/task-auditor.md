@@ -299,11 +299,22 @@ Bare keywords like `k8s` / `kubernetes` / `cluster` / `deploy` / `kubectl` / `ma
 
 A `[x]` "Deployed to prod" with no separate "Verified on prod" subtask is also MAJOR — deploy succeeded ≠ behavior verified.
 
-**Anti-pattern to flag explicitly** (case-insensitive substring match):
+**The anti-pattern — judge the evidence, not its wording.** This is the rule; the phrase list below is a fast path.
 
-> Ticked verification subtask with body containing any of: *"deferred to first use"*, *"deferred — will validate"*, *"will check next session"*, *"will verify on first use"*, *"first deployment will test"*, *"trust the audit"*, *"trust CI"*, *"trust the tests"*, *"will validate later"*, *"tested on dev only"*, *"ci passed = tested"*, *"auto-release tagged ≠ shipped"*, *"deferred to follow-up goal"*. These are dishonest ticks. The subtask should stay open until evidence of real-environment execution exists.
+A verification is a dishonest tick when its evidence does not exercise the shipped artifact in its real environment, or when a broken implementation could produce the same evidence. Apply both questions to **every verification-bearing surface** — a ticked verification subtask, a `# Definition of Done` checkbox, and a `# Success Criteria` line that names its own evidence:
 
-Normalize content to lowercase before comparison so case variants ("Trust CI", "DEFERRED to first use") don't slip through.
+1. **Does the evidence run the artifact in its deployed environment?** Evidence that explicitly excludes it fails, whatever words it uses: "the fixture's tick only, never the live fleet daemon", "rehearsed against a stub", "verified on the unit fixture", "reproduced locally with the production config", "the same code path as the live build". A test suite, a fixture vault, a local build or a stub is not the deployed artifact.
+2. **Could a broken implementation produce this evidence too?** If the evidence would read the same whether the fix works or not, it proves nothing. This is § Evidence Shape's falsifiability test applied to the evidence the criterion actually names.
+
+Both must answer yes for the evidence to count. A criterion naming the deployed build, a probe and an expected result passes. One that names a procedure but admits it never ran against the real environment fails — and so does one whose "evidence" is a verdict word ("confirmed", "verified", "works") with nothing printed behind it.
+
+**Fast path — reject on sight** (case-insensitive substring match; a body containing any of these is dishonest without further analysis):
+
+> *"deferred to first use"*, *"deferred — will validate"*, *"will check next session"*, *"will verify on first use"*, *"first deployment will test"*, *"trust the audit"*, *"trust CI"*, *"trust the tests"*, *"will validate later"*, *"tested on dev only"*, *"ci passed = tested"*, *"auto-release tagged ≠ shipped"*, *"handed to the pipeline"*, *"dispatched to the agent"*, *"queued for the agent"*, *"tasks emitted ≠ work landed"*, *"deferred to follow-up goal"*, *"verified via curl / api / endpoint test"* on a UI feature, *"static tests pass = ui works"*, *"code review confirms the ui"*.
+
+Normalize content to lowercase before comparison so case variants ("Trust CI", "DEFERRED to first use") don't slip through. The list is a convenience, not the boundary: a body matching none of these but failing either question above is a dishonest tick.
+
+The subtask (or criterion) stays `[ ]` until evidence of real-environment execution exists.
 
 ### 12. Definition of Done Quality
 
@@ -320,7 +331,7 @@ The `# Definition of Done` section is the closure gate. Tasks that lack it (or h
   - Task is shipping-class OR complex AND `created` frontmatter is `DOD_REQUIRED_AS_OF` (`2026-06-26`) or later AND DoD section absent
   - DoD present but < 2 binary checkboxes (placeholder like "see closure patterns" with no concrete steps)
   - DoD missing EITHER `Tested on dev` OR `Tested on prod` for multi-environment artifacts (per section 11 ladder — both must be present and ticked; missing either is MAJOR)
-  - DoD checkboxes contain any phrase from the dishonest-tick list in section 11
+  - DoD checkboxes contain any phrase from the dishonest-tick list in section 11, or fail the semantic dishonest-tick test there
 - **WARN (not MAJOR)** when:
   - Task `created` < `DOD_REQUIRED_AS_OF` (`2026-06-26`) OR `created` is absent AND DoD section absent (grandfathered; trust the document's own metadata — no filesystem fallback)
   - DoD-style content embedded inside `# Success Criteria` (deprecated-but-accepted pattern)

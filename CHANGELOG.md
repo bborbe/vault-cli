@@ -8,11 +8,13 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## v0.215.0
+## Unreleased
 
 - feat: add `/vault-cli:launch-topic` — interview-driven topic framing (understand → explore with a topic duplicate gate and a double-declaration check → frame → sharpen with a numbered Completion Gate and a `## Goals` membership list → write to disk and back-link every member goal → verify → audit via the topic tier), the topic-level sibling of `/vault-cli:launch-goal`. Task: 42e6f666-0d99-405f-ad09-824937026245
-
 - feat: `vault-cli goal add <name> topics <value>` and `goal remove <name> topics <value>` append and drop a goal's topic membership, so a topic's `## Goals` list can be declared from both sides without hand-editing frontmatter; `remove` deletes the key when the list empties. Task: 42e6f666-0d99-405f-ad09-824937026245
+
+## v0.215.0
+
 - feat: `vault-cli resolve` resolves a name to a **topic** as well as a task or goal, and reports `type: "ambiguous"` with a `candidates` list when a name matches both a goal and a topic — a task still wins outright, so the existing task-first contract is unchanged. Adds `/vault-cli:work-on-topic` (shows the topic's member goals with status and SC tally, picks the next goal, hands it off as Start / Resume / leave alone, never executes) and teaches `/vault-cli:work-on` to dispatch topics and to stop on ambiguity instead of guessing.
 
 ## v0.214.0
@@ -1119,7 +1121,6 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 ## v0.120.0
 
 - feat: `/vault-cli:task-status` now re-evaluates the task's phase and plan state before reporting. The `task-manager-agent` status action (which already parses the task's frontmatter and `# Success Criteria` / `# Tasks` / `# Definition of Done` sections) now classifies the task into one of nine branches (closed / ai_review / human_review / not-started / plan-ready / gate-not-run / plan-unvalidated / plan-complete / in-progress), emits a `Plan:` line (`validated · N/M subtasks · complete|not complete` vs `not started (missing SC/Tasks)`), and recommends the next gated command (`/execute-task`, `/plan-task`, `/complete-task`, `/work-on-task` or none) at the top of its grouped output. The assessment is recommend-only — neither the command nor the agent mutates status, phase, or checkboxes, keeping `/execute-task` and `/complete-task` the sole phase flippers per the Task Lifecycle Guide. The classification stays in the agent (single parser); the slash command remains thin and orchestrates detection + delegation only.
-
 
 ## v0.119.0
 

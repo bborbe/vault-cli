@@ -830,6 +830,35 @@ var _ = Describe("NewGoalListRemoveOperation", func() {
 		})
 	})
 
+	Context("removing the only topic from the topics field", func() {
+		BeforeEach(func() {
+			goal.SetTopics([]string{"[[My Topic]]"})
+			field = "topics"
+			value = "[[My Topic]]"
+		})
+
+		It("empties the list and writes the goal", func() {
+			Expect(err).To(BeNil())
+			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(1))
+			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
+			Expect(writtenGoal.Topics()).To(BeEmpty())
+		})
+	})
+
+	Context("removing one of two topics", func() {
+		BeforeEach(func() {
+			goal.SetTopics([]string{"[[My Topic]]", "[[Other Topic]]"})
+			field = "topics"
+			value = "[[My Topic]]"
+		})
+
+		It("keeps the other topic", func() {
+			Expect(err).To(BeNil())
+			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
+			Expect(writtenGoal.Topics()).To(Equal([]string{"[[Other Topic]]"}))
+		})
+	})
+
 	Context("value not in list", func() {
 		BeforeEach(func() {
 			field = "tags"

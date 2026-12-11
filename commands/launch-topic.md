@@ -11,7 +11,7 @@ Frame a topic through interview-driven discovery before drafting the page. A top
 <references>
 - The target vault's `[[Topic Writing Guide]]` — the single source for the topic contract: required sections and their order, the three containment invariants, the `## Goals` entry shape and the Completion Gate rules. This repo carries no `docs/topic-writing.md` (specs 051/052 veto it), so the guide is the source, never a fallback. **Gap-driven:** when the guide is missing from the vault, do not substitute the summary below — report the gap by name (`[[Topic Writing Guide]]` not found in `<vault>/<knowledge_dir>`), list the sections this command needs from it (Summary, Impact, Status Summary, Success Criteria, Completion Gate, Scope → `## Goals` / `## Non-goals`, Current Work, Results, Related), and stop before writing the page.
 - `docs/goal-writing.md` — borrowed for the sniff tests and the evidence-shape vocabulary the Success Criteria use
-- `~/Documents/workspaces/dark-factory/docs/rules/spec-writing.md` — source of the evidence-shape vocabulary and the Adversarial Laziness Test (borrowed concepts, not the whole framework)
+- The evidence-shape vocabulary and the Adversarial Laziness Test — borrowed concepts, used below, never re-defined here
 - The vault runbook `[[Plan a Topic to Completion]]` — the level-1 checks a written topic must pass
 - `$ARGUMENTS` — optional rough idea; if empty, start Phase 1 from scratch
 </references>
@@ -158,10 +158,11 @@ Derive from the locked domain sentence + Phase 1 transcript + Phase 2 context bu
    - `# Results`
    - `# Related`
    - **No `# Tasks` section.**
-4. **Back-link every member goal** — one call per goal:
+4. **Back-link every member goal** — one call per goal. Both arguments are user-supplied text, so pass each as a single-quoted shell argument and refuse a name containing a single quote (`'`) rather than interpolating it:
    ```bash
-   vault-cli goal add "<Member Goal>" topics "[[<Title>]]"
+   vault-cli goal add '<Member Goal>' topics '[[<Title>]]'
    ```
+   A title carrying `'` is reported as a gap ("title contains a quote — rename it before writing") and the write stops; never build the call by pasting the title into a double-quoted string.
    The write is not done until every `## Goals` entry resolves from both directions: the topic lists it, and the goal's `topics:` names the topic. If `goal add` refuses the field, STOP and report — do not hand-edit frontmatter, and do not claim the write completed.
 5. **Show the link inline** (single message, no chat-render of file content):
 
@@ -236,7 +237,7 @@ Membership: <n> goals listed, <n>/<n> back-linked · gate items G1–G<n>
 Next:
   → /vault-cli:work-on-goal "<first member goal>" (or /supervisor:open "<Title>" for a topic manager)
   → or /vault-cli:create-goal "<missing goal>" when the interview named a member with no page
-  → /vault-cli:topic-status / /supervisor:open "<Title>" when the operator wants a manager session
+  → /supervisor:open "<Title>" when the operator wants a manager session
   (if MAJOR > 0: fix in Obsidian + say "re-audit" — the status flip gates on a clean audit)
 ```
 

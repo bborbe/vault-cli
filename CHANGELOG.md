@@ -13,6 +13,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 - feat: add `/vault-cli:launch-topic` — interview-driven topic framing (understand → explore with a topic duplicate gate and a double-declaration check → frame → sharpen with a numbered Completion Gate and a `## Goals` membership list → write to disk and back-link every member goal → verify → audit via the topic tier), the topic-level sibling of `/vault-cli:launch-goal`. Task: 42e6f666-0d99-405f-ad09-824937026245
 
 - feat: `vault-cli goal add <name> topics <value>` and `goal remove <name> topics <value>` append and drop a goal's topic membership, so a topic's `## Goals` list can be declared from both sides without hand-editing frontmatter; `remove` deletes the key when the list empties. Task: 42e6f666-0d99-405f-ad09-824937026245
+- feat: `vault-cli resolve` resolves a name to a **topic** as well as a task or goal, and reports `type: "ambiguous"` with a `candidates` list when a name matches both a goal and a topic — a task still wins outright, so the existing task-first contract is unchanged. Adds `/vault-cli:work-on-topic` (shows the topic's member goals with status and SC tally, picks the next goal, hands it off as Start / Resume / leave alone, never executes) and teaches `/vault-cli:work-on` to dispatch topics and to stop on ambiguity instead of guessing.
 
 ## v0.214.0
 

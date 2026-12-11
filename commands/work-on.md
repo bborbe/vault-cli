@@ -1,10 +1,10 @@
 ---
-description: Auto-detect task or goal from argument and dispatch to the correct assistant — one command, no type-memorization required
+description: Auto-detect task, goal or topic from argument and dispatch to the correct assistant — one command, no type-memorization required
 argument-hint: <name-or-jira-id>
 allowed-tools: [Task, AskUserQuestion, Skill, Bash(vault-cli resolve *)]
 ---
 
-Auto-detects whether `<name-or-jira-id>` is a task or goal, then dispatches to the appropriate assistant agent. Eliminates the need to remember `/vault-cli:work-on-task` vs `/vault-cli:work-on-goal`.
+Auto-detects whether `<name-or-jira-id>` is a task, goal or topic, then dispatches to the appropriate command. Eliminates the need to remember `/vault-cli:work-on-task` vs `/vault-cli:work-on-goal` vs `/vault-cli:work-on-topic`.
 
 ## Usage
 
@@ -12,6 +12,7 @@ Auto-detects whether `<name-or-jira-id>` is a task or goal, then dispatches to t
 /vault-cli:work-on BRO-12345                          # Jira-ID → task (regex match, zero CLI calls)
 /vault-cli:work-on "Existing Task Name"               # probe vault → task → work-on-task-assistant
 /vault-cli:work-on "Existing Goal Name"               # probe vault → goal → work-on-goal-assistant
+/vault-cli:work-on "Existing Topic Name"              # probe vault → topic → work-on-topic
 /vault-cli:work-on "Not Found"                        # not found → always create (free text → pick task/goal; Jira ID → task)
 ```
 
@@ -19,13 +20,17 @@ Auto-detects whether `<name-or-jira-id>` is a task or goal, then dispatches to t
 
 ### Phase 1 — Classify
 
-1. **Validate input**: if no argument or empty string → print `❌ Pass a task/goal name or Jira ID: /vault-cli:work-on "<name-or-jira-id>"` and STOP
+1. **Validate input**: if no argument or empty string → print `❌ Pass a task/goal/topic name or Jira ID: /vault-cli:work-on "<name-or-jira-id>"` and STOP
+
+   **Parse the mode first.** If `$ARGUMENTS` contains `--non-interactive` → set `MODE=non_interactive` and strip that token before classifying; otherwise `MODE=interactive`. Use the stripped argument everywhere below, and forward the flag to whichever command this one dispatches (step 6 appends it for the topic route). Without this, a headless caller reaches the Notes fallback below and stalls on an `AskUserQuestion` nobody can answer.
 
 2. **Jira-ID fast path**: if argument matches `^[A-Z][A-Z0-9]+-\d+$` (e.g. `BRO-20996`, `TRADE-1234`), classification is `task` — goals never have Jira IDs. Skip to Phase 2 dispatch. Zero CLI calls, zero vault probes.
 
 3. **Probe via resolve**: run `vault-cli resolve "<argument>" --output json`. Parse the output:
    - `found: true, type: "task"` → classification = `task`
    - `found: true, type: "goal"` → classification = `goal`
+   - `found: true, type: "topic"` → classification = `topic`
+   - `found: true, type: "ambiguous"` → classification = `ambiguous` (see step 6)
    - `found: false` → classification = `not_found`
 
 ### Phase 2 — Dispatch
@@ -46,9 +51,15 @@ Auto-detects whether `<name-or-jira-id>` is a task or goal, then dispatches to t
    ```
    The assistant handles task selection and delegation — exactly as `commands/work-on-goal.md` Process step 2.
 
-6. **If `not_found`**: run Phase 4 (Handle not_found).
+6. **If `topic`**: invoke `/vault-cli:work-on-topic "<argument>"` via `Skill: vault-cli:work-on-topic "<argument>"` (append ` --non-interactive` in NO-ASK mode). It shows the topic's member goals with their statuses and SC tally, picks the next goal, and hands it off. It does **not** execute anything — see Phase 3's topic note.
+
+7. **If `ambiguous`**: print every candidate from `.candidates` as `<type> — <name>`, then `❌ Ambiguous name — "<argument>" matches more than one entity kind. Re-run with /vault-cli:work-on-task, /vault-cli:work-on-goal or /vault-cli:work-on-topic to choose.` and STOP. Never guess which one was meant.
+
+8. **If `not_found`**: run Phase 4 (Handle not_found).
 
 ### Phase 3 — Drive to execution
+
+**The `topic` route does not auto-chain.** `/vault-cli:work-on-topic` surveys a topic and hands a goal off; it never runs `plan-task` or `execute-task` and never flips a phase. Its own output is the final output — do not chain into it.
 
 When the `work-on-task-assistant` (task route) or `work-on-goal-assistant` (goal route) report ends with `Ready to work on this task.`, resolve `<name>` from the `📋 Task: <name>` line and follow `commands/work-on-task.md` Phase 5 exactly: **both modes auto-chain** `Skill: vault-cli:plan-task "<name>"` → (on `✅ Plan ready` or `✅ Task sharpened`) `Skill: vault-cli:execute-task "<name>"`, stopping at planning if plan-task reports unresolved gaps. In non-interactive / headless mode, append ` --non-interactive` to both skill arguments so the chain runs under NO-ASK — no `AskUserQuestion` anywhere, gaps printed rather than asked. This applies to both the task route and the goal route. The goal route does NOT re-invoke `work-on-goal-assistant` — it takes the selected task name from the assistant's already-returned `📋 Task: <name>` line and auto-chains that task's plan → execute.
 
@@ -83,7 +94,7 @@ Task lifecycle (extends `commands/work-on-task.md` Integration section):
 
 ## Notes
 
-- `work-on-task.md` and `work-on-goal.md` are functional aliases. `work-on` uses the task route for Jira IDs (unambiguous task) and the free-text route for unknown types; the goal route delegates to `work-on-goal-assistant`, which shares work-on-goal's find-or-create behavior (auto-creates the goal on `not_found`).
+- `work-on-task.md`, `work-on-goal.md` and `work-on-topic.md` are functional aliases. `work-on` uses the task route for Jira IDs (unambiguous task) and the free-text route for unknown types; the goal route delegates to `work-on-goal-assistant`, which shares work-on-goal's find-or-create behavior (auto-creates the goal on `not_found`); the topic route delegates to `work-on-topic`, which never creates.
 - No hardcoded Jira hostname, project key, or vault path — everything detected at runtime
-- `vault-cli resolve` dependency: must be installed (binary ≥ v0.95.0). If `resolve` exits non-zero or outputs invalid JSON, print a clear error: `❌ vault-cli resolve failed — ensure vault-cli binary is ≥ v0.95.0` and fall back to `AskUserQuestion` asking the user to pick task vs goal manually.
+- `vault-cli resolve` dependency: must be installed (binary with `topic` support). If `resolve` exits non-zero or outputs invalid JSON: in ASK mode print a clear error (`❌ vault-cli resolve failed — ensure vault-cli is installed and current`) and fall back to `AskUserQuestion` asking the user to pick task vs goal manually; in NO-ASK mode print the same error and STOP — never ask a caller who cannot answer.
 - Works in any vault registered with `vault-cli config`

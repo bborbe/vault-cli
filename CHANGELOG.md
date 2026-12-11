@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.215.0
 
 - feat: `vault-cli resolve` resolves a name to a **topic** as well as a task or goal, and reports `type: "ambiguous"` with a `candidates` list when a name matches both a goal and a topic — a task still wins outright, so the existing task-first contract is unchanged. Adds `/vault-cli:work-on-topic` (shows the topic's member goals with status and SC tally, picks the next goal, hands it off as Start / Resume / leave alone, never executes) and teaches `/vault-cli:work-on` to dispatch topics and to stop on ambiguity instead of guessing.
 

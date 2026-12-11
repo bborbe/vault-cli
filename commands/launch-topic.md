@@ -1,7 +1,7 @@
 ---
 description: Interview-driven topic framing — discovery → fan-out exploration with a topic duplicate gate → outcome candidates → sharpen → draft-to-disk with member-goal back-links → parallel verify → audit + status flip. Parallels /launch-goal, one level up: a topic is a cross-cutting container for several goals, so its framing gate asks "when is this finished?" before any file is touched.
 argument-hint: "[rough idea]"
-allowed-tools: [Task, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion, mcp__semantic-search__search_related, mcp__semantic-search__check_duplicates]
+allowed-tools: [Task, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion, mcp__semantic-search__search_related]
 ---
 
 <objective>
@@ -9,7 +9,7 @@ Frame a topic through interview-driven discovery before drafting the page. A top
 </objective>
 
 <references>
-- `docs/topic-writing.md` — the topic contract when present in the target vault; otherwise the vault's `[[Topic Writing Guide]]` (required sections, containment invariants, `## Goals` entry shape, Completion Gate rules)
+- The target vault's `[[Topic Writing Guide]]` — the single source for the topic contract: required sections and their order, the three containment invariants, the `## Goals` entry shape and the Completion Gate rules. This repo carries no `docs/topic-writing.md` (specs 051/052 veto it), so the guide is the source, never a fallback. **Gap-driven:** when the guide is missing from the vault, do not substitute the summary below — report the gap by name (`[[Topic Writing Guide]]` not found in `<vault>/<knowledge_dir>`), list the sections this command needs from it (Summary, Impact, Status Summary, Success Criteria, Completion Gate, Scope → `## Goals` / `## Non-goals`, Current Work, Results, Related), and stop before writing the page.
 - `docs/goal-writing.md` — borrowed for the sniff tests and the evidence-shape vocabulary the Success Criteria use
 - `~/Documents/workspaces/dark-factory/docs/rules/spec-writing.md` — source of the evidence-shape vocabulary and the Adversarial Laziness Test (borrowed concepts, not the whole framework)
 - The vault runbook `[[Plan a Topic to Completion]]` — the level-1 checks a written topic must pass
@@ -35,7 +35,7 @@ Ask ONE question per turn (not a list). Keep going until you have enough signal 
 Two red flags that stop the interview early:
 
 - **One deliverable.** The answer is one goal, not a topic. Tell the user plainly and route: `/vault-cli:launch-goal "<the outcome>"`. Do not continue framing a topic.
-- **No stopping condition.** If nothing would ever make the domain stop needing attention, it is a theme, not a topic. Route to `/vault-cli:launch-theme` if the vault has one, otherwise say the artifact is a theme and stop.
+- **No stopping condition.** If nothing would ever make the domain stop needing attention, it is a theme, not a topic. Say the artifact is a theme and stop — there is no launch command for a theme, so the operator writes it by hand or it belongs in the vault's existing theme pages.
 
 Other starter prompts (pick what fits):
 - "What is broken or missing today across this domain?"
@@ -206,7 +206,7 @@ If 3+ signals fail → the artifact is over-scoped or mis-typed. Use AskUserQues
 
 1. **Re-read** `<topics_dir>/<Title>.md` to capture any in-Obsidian edits
 2. **Run the audit fan-out** on the disk content, not the original draft
-3. **On audit PASS** (0 MAJOR): `vault-cli topic set "<Title>" status in_progress`
+3. **On audit PASS** (0 MAJOR): `vault-cli topic set "<Title>" status in_progress` — the status write only. `vault-cli topic work-on` is the operator's step (it assigns the topic and starts a manager session), so this command never runs it.
 4. **On audit FAIL** (≥1 MAJOR): leave `status: backlog`; surface MAJOR findings; the user fixes in Obsidian (or via chat) and says "re-audit" — loop back to step 1
 
 ### Audit (fan-out: parallel auditors)
@@ -236,6 +236,7 @@ Membership: <n> goals listed, <n>/<n> back-linked · gate items G1–G<n>
 Next:
   → /vault-cli:work-on-goal "<first member goal>" (or /supervisor:open "<Title>" for a topic manager)
   → or /vault-cli:create-goal "<missing goal>" when the interview named a member with no page
+  → /vault-cli:topic-status / /supervisor:open "<Title>" when the operator wants a manager session
   (if MAJOR > 0: fix in Obsidian + say "re-audit" — the status flip gates on a clean audit)
 ```
 
@@ -259,7 +260,7 @@ Skip the member-goal block if there are none (an empty namespace) — empty sect
 
 <notes>
 - **Mirrors `/launch-goal`** in shape (interview → explore → frame → sharpen → write → verify → audit), one level up in the hierarchy.
-- **Position vs `create-goal` / `create-topic`**: `create-*` is the template fast-path; `launch-*` is the rigorous front door. Pick `launch-topic` when the domain is still being framed, `create-topic` once you know the members and the gate.
+- **Position vs `create-goal`**: `create-goal` is the template fast-path; `launch-topic` is the rigorous front door for a domain. There is no `create-topic` — a topic page is written by this command or by hand.
 - **Containment invariants are non-negotiable** (Topic Writing Guide): goals cannot contain goals, topics contain goals, topics carry no `# Tasks` section.
 - **Voice:** stay terse during the interview. One question per turn, no preambles. Sharp questions, not a form.
 </notes>

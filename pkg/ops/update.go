@@ -76,28 +76,13 @@ func (u *updateOperation) Execute(
 
 	completed, total := u.countCompleted(checkboxes)
 	target, keepStatus := flagAdjustedTarget(task, u.statusFromProgress(completed, total))
-	if !keepStatus {
-		if err := task.SetStatus(target); err != nil {
-			return MutationResult{
-				Success: false,
-				Error:   err.Error(),
-			}, errors.Wrap(
-				ctx,
-				err,
-				"set status",
-			)
-		}
-	}
 
-	if err := u.taskStorage.WriteTask(ctx, task); err != nil {
+	task, err = u.mergeStatusAndWrite(ctx, vaultPath, taskName, target, keepStatus)
+	if err != nil {
 		return MutationResult{
 			Success: false,
 			Error:   err.Error(),
-		}, errors.Wrap(
-			ctx,
-			err,
-			"write task",
-		)
+		}, err
 	}
 
 	warnings = u.syncGoals(ctx, vaultPath, task.Goals(), checkboxes, warnings)
@@ -116,6 +101,34 @@ func (u *updateOperation) Execute(
 		Warnings: warnings,
 		Message:  message,
 	}, nil
+}
+
+// mergeStatusAndWrite re-reads the task immediately before the write, applies
+// only the computed status to that fresh copy, and writes it.
+//
+// Writing the caller's snapshot instead would republish every key it read before
+// parseCheckboxes ran, silently reverting a concurrent writer's change — observed
+// 2026-12-12, when a `vault-cli task approve` landing in that window lost its
+// approved_at to a concurrent `task update`.
+func (u *updateOperation) mergeStatusAndWrite(
+	ctx context.Context,
+	vaultPath, taskName string,
+	target domain.TaskStatus,
+	keepStatus bool,
+) (*domain.Task, error) {
+	fresh, err := u.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+	if err != nil {
+		return nil, errors.Wrap(ctx, err, "re-read task before write")
+	}
+	if !keepStatus {
+		if err := fresh.SetStatus(target); err != nil {
+			return nil, errors.Wrap(ctx, err, "set status")
+		}
+	}
+	if err := u.taskStorage.WriteTask(ctx, fresh); err != nil {
+		return nil, errors.Wrap(ctx, err, "write task")
+	}
+	return fresh, nil
 }
 
 func (u *updateOperation) countCompleted(checkboxes []domain.CheckboxItem) (int, int) {

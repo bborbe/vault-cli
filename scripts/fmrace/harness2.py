@@ -1,0 +1,106 @@
+"""Reproduce incident 1 with the real writers.
+
+Writer A: `vault-cli task approve` — fresh read, writes phase=planning + approved_at.
+Writer B: `vault-cli task update` — pkg/ops/update.go reads at :54, computes
+          statusFromProgress at :131 (returns `next` when no box is ticked), then
+          writes the whole file from that snapshot at :92.
+
+Expected on the current build: B's snapshot (phase todo, no approved_at) lands over
+A's, so the row ends at the snapshot's phase with `status: next` and approved_at
+absent — incident 1 verbatim.
+
+The 20 000-checkbox body widens the read -> write window so the race is
+deterministic. That is a test device, not the production shape: a real task's
+window is the parse time of its own boxes.
+"""
+
+import os
+import subprocess
+import sys
+import threading
+
+VAULT = "/Users/bborbe/fmrace/vault"
+CFG = "/Users/bborbe/fmrace/config.yaml"
+TASKS = os.path.join(VAULT, "25 Tasks")
+TASK = "Probe Task"
+PATH = os.path.join(TASKS, TASK + ".md")
+
+N_BOXES = 20000
+
+BASE = """---
+page_type: task
+status: next
+phase: todo
+priority: 2
+assignee: bborbe
+task_identifier: 11111111-1111-1111-1111-111111111111
+---
+Tags: [[Task]]
+
+---
+
+Probe task for the frontmatter concurrency harness.
+
+# Success Criteria
+
+{boxes}
+
+# Definition of Done
+
+- [ ] y
+
+# Tasks
+
+- [ ] z
+""".format(boxes="\n".join(f"- [ ] box {i}" for i in range(N_BOXES)))
+
+
+def reset():
+    with open(PATH, "w", encoding="utf-8") as f:
+        f.write(BASE)
+
+
+def run(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def main():
+    os.makedirs(TASKS, exist_ok=True)
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 30
+    fails = 0
+    for i in range(n):
+        reset()
+        results = {}
+
+        def writer(name, args):
+            results[name] = run(
+                ["vault-cli", "--config", CFG, "--vault", "fmrace"] + args
+            )
+
+        tb = threading.Thread(target=writer, args=("update", ["task", "update", TASK]))
+        ta = threading.Thread(target=writer, args=("approve", ["task", "approve", TASK]))
+        tb.start()
+        ta.start()
+        tb.join()
+        ta.join()
+
+        with open(PATH, encoding="utf-8") as f:
+            content = f.read()
+        approved = "approved_at:" in content
+        planning = "phase: planning" in content
+        status_next = "status: next" in content
+        ok = approved and planning
+        print(
+            f"iter {i + 1:2d}: update_rc={results['update'].returncode} "
+            f"approve_rc={results['approve'].returncode} "
+            f"approved_at={approved} planning={planning} status_next={status_next} "
+            f"-> {'OK' if ok else 'FAIL: reverted'}"
+        )
+        if not ok:
+            fails += 1
+    print(f"\n{fails} of {n} iterations reverted the approval")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

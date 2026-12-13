@@ -21,8 +21,11 @@ import subprocess
 import sys
 import threading
 
-VAULT = "/Users/bborbe/fmrace/vault"
-CFG = "/Users/bborbe/fmrace/config.yaml"
+HERE = os.path.dirname(os.path.abspath(__file__))
+# Self-contained: both paths default next to this script, so the harness runs from
+# the repo after scripts/fmrace/setup.sh has created the scratch vault.
+VAULT = os.environ.get("FMRACE_VAULT", os.path.join(HERE, "vault"))
+CFG = os.environ.get("FMRACE_CONFIG", os.path.join(HERE, "config.yaml"))
 # The binary under test is pinned by the caller, so a run cannot silently execute a
 # different build than the one the log claims. Set VAULT_CLI to the path; the run
 # prints the resolved path and its sha256 into the log.

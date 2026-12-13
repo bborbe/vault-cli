@@ -220,16 +220,38 @@ func (u *updateOperation) syncGoalCheckboxes(
 	if err != nil {
 		return errors.Wrap(ctx, err, "find goal")
 	}
+	if !applyCheckboxFlips(strings.Split(string(goal.Content), "\n"), taskCheckboxes) {
+		return nil
+	}
 
-	lines := strings.Split(string(goal.Content), "\n")
+	// Merge-on-write: re-read the goal immediately before the write and re-apply
+	// the same flips to that fresh copy, so a concurrent append to the goal's body
+	// — a session's `# Progress` bullet — is not republished away. Writing `goal`
+	// would carry the whole body from the snapshot taken above.
+	fresh, err := u.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+	if err != nil {
+		return errors.Wrap(ctx, err, "re-read goal before write")
+	}
+	freshLines := strings.Split(string(fresh.Content), "\n")
+	if !applyCheckboxFlips(freshLines, taskCheckboxes) {
+		return nil
+	}
+	fresh.Content = domain.Content(strings.Join(freshLines, "\n"))
+	if err := u.goalStorage.WriteGoal(ctx, fresh); err != nil {
+		return errors.Wrap(ctx, err, "write goal")
+	}
+
+	return nil
+}
+
+// applyCheckboxFlips sets each goal checkbox to the matching task checkbox's state
+// and reports whether any line changed.
+func applyCheckboxFlips(lines []string, taskCheckboxes []domain.CheckboxItem) bool {
 	modified := false
-
-	// For each checkbox in the task, try to find matching checkbox in goal
 	for _, taskCb := range taskCheckboxes {
 		for i, line := range lines {
 			if strings.Contains(line, "- [") &&
 				strings.Contains(strings.ToLower(line), strings.ToLower(taskCb.Text)) {
-				// Update if different
 				if taskCb.Checked && strings.Contains(line, "- [ ]") {
 					lines[i] = strings.Replace(line, "- [ ]", "- [x]", 1)
 					modified = true
@@ -241,16 +263,5 @@ func (u *updateOperation) syncGoalCheckboxes(
 			}
 		}
 	}
-
-	if !modified {
-		return nil
-	}
-
-	// Update goal content and write
-	goal.Content = domain.Content(strings.Join(lines, "\n"))
-	if err := u.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return errors.Wrap(ctx, err, "write goal")
-	}
-
-	return nil
+	return modified
 }

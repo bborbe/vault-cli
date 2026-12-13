@@ -12,7 +12,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
-- `task update` no longer republishes a stale snapshot. `updateOperation.Execute` re-reads the task immediately before writing and applies only the computed status to that fresh copy (`mergeStatusAndWrite`), so a concurrent `task approve` landing in the read window keeps its `approved_at` instead of being reverted to the pre-approval state.
+- `task update` no longer republishes a stale snapshot. `updateOperation.Execute` re-reads the task immediately before writing and applies only the computed status to that fresh copy (`mergeStatusAndWrite`), so a concurrent `task approve` landing in the read window keeps its `approved_at` instead of being reverted to the pre-approval state. The same merge applies to the goal leg: `syncGoalCheckboxes` re-reads the goal before `WriteGoal` and re-applies its checkbox flips to that fresh copy, so a `# Progress` bullet appended concurrently is not republished away.
 
 ## v0.216.0
 

@@ -14,13 +14,19 @@ deterministic. That is a test device, not the production shape: a real task's
 window is the parse time of its own boxes.
 """
 
+import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import threading
 
 VAULT = "/Users/bborbe/fmrace/vault"
 CFG = "/Users/bborbe/fmrace/config.yaml"
+# The binary under test is pinned by the caller, so a run cannot silently execute a
+# different build than the one the log claims. Set VAULT_CLI to the path; the run
+# prints the resolved path and its sha256 into the log.
+VAULT_CLI = os.environ.get("VAULT_CLI", "vault-cli")
 TASKS = os.path.join(VAULT, "25 Tasks")
 TASK = "Probe Task"
 PATH = os.path.join(TASKS, TASK + ".md")
@@ -61,11 +67,15 @@ def reset():
 
 
 def run(cmd):
-    return subprocess.run(cmd, capture_output=True, text=True)
+    return subprocess.run([VAULT_CLI] + cmd, capture_output=True, text=True)
 
 
 def main():
     os.makedirs(TASKS, exist_ok=True)
+    resolved = shutil.which(VAULT_CLI) or VAULT_CLI
+    with open(resolved, "rb") as f:
+        sha = hashlib.sha256(f.read()).hexdigest()
+    print(f"binary: {resolved} sha256={sha}")
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     fails = 0
     counted = 0
@@ -74,9 +84,7 @@ def main():
         results = {}
 
         def writer(name, args):
-            results[name] = run(
-                ["vault-cli", "--config", CFG, "--vault", "fmrace"] + args
-            )
+            results[name] = run(["--config", CFG, "--vault", "fmrace"] + args)
 
         tb = threading.Thread(target=writer, args=("update", ["task", "update", TASK]))
         ta = threading.Thread(target=writer, args=("approve", ["task", "approve", TASK]))

@@ -1,3 +1,4 @@
+binary: /Users/bborbe/fmrace/bin/vault-cli sha256=423bbcba5817369647d256d3bcf76d2c9756838ce537a81d93b7e48206efe498
 iter  1: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
 iter  2: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
 iter  3: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK

@@ -1,23 +1,24 @@
 binary: /Users/bborbe/Documents/workspaces/go/bin/vault-cli sha256=c87ca2caa1c9bed0e7c8adf5649dd64c2e12bec58c2477080febb0a1926399a4
+repo head: 492c7f5
 iter  1: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter  2: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter  3: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter  4: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
-iter  5: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter  5: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
 iter  6: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter  7: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter  8: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
-iter  9: update_rc=1 approve_rc=0 approved_at=True planning=True -> INVALID: a writer failed
+iter  9: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 10: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 11: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 12: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 13: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 14: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 15: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
-iter 16: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 16: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 17: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 18: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 19: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 iter 20: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 
-18 of 19 valid iterations reverted the approval (1 iterations invalid: a writer exited non-zero)
+19 of 20 valid iterations reverted the approval (0 iterations invalid: a writer exited non-zero)

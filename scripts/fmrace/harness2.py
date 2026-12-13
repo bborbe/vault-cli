@@ -79,6 +79,12 @@ def main():
     with open(resolved, "rb") as f:
         sha = hashlib.sha256(f.read()).hexdigest()
     print(f"binary: {resolved} sha256={sha}")
+    head = subprocess.run(
+        ["git", "-C", os.path.dirname(HERE), "rev-parse", "--short", "HEAD"],
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    print(f"repo head: {head or 'unknown'}")
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     fails = 0
     counted = 0

@@ -1,22 +1,22 @@
-iter  1: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter  2: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter  3: update_rc=0 approve_rc=0 approved_at=True planning=True status_next=True -> OK
-iter  4: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter  5: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter  6: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter  7: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter  8: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter  9: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 10: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 11: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 12: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 13: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 14: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 15: update_rc=0 approve_rc=0 approved_at=True planning=True status_next=True -> OK
-iter 16: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 17: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 18: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 19: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
-iter 20: update_rc=0 approve_rc=0 approved_at=False planning=False status_next=True -> FAIL: reverted
+iter  1: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter  2: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter  3: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter  4: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter  5: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  6: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter  7: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter  8: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter  9: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 10: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 11: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 12: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 13: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 14: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 15: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 16: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 17: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 18: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 19: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 20: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
 
-18 of 20 iterations reverted the approval
+17 of 20 valid iterations reverted the approval (0 iterations invalid: writer B exited non-zero)

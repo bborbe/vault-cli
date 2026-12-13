@@ -68,6 +68,7 @@ def main():
     os.makedirs(TASKS, exist_ok=True)
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     fails = 0
+    counted = 0
     for i in range(n):
         reset()
         results = {}
@@ -88,18 +89,26 @@ def main():
             content = f.read()
         approved = "approved_at:" in content
         planning = "phase: planning" in content
-        status_next = "status: next" in content
-        ok = approved and planning
+        update_ok = results["update"].returncode == 0
+        # Writer B must actually have run. An iteration in which it errored proves
+        # nothing about the fix, so it is never counted as a pass.
+        ok = approved and planning and update_ok
         print(
             f"iter {i + 1:2d}: update_rc={results['update'].returncode} "
             f"approve_rc={results['approve'].returncode} "
-            f"approved_at={approved} planning={planning} status_next={status_next} "
-            f"-> {'OK' if ok else 'FAIL: reverted'}"
+            f"approved_at={approved} planning={planning} "
+            f"-> {'OK' if ok else 'FAIL: reverted' if update_ok else 'INVALID: writer B failed'}"
         )
-        if not ok:
-            fails += 1
-    print(f"\n{fails} of {n} iterations reverted the approval")
-    return 1 if fails else 0
+        if update_ok:
+            counted += 1
+            if not ok:
+                fails += 1
+    invalid = n - counted
+    print(
+        f"\n{fails} of {counted} valid iterations reverted the approval"
+        f" ({invalid} iterations invalid: writer B exited non-zero)"
+    )
+    return 1 if fails or invalid else 0
 
 
 if __name__ == "__main__":

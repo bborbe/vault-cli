@@ -116,17 +116,28 @@ func (u *updateOperation) mergeStatusAndWrite(
 	target domain.TaskStatus,
 	keepStatus bool,
 ) (*domain.Task, error) {
-	fresh, err := u.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+	probe, err := u.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
 	if err != nil {
-		return nil, errors.Wrap(ctx, err, "re-read task before write")
+		return nil, errors.Wrap(ctx, err, "find task path")
 	}
-	if !keepStatus {
-		if err := fresh.SetStatus(target); err != nil {
-			return nil, errors.Wrap(ctx, err, "set status")
+	var fresh *domain.Task
+	if err := withFileLock(ctx, probe.FilePath, func() error {
+		f, err := u.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
 		}
-	}
-	if err := u.taskStorage.WriteTask(ctx, fresh); err != nil {
-		return nil, errors.Wrap(ctx, err, "write task")
+		if !keepStatus {
+			if err := f.SetStatus(target); err != nil {
+				return errors.Wrap(ctx, err, "set status")
+			}
+		}
+		if err := u.taskStorage.WriteTask(ctx, f); err != nil {
+			return errors.Wrap(ctx, err, "write task")
+		}
+		fresh = f
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	return fresh, nil
 }

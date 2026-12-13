@@ -124,10 +124,9 @@ def main():
             if not ok:
                 fails += 1
     invalid = n - counted
-    print(
-        f"\n{fails} of {counted} valid iterations reverted the approval"
-        f" ({invalid} iterations invalid: a writer exited non-zero)"
-    )
+    print(f"\n{fails} of {counted} valid iterations reverted the approval")
+    if invalid:
+        print(f"{invalid} iteration(s) excluded: a writer exited non-zero")
     return 1 if fails or invalid else 0
 
 

@@ -98,23 +98,26 @@ def main():
         approved = "approved_at:" in content
         planning = "phase: planning" in content
         update_ok = results["update"].returncode == 0
-        # Writer B must actually have run. An iteration in which it errored proves
-        # nothing about the fix, so it is never counted as a pass.
-        ok = approved and planning and update_ok
+        approve_ok = results["approve"].returncode == 0
+        # Both writers must have succeeded. An iteration where either errored proves
+        # nothing — a failed approve leaves no approved_at to lose — so it is never
+        # counted as a pass or a revert.
+        valid = update_ok and approve_ok
+        ok = approved and planning and valid
         print(
             f"iter {i + 1:2d}: update_rc={results['update'].returncode} "
             f"approve_rc={results['approve'].returncode} "
             f"approved_at={approved} planning={planning} "
-            f"-> {'OK' if ok else 'FAIL: reverted' if update_ok else 'INVALID: writer B failed'}"
+            f"-> {'OK' if ok else 'FAIL: reverted' if valid else 'INVALID: a writer failed'}"
         )
-        if update_ok:
+        if valid:
             counted += 1
             if not ok:
                 fails += 1
     invalid = n - counted
     print(
         f"\n{fails} of {counted} valid iterations reverted the approval"
-        f" ({invalid} iterations invalid: writer B exited non-zero)"
+        f" ({invalid} iterations invalid: a writer exited non-zero)"
     )
     return 1 if fails or invalid else 0
 

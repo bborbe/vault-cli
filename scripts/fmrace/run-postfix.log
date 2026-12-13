@@ -20,4 +20,4 @@ iter 18: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
 iter 19: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
 iter 20: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
 
-0 of 20 valid iterations reverted the approval (0 iterations invalid: writer B exited non-zero)
+0 of 20 valid iterations reverted the approval (0 iterations invalid: a writer exited non-zero)

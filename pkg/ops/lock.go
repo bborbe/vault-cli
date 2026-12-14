@@ -22,11 +22,19 @@ import (
 // a writer landing between the read and the write is still lost. The lock is what
 // closes it, so both the read and the write happen inside fn.
 //
-// The lock file lives under the OS temp dir, keyed by a hash of the target path —
+// The lock file lives under the user cache dir, keyed by a hash of the target path —
 // never beside the target. A sibling `<file>.lock` inside the vault would be swept
 // up by the vault's autocommit and pushed, so a lock must never be a vault file.
+//
+// The cache dir, not os.TempDir(): $TMPDIR differs between a launchd daemon, a
+// headless worker and an interactive shell, and a lock under a per-process temp dir
+// is a lock no other writer shares.
 func withFileLock(ctx context.Context, path string, fn func() error) error {
-	dir := filepath.Join(os.TempDir(), "vault-cli-locks")
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		return errors.Wrapf(ctx, err, "resolve user cache dir")
+	}
+	dir := filepath.Join(cacheDir, "vault-cli", "locks")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return errors.Wrapf(ctx, err, "create lock dir %s", dir)
 	}

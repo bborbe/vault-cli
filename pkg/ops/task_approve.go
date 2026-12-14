@@ -113,55 +113,74 @@ func (o *taskApproveOperation) Execute(
 		return MutationResult{Success: false, Error: err.Error()}, err
 	}
 
-	// The inbox guard: only a task at phase todo is waiting for approval. The
-	// message names both the current phase and the expected one so the operator
-	// can see what was found and what was required.
-	if phase := task.Phase(); phase == nil || *phase != domain.TaskPhaseTodo {
-		current := "(none)"
-		if phase != nil {
-			current = string(*phase)
+	// Take the file lock and re-read the task inside it. A writer landing between
+	// the read above and the write below would otherwise be reverted — the same
+	// lost update the task update path had. The guards run on the fresh copy, not
+	// on the pre-lock snapshot.
+	var result MutationResult
+	if lockErr := withFileLock(ctx, task.FilePath, func() error {
+		fresh, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
 		}
-		err := errors.Errorf(
-			ctx,
-			"refusing to approve %q: task is at phase %q, not %q; only a task in the approval inbox (phase %q) can be approved",
-			taskName, current, string(domain.TaskPhaseTodo), string(domain.TaskPhaseTodo),
-		)
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
 
-	// A todo row that already carries an approval record has already been
-	// approved; only the phase half of the transition is missing. Advance it and
-	// preserve the record exactly as it is: no approval is written, no missing
-	// key is invented, and no owner is resolved or required, because the owner
-	// rule governs the approval act, which already happened. The act of
-	// re-approval is still recorded — its instant goes into reapproved_at —
-	// while the approval record itself is left untouched.
-	if hasApprovalRecord(task) {
-		return o.advanceApprovedTask(ctx, task, taskName, now, vaultName)
-	}
+		// The inbox guard: only a task at phase todo is waiting for approval. The
+		// message names both the current phase and the expected one so the operator
+		// can see what was found and what was required.
+		if phase := fresh.Phase(); phase == nil || *phase != domain.TaskPhaseTodo {
+			current := "(none)"
+			if phase != nil {
+				current = string(*phase)
+			}
+			err := errors.Errorf(
+				ctx,
+				"refusing to approve %q: task is at phase %q, not %q; only a task in the approval inbox (phase %q) can be approved",
+				taskName, current, string(domain.TaskPhaseTodo), string(domain.TaskPhaseTodo),
+			)
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
 
-	// Resolve the owner after every guard and before any mutation. Refusing here
-	// — and only here — keeps the four earlier refusals' messages intact while
-	// making approval the one moment an owner is fixed.
-	owner, err := resolveOwner(ctx, taskName, task, assignee, currentUser)
-	if err != nil {
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
+		// A todo row that already carries an approval record has already been
+		// approved; only the phase half of the transition is missing. Advance it and
+		// preserve the record exactly as it is: no approval is written, no missing
+		// key is invented, and no owner is resolved or required, because the owner
+		// rule governs the approval act, which already happened. The act of
+		// re-approval is still recorded — its instant goes into reapproved_at —
+		// while the approval record itself is left untouched.
+		if hasApprovalRecord(fresh) {
+			result, err = o.advanceApprovedTask(ctx, fresh, taskName, now, vaultName)
+			return err
+		}
 
-	// All three keys are composed onto the existing map, then handed to storage
-	// in exactly one write — so a row can never end up planned without an
-	// approval record beside it. Every other key, known or unknown, survives
-	// because the map itself is preserved.
-	task.SetPhase(domain.TaskPhasePlanning.Ptr())
-	task.Set("approved_by", approvedBy)
-	task.Set("approved_at", now.Time())
-	// Only write the owner when it differs: a task already carrying the owner
-	// the flag or the config would produce is not dirtied by an assignee write.
-	if owner != task.Assignee() {
-		task.SetAssignee(owner)
-	}
+		// Resolve the owner after every guard and before any mutation. Refusing here
+		// — and only here — keeps the four earlier refusals' messages intact while
+		// making approval the one moment an owner is fixed.
+		owner, err := resolveOwner(ctx, taskName, fresh, assignee, currentUser)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
 
-	return o.write(ctx, task, vaultName)
+		// All three keys are composed onto the existing map, then handed to storage
+		// in exactly one write — so a row can never end up planned without an
+		// approval record beside it. Every other key, known or unknown, survives
+		// because the map itself is preserved.
+		fresh.SetPhase(domain.TaskPhasePlanning.Ptr())
+		fresh.Set("approved_by", approvedBy)
+		fresh.Set("approved_at", now.Time())
+		// Only write the owner when it differs: a task already carrying the owner
+		// the flag or the config would produce is not dirtied by an assignee write.
+		if owner != fresh.Assignee() {
+			fresh.SetAssignee(owner)
+		}
+
+		result, err = o.write(ctx, fresh, vaultName)
+		return err
+	}); lockErr != nil {
+		return result, lockErr
+	}
+	return result, nil
 }
 
 // write persists the task and returns the success result, so the approval

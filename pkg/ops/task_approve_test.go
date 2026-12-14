@@ -193,7 +193,9 @@ var _ = Describe("TaskApproveOperation", func() {
 		Expect(execErr).To(HaveOccurred())
 		Expect(execErr.Error()).To(ContainSubstring("assignee"))
 		Expect(mockStorage.WriteTaskCallCount()).To(Equal(0))
-		Expect(mockStorage.FindTaskByNameCallCount()).To(Equal(1))
+		// Two reads: one to learn the path for the lock, one inside it where the
+		// guards run.
+		Expect(mockStorage.FindTaskByNameCallCount()).To(Equal(2))
 	})
 
 	It("refuses an empty approver before reading the task", func() {

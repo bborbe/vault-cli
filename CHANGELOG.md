@@ -16,6 +16,8 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 - `task update`'s read-modify-write now holds an exclusive advisory file lock (`withFileLock`) around the read and the write, so a writer landing between them cannot be lost. The earlier merge-on-write only narrowed that window: a reproduction with the real writers still lost the approval in 1 of 19 iterations.
 
+- `task approve` now takes the same file lock as `task update` and runs its guards and its write against a copy re-read inside the lock, so a concurrent writer landing in that window is no longer reverted. This is the first of the remaining vault-cli writer families to take the lock.
+
 ## v0.216.0
 
 - feat: judge the dishonest-tick gate by the evidence, not its wording — `task-auditor` § 11 now applies the semantic test (does the evidence exercise the shipped artifact in its deployed environment; could a broken implementation produce the same evidence) to ticked verification subtasks, `# Definition of Done` checkboxes **and `# Success Criteria` lines that name their own evidence**, keeping the phrase list as a fast path and extending it to the canonical 20 phrases from `docs/task-writing.md` § Anti-pattern; `commands/plan-task.md` § 5 sub-check 1 points at that rule instead of restating nine of them and citing the stale `task-writing.md:122-134` range. Measured on a real row: the same Success Criteria evidence is `not-flagged` under the old rulebook and `MAJOR` under the new one. Task: 3c1f9a52-77e4-4b0d-9f61-2a8c5e4d7b10

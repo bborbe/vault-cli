@@ -1,0 +1,24 @@
+binary: /Users/bborbe/.cache/vault-cli/bin/vault-cli sha256=596afa242f51971d7977321f5ce9e9213ecca20165d8df27d75109f5df157fe9
+repo head: 236ece4
+iter  1: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  2: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  3: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  4: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  5: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  6: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  7: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  8: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  9: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 10: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 11: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 12: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 13: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 14: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 15: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 16: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 17: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 18: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 19: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 20: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+
+0 of 20 valid iterations reverted the approval

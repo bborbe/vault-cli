@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.217.0
 
 - feat: **`status: hold` and `defer_date` may coexist — drop the `HOLD_WITH_DEFER_DATE` lint rule and stop `task defer` promoting a held task to `in_progress`.** `hold` means paused and `defer_date` is a hide-until visibility gate, so the two are orthogonal. `docs/task-writing.md` § Calendar-as-commitment now states that `defer_date` hides the task until its date, that auto-start at the date needs `flag: true` (the flagged tick queries `flag=true&status=in_progress&due=now`), and that a held row stays paused past the date until resumed. `task defer` still promotes `next` / `backlog` to `in_progress`.
 

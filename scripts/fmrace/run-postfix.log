@@ -1,0 +1,24 @@
+binary: /tmp/fmrace-bin/vault-cli sha256=2e170a9b34071a0dd7ccfba494db0ad8fa162ab23b92c8ec53c7447818eb9511
+repo head: 492c7f5
+iter  1: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  2: update_rc=1 approve_rc=0 approved_at=True planning=True -> INVALID: a writer failed
+iter  3: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  4: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  5: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  6: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  7: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  8: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter  9: update_rc=0 approve_rc=0 approved_at=False planning=False -> FAIL: reverted
+iter 10: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 11: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 12: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 13: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 14: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 15: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 16: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 17: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 18: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 19: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+iter 20: update_rc=0 approve_rc=0 approved_at=True planning=True -> OK
+
+1 of 19 valid iterations reverted the approval (1 iterations invalid: a writer exited non-zero)

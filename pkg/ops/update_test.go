@@ -264,14 +264,16 @@ Just some text without checkboxes.
 			})
 		})
 
-		It("calls FindTaskByName", func() {
-			Expect(mockTaskStorage.FindTaskByNameCallCount()).To(Equal(1))
-			actualCtx, actualVaultPath, actualTaskName := mockTaskStorage.FindTaskByNameArgsForCall(
-				0,
-			)
-			Expect(actualCtx).To(Equal(ctx))
-			Expect(actualVaultPath).To(Equal(vaultPath))
-			Expect(actualTaskName).To(Equal(taskName))
+		It("calls FindTaskByName three times — read, lock probe, then the read inside the lock", func() {
+			Expect(mockTaskStorage.FindTaskByNameCallCount()).To(Equal(3))
+			for i := 0; i < 3; i++ {
+				actualCtx, actualVaultPath, actualTaskName := mockTaskStorage.FindTaskByNameArgsForCall(
+					i,
+				)
+				Expect(actualCtx).To(Equal(ctx))
+				Expect(actualVaultPath).To(Equal(vaultPath))
+				Expect(actualTaskName).To(Equal(taskName))
+			}
 		})
 	})
 

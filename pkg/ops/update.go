@@ -76,28 +76,13 @@ func (u *updateOperation) Execute(
 
 	completed, total := u.countCompleted(checkboxes)
 	target, keepStatus := flagAdjustedTarget(task, u.statusFromProgress(completed, total))
-	if !keepStatus {
-		if err := task.SetStatus(target); err != nil {
-			return MutationResult{
-				Success: false,
-				Error:   err.Error(),
-			}, errors.Wrap(
-				ctx,
-				err,
-				"set status",
-			)
-		}
-	}
 
-	if err := u.taskStorage.WriteTask(ctx, task); err != nil {
+	task, err = u.mergeStatusAndWrite(ctx, vaultPath, taskName, target, keepStatus)
+	if err != nil {
 		return MutationResult{
 			Success: false,
 			Error:   err.Error(),
-		}, errors.Wrap(
-			ctx,
-			err,
-			"write task",
-		)
+		}, err
 	}
 
 	warnings = u.syncGoals(ctx, vaultPath, task.Goals(), checkboxes, warnings)
@@ -116,6 +101,45 @@ func (u *updateOperation) Execute(
 		Warnings: warnings,
 		Message:  message,
 	}, nil
+}
+
+// mergeStatusAndWrite re-reads the task immediately before the write, applies
+// only the computed status to that fresh copy, and writes it.
+//
+// Writing the caller's snapshot instead would republish every key it read before
+// parseCheckboxes ran, silently reverting a concurrent writer's change — observed
+// 2026-12-12, when a `vault-cli task approve` landing in that window lost its
+// approved_at to a concurrent `task update`.
+func (u *updateOperation) mergeStatusAndWrite(
+	ctx context.Context,
+	vaultPath, taskName string,
+	target domain.TaskStatus,
+	keepStatus bool,
+) (*domain.Task, error) {
+	probe, err := u.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+	if err != nil {
+		return nil, errors.Wrap(ctx, err, "find task path")
+	}
+	var fresh *domain.Task
+	if err := withFileLock(ctx, probe.FilePath, func() error {
+		f, err := u.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
+		}
+		if !keepStatus {
+			if err := f.SetStatus(target); err != nil {
+				return errors.Wrap(ctx, err, "set status")
+			}
+		}
+		if err := u.taskStorage.WriteTask(ctx, f); err != nil {
+			return errors.Wrap(ctx, err, "write task")
+		}
+		fresh = f
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return fresh, nil
 }
 
 func (u *updateOperation) countCompleted(checkboxes []domain.CheckboxItem) (int, int) {
@@ -207,16 +231,38 @@ func (u *updateOperation) syncGoalCheckboxes(
 	if err != nil {
 		return errors.Wrap(ctx, err, "find goal")
 	}
+	if !applyCheckboxFlips(strings.Split(string(goal.Content), "\n"), taskCheckboxes) {
+		return nil
+	}
 
-	lines := strings.Split(string(goal.Content), "\n")
+	// Merge-on-write: re-read the goal immediately before the write and re-apply
+	// the same flips to that fresh copy, so a concurrent append to the goal's body
+	// — a session's `# Progress` bullet — is not republished away. Writing `goal`
+	// would carry the whole body from the snapshot taken above.
+	fresh, err := u.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+	if err != nil {
+		return errors.Wrap(ctx, err, "re-read goal before write")
+	}
+	freshLines := strings.Split(string(fresh.Content), "\n")
+	if !applyCheckboxFlips(freshLines, taskCheckboxes) {
+		return nil
+	}
+	fresh.Content = domain.Content(strings.Join(freshLines, "\n"))
+	if err := u.goalStorage.WriteGoal(ctx, fresh); err != nil {
+		return errors.Wrap(ctx, err, "write goal")
+	}
+
+	return nil
+}
+
+// applyCheckboxFlips sets each goal checkbox to the matching task checkbox's state
+// and reports whether any line changed.
+func applyCheckboxFlips(lines []string, taskCheckboxes []domain.CheckboxItem) bool {
 	modified := false
-
-	// For each checkbox in the task, try to find matching checkbox in goal
 	for _, taskCb := range taskCheckboxes {
 		for i, line := range lines {
 			if strings.Contains(line, "- [") &&
 				strings.Contains(strings.ToLower(line), strings.ToLower(taskCb.Text)) {
-				// Update if different
 				if taskCb.Checked && strings.Contains(line, "- [ ]") {
 					lines[i] = strings.Replace(line, "- [ ]", "- [x]", 1)
 					modified = true
@@ -228,16 +274,5 @@ func (u *updateOperation) syncGoalCheckboxes(
 			}
 		}
 	}
-
-	if !modified {
-		return nil
-	}
-
-	// Update goal content and write
-	goal.Content = domain.Content(strings.Join(lines, "\n"))
-	if err := u.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return errors.Wrap(ctx, err, "write goal")
-	}
-
-	return nil
+	return modified
 }

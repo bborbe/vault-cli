@@ -8,6 +8,14 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+### Fixed
+
+- `task update` no longer republishes a stale snapshot. `updateOperation.Execute` re-reads the task immediately before writing and applies only the computed status to that fresh copy (`mergeStatusAndWrite`), so a concurrent `task approve` landing in the read window keeps its `approved_at` instead of being reverted to the pre-approval state. The same merge applies to the goal leg: `syncGoalCheckboxes` re-reads the goal before `WriteGoal` and re-applies its checkbox flips to that fresh copy, so a `# Progress` bullet appended concurrently is not republished away.
+
+- `task update`'s read-modify-write now holds an exclusive advisory file lock (`withFileLock`) around the read and the write, so a writer landing between them cannot be lost. The earlier merge-on-write only narrowed that window: a reproduction with the real writers still lost the approval in 1 of 19 iterations.
+
 ## v0.216.0
 
 - feat: judge the dishonest-tick gate by the evidence, not its wording — `task-auditor` § 11 now applies the semantic test (does the evidence exercise the shipped artifact in its deployed environment; could a broken implementation produce the same evidence) to ticked verification subtasks, `# Definition of Done` checkboxes **and `# Success Criteria` lines that name their own evidence**, keeping the phrase list as a fast path and extending it to the canonical 20 phrases from `docs/task-writing.md` § Anti-pattern; `commands/plan-task.md` § 5 sub-check 1 points at that rule instead of restating nine of them and citing the stale `task-writing.md:122-134` range. Measured on a real row: the same Success Criteria evidence is `not-flagged` under the old rulebook and `MAJOR` under the new one. Task: 3c1f9a52-77e4-4b0d-9f61-2a8c5e4d7b10

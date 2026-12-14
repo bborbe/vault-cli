@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: **`task approve` accepts a task with no `phase` key, so a phase-less row can leave the approval inbox.** The inbox guard refused any phase that was not literally `todo`, and an absent phase read as `(none)` — but the board renders such a row in its Todo column and approve is the only command that advances a phase, so the row could never be moved by any path. An absent phase now reads as the inbox for every non-terminal status. A completed or aborted row with no phase stays refused: approving it would pair a terminal status with a planning phase — the pair `checkPhaseRegression` refuses for completed and `detectStatusPhaseMismatch` reports for aborted — so the inbox test is status-aware. Tests: `pkg/ops/task_approve_test.go` (an open phase-less task is approved and written at `phase: planning`; a completed and an aborted one are refused with zero writes; a phase-less row that already carries an approval record is advanced, not re-approved) and `integration/cli_test.go` (the same three cases end-to-end through the CLI). Task: 7d3f0c52-4b8e-4a1d-9c6a-2e5b81f4a9d7
+
 ## v0.216.0
 
 - feat: judge the dishonest-tick gate by the evidence, not its wording — `task-auditor` § 11 now applies the semantic test (does the evidence exercise the shipped artifact in its deployed environment; could a broken implementation produce the same evidence) to ticked verification subtasks, `# Definition of Done` checkboxes **and `# Success Criteria` lines that name their own evidence**, keeping the phrase list as a fast path and extending it to the canonical 20 phrases from `docs/task-writing.md` § Anti-pattern; `commands/plan-task.md` § 5 sub-check 1 points at that rule instead of restating nine of them and citing the stale `task-writing.md:122-134` range. Measured on a real row: the same Success Criteria evidence is `not-flagged` under the old rulebook and `MAJOR` under the new one. Task: 3c1f9a52-77e4-4b0d-9f61-2a8c5e4d7b10

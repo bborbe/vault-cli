@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **sign the Darwin release binary with a stable identity.** `.goreleaser.yaml` gains a `builds[].hooks.post` step (`scripts/sign-darwin.sh`) that signs each Darwin target with the `bborbe local codesign` certificate and the fixed identifier `de.bborbe.vault-cli`, before archiving, so the cask installs a cert-keyed binary whose designated requirement (`identifier "de.bborbe.vault-cli" and certificate leaf = H"21185e9c…"`) is identical across releases instead of a per-build `cdhash`. The release now runs locally via `scripts/release.sh`, which refuses to build when the signing identity is absent from the login keychain; the GitHub Actions release workflow is removed because a CI runner holds no signing key.
+
 ## v0.216.1
 
 - fix: **`task approve` accepts a task with no `phase` key, so a phase-less row can leave the approval inbox.** The inbox guard refused any phase that was not literally `todo`, and an absent phase read as `(none)` — but the board renders such a row in its Todo column and approve is the only command that advances a phase, so the row could never be moved by any path. An absent phase now reads as the inbox for every non-terminal status. A completed or aborted row with no phase stays refused: approving it would pair a terminal status with a planning phase — the pair `checkPhaseRegression` refuses for completed and `detectStatusPhaseMismatch` reports for aborted — so the inbox test is status-aware. Tests: `pkg/ops/task_approve_test.go` (an open phase-less task is approved and written at `phase: planning`; a completed and an aborted one are refused with zero writes; a phase-less row that already carries an approval record is advanced, not re-approved) and `integration/cli_test.go` (the same three cases end-to-end through the CLI). Task: 7d3f0c52-4b8e-4a1d-9c6a-2e5b81f4a9d7

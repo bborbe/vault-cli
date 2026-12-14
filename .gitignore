@@ -1,4 +1,5 @@
 /.idea
+/dist
 .gemini/
 .logs/
 .yolo-lock

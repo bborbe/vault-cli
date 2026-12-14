@@ -48,8 +48,9 @@ type appendMetricsSessionOperation struct {
 // append (domain.TaskFrontmatter.AppendMetricsSession) — the same writer the
 // work-on path uses — so the two producers emit one shape.
 //
-// There is deliberately no re-read, no lock and no dedup: the spec accepts the same
-// last-write-wins race the work-on path has, and the accumulator must never suppress
+// It takes the task file lock and re-reads inside it, so the append lands on the
+// fresh copy: a writer landing between the read and the write would otherwise be
+// reverted. There is deliberately no dedup — the accumulator must never suppress
 // a duplicate session id.
 func (o *appendMetricsSessionOperation) Execute(
 	ctx context.Context,
@@ -63,12 +64,18 @@ func (o *appendMetricsSessionOperation) Execute(
 	if err != nil {
 		return errors.Wrap(ctx, err, "find task")
 	}
-	task.AppendMetricsSession(domain.MetricsSession{
-		SessionID: sessionID,
-		StartedAt: libtime.DateOrDateTime(o.currentDateTime.Now().Time()),
+	return withFileLock(ctx, task.FilePath, func() error {
+		fresh, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
+		}
+		fresh.AppendMetricsSession(domain.MetricsSession{
+			SessionID: sessionID,
+			StartedAt: libtime.DateOrDateTime(o.currentDateTime.Now().Time()),
+		})
+		if err := o.taskStorage.WriteTask(ctx, fresh); err != nil {
+			return errors.Wrap(ctx, err, "write task")
+		}
+		return nil
 	})
-	if err := o.taskStorage.WriteTask(ctx, task); err != nil {
-		return errors.Wrap(ctx, err, "write task")
-	}
-	return nil
 }

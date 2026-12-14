@@ -60,15 +60,21 @@ func (o *removeMetricsSessionOperation) Execute(
 	if err != nil {
 		return errors.Wrap(ctx, err, "find task")
 	}
-	removed := task.RemoveMetricsSession(sessionID)
-	if removed == 0 {
-		return errors.Errorf(ctx,
-			"no metrics_sessions entry with session id %q on task %q: nothing removed",
-			sessionID, taskName,
-		)
-	}
-	if err := o.taskStorage.WriteTask(ctx, task); err != nil {
-		return errors.Wrap(ctx, err, "write task")
-	}
-	return nil
+	return withFileLock(ctx, task.FilePath, func() error {
+		fresh, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
+		}
+		removed := fresh.RemoveMetricsSession(sessionID)
+		if removed == 0 {
+			return errors.Errorf(ctx,
+				"no metrics_sessions entry with session id %q on task %q: nothing removed",
+				sessionID, taskName,
+			)
+		}
+		if err := o.taskStorage.WriteTask(ctx, fresh); err != nil {
+			return errors.Wrap(ctx, err, "write task")
+		}
+		return nil
+	})
 }

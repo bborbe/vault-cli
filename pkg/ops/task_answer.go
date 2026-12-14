@@ -62,41 +62,59 @@ func (o *taskAnswerOperation) Execute(
 		return MutationResult{Success: false, Error: err.Error()}, errors.Wrap(ctx, err, "find task")
 	}
 
-	// ParseOpenQuestions is the authority on what the section holds: its item
-	// count and each item's physical line are what every index below is validated
-	// against and rewritten through. Deriving both from the content already in
-	// hand keeps the reader and this rewriter on ONE parse, so the index a caller
-	// names always addresses the line this op edits — and avoids a second vault
-	// walk on a write path that already holds the task.
-	items, err := storage.ParseOpenQuestions(ctx, string(task.Content))
-	if err != nil {
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
+	var result MutationResult
+	if lockErr := withFileLock(ctx, task.FilePath, func() error {
+		fresh, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(ctx, err, "re-read task inside lock")
+		}
 
-	answerByIndex, err := answerIndex(ctx, taskName, answers, len(items))
-	if err != nil {
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
-	if len(answerByIndex) == 0 {
-		return MutationResult{Success: true, Name: taskName, Vault: vaultName}, nil
-	}
+		// ParseOpenQuestions is the authority on what the section holds: its item
+		// count and each item's physical line are what every index below is validated
+		// against and rewritten through. Deriving both from the content already in
+		// hand keeps the reader and this rewriter on ONE parse, so the index a caller
+		// names always addresses the line this op edits — and avoids a second vault
+		// walk on a write path that already holds the task.
+		items, err := storage.ParseOpenQuestions(ctx, string(fresh.Content))
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
 
-	lines, err := applyAnswers(
-		ctx,
-		strings.Split(string(task.Content), "\n"),
-		items,
-		answerByIndex,
-	)
-	if err != nil {
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
+		answerByIndex, err := answerIndex(ctx, taskName, answers, len(items))
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
+		if len(answerByIndex) == 0 {
+			result = MutationResult{Success: true, Name: taskName, Vault: vaultName}
+			return nil
+		}
 
-	task.Content = domain.Content(strings.Join(lines, "\n"))
-	if err := o.taskStorage.WriteTask(ctx, task); err != nil {
-		return MutationResult{Success: false, Error: err.Error()}, errors.Wrap(ctx, err, "write task")
-	}
+		lines, err := applyAnswers(
+			ctx,
+			strings.Split(string(fresh.Content), "\n"),
+			items,
+			answerByIndex,
+		)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
 
-	return MutationResult{Success: true, Name: task.Name, Vault: vaultName}, nil
+		fresh.Content = domain.Content(strings.Join(lines, "\n"))
+		if err := o.taskStorage.WriteTask(ctx, fresh); err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(ctx, err, "write task")
+		}
+
+		result = MutationResult{Success: true, Name: fresh.Name, Vault: vaultName}
+		return nil
+	}); lockErr != nil {
+		return result, lockErr
+	}
+	return result, nil
 }
 
 // answerIndex validates the answers and collapses them into a map keyed by the

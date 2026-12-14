@@ -230,7 +230,38 @@ var _ = Describe("TaskApproveOperation", func() {
 		Entry("ai_review", map[string]any{"status": "next", "phase": "ai_review"}, "ai_review"),
 		Entry("human_review", map[string]any{"status": "next", "phase": "human_review"}, "human_review"),
 		Entry("done", map[string]any{"status": "next", "phase": "done"}, "done"),
-		Entry("no phase key at all", map[string]any{"status": "next"}, "(none)"),
+	)
+
+	// A row with no phase key has never been approved, and the board shows it in
+	// its Todo column. Refusing it as "(none)" left it stuck there: approve is the
+	// only command that advances a task's phase.
+	It("approves an open task that carries no phase key", func() {
+		seedTask(map[string]any{"status": "in_progress", "assignee": "someone"})
+
+		result, execErr := approveOp.Execute(ctx, "/vault", "Alpha", "vault-a", "operator", "", "")
+		Expect(execErr).To(BeNil())
+		Expect(result.Success).To(BeTrue())
+
+		Expect(mockStorage.WriteTaskCallCount()).To(Equal(1))
+		_, written := mockStorage.WriteTaskArgsForCall(0)
+		Expect(written.Phase()).To(Equal(domain.TaskPhasePlanning.Ptr()))
+		Expect(written.Status()).To(Equal(domain.TaskStatusInProgress))
+		Expect(written.GetString("approved_by")).To(Equal("operator"))
+	})
+
+	// The other half: a finished row is not an inbox row, so an absent phase must
+	// not become a way to pair a terminal status with a planning phase.
+	DescribeTable("refuses a finished task that carries no phase key",
+		func(status domain.TaskStatus) {
+			seedTask(map[string]any{"status": string(status), "assignee": "someone"})
+
+			_, execErr := approveOp.Execute(ctx, "/vault", "Alpha", "vault-a", "operator", "", "")
+			Expect(execErr).To(HaveOccurred())
+			Expect(execErr.Error()).To(ContainSubstring("(none)"))
+			Expect(mockStorage.WriteTaskCallCount()).To(Equal(0))
+		},
+		Entry("completed", domain.TaskStatusCompleted),
+		Entry("aborted", domain.TaskStatusAborted),
 	)
 
 	DescribeTable("advances a todo task that already carries an approval record",

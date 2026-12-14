@@ -116,7 +116,7 @@ func (o *taskApproveOperation) Execute(
 	// The inbox guard: only a task at phase todo is waiting for approval. The
 	// message names both the current phase and the expected one so the operator
 	// can see what was found and what was required.
-	if phase := task.Phase(); phase == nil || *phase != domain.TaskPhaseTodo {
+	if phase := task.Phase(); !isInboxPhase(phase, task.Status()) {
 		current := "(none)"
 		if phase != nil {
 			current = string(*phase)
@@ -178,6 +178,24 @@ func (o *taskApproveOperation) write(
 		}, errors.Wrap(ctx, err, "write task")
 	}
 	return MutationResult{Success: true, Name: task.Name, Vault: vaultName}, nil
+}
+
+// isInboxPhase reports whether the task is waiting in the approval inbox.
+//
+// An absent phase is the inbox for every non-terminal status: the board renders
+// such a row in its Todo column and it has never been approved, so approving it
+// is the only command that can move it — refusing it as "(none)" leaves the row
+// stuck in Todo with no way out.
+//
+// A terminal row is not the inbox even with no phase: approving it would pair a
+// completed or aborted status with a planning phase, the pair
+// checkPhaseRegression refuses, so it is refused here as it is in
+// advanceApprovedTask.
+func isInboxPhase(phase *domain.TaskPhase, status domain.TaskStatus) bool {
+	if status == domain.TaskStatusCompleted || status == domain.TaskStatusAborted {
+		return phase != nil && *phase == domain.TaskPhaseTodo
+	}
+	return phase == nil || *phase == domain.TaskPhaseTodo
 }
 
 // hasApprovalRecord reports whether the task already carries an approved_by

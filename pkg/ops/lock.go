@@ -6,7 +6,10 @@ package ops
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
+	"path/filepath"
 	"syscall"
 
 	"github.com/bborbe/errors"
@@ -19,10 +22,18 @@ import (
 // a writer landing between the read and the write is still lost. The lock is what
 // closes it, so both the read and the write happen inside fn.
 //
-// The lock file is a sibling of the target (path+".lock"), so it never collides
-// with a vault file and is safe to leave behind.
+// The lock file lives under the OS temp dir, keyed by a hash of the target path —
+// never beside the target. A sibling `<file>.lock` inside the vault would be swept
+// up by the vault's autocommit and pushed, so a lock must never be a vault file.
 func withFileLock(ctx context.Context, path string, fn func() error) error {
-	f, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0600)
+	dir := filepath.Join(os.TempDir(), "vault-cli-locks")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return errors.Wrapf(ctx, err, "create lock dir %s", dir)
+	}
+	sum := sha256.Sum256([]byte(path))
+	lockPath := filepath.Join(dir, hex.EncodeToString(sum[:16])+".lock")
+
+	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return errors.Wrapf(ctx, err, "open lock file for %s", path)
 	}

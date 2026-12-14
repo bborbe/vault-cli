@@ -313,6 +313,12 @@ var _ = Describe("TaskApproveOperation", func() {
 		Entry("an empty approved_by value counts as present", map[string]any{
 			"status": "next", "phase": "todo", "approved_by": "",
 		}),
+		// The absent-phase row is newly reachable on this branch: without an
+		// entry here, a regression that sent it down the first-approval path
+		// would overwrite the record and no test would notice.
+		Entry("no phase key", map[string]any{
+			"status": "next", "approved_by": "someone",
+		}),
 	)
 
 	It("records reapproved_at as a bare time.Time on the re-approval branch", func() {

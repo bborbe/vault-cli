@@ -18,9 +18,12 @@ import (
 //counterfeiter:generate -o ../../mocks/task-approve-operation.go --fake-name TaskApproveOperation . TaskApproveOperation
 type TaskApproveOperation interface {
 	// Execute approves the named task: it moves a task waiting in the approval
-	// inbox (phase todo) to phase planning and records, in the same write, who
+	// inbox to phase planning and records, in the same write, who
 	// approved it, the instant of the transition, and the task's owner. Any task
-	// that is not waiting in the inbox is refused with nothing written. Any task
+	// that is not waiting in the inbox is refused with nothing written. The inbox
+	// is phase todo, and also an absent phase on a non-terminal row: such a row has
+	// never been approved and the board renders it in its Todo column, so approve
+	// is the command that moves it. Any task
 	// that already carries `approved_by` and/or `approved_at` is advanced to
 	// planning with the record preserved and is not re-approved; no owner is
 	// resolved or written on that path.
@@ -187,15 +190,19 @@ func (o *taskApproveOperation) write(
 // is the only command that can move it — refusing it as "(none)" leaves the row
 // stuck in Todo with no way out.
 //
-// A terminal row is not the inbox even with no phase: approving it would pair a
-// completed or aborted status with a planning phase, the pair
-// checkPhaseRegression refuses, so it is refused here as it is in
-// advanceApprovedTask.
+// A terminal row with no phase is not the inbox: approving it would pair a
+// completed or aborted status with a planning phase — the pair
+// checkPhaseRegression refuses for completed and detectStatusPhaseMismatch
+// reports for aborted — so it is refused here rather than advanced.
+//
+// A terminal row at an explicit phase todo keeps its previous behaviour and is
+// refused further down, by advanceApprovedTask, with its own message; narrowing
+// that case belongs to a change that also rewords that refusal.
 func isInboxPhase(phase *domain.TaskPhase, status domain.TaskStatus) bool {
-	if status == domain.TaskStatusCompleted || status == domain.TaskStatusAborted {
-		return phase != nil && *phase == domain.TaskPhaseTodo
+	if phase == nil {
+		return status != domain.TaskStatusCompleted && status != domain.TaskStatusAborted
 	}
-	return phase == nil || *phase == domain.TaskPhaseTodo
+	return *phase == domain.TaskPhaseTodo
 }
 
 // hasApprovalRecord reports whether the task already carries an approved_by

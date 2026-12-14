@@ -5266,12 +5266,27 @@ task_identifier: 11111111-1111-4111-8111-111111111111
 body line
 `
 
-		// AC 4's nil-phase arm: a row with no phase key at all.
+		// AC 4's nil-phase arm: a row with no phase key at all. It carries an owner
+		// because a phase-less row is now an inbox row: without one the run would
+		// fail the owner guard instead of exercising the inbox gate.
 		noPhaseFrontmatter := `---
+assignee: someone
 page_type: task
 priority: 1
 status: next
 task_identifier: 11111111-1111-4111-8111-111111111111
+---
+body line
+`
+
+		// The same row, already finished: a terminal status is not the inbox even
+		// with no phase, because approving it would pair it with a planning phase.
+		noPhaseCompletedFrontmatter := `---
+assignee: someone
+page_type: task
+priority: 1
+status: completed
+task_identifier: 11111111-1111-4111-8111-111111111112
 ---
 body line
 `
@@ -5544,9 +5559,28 @@ body line
 			Expect(sha256OfFile(taskFile)).To(Equal(before))
 		})
 
-		It("AC4 (nil phase): a row with no phase key is refused and nothing is written", func() {
+		It("AC4 (nil phase): an open row with no phase key is approved", func() {
+			// A row with no phase key has never been approved, and the board renders
+			// it in its Todo column, so approve is the command that moves it.
 			vaultPath, configPath, cleanup = createTempVault(map[string]string{
 				"Alpha": noPhaseFrontmatter,
+			})
+			taskFile := filepath.Join(vaultPath, "Tasks", "Alpha.md")
+
+			session := runEntityCommand("task", "approve", "Alpha")
+			Eventually(session).Should(gexec.Exit(0))
+
+			parsed := frontmatterOf(taskFile)
+			Expect(parsed["phase"]).To(Equal("planning"))
+			Expect(parsed).To(HaveKey("approved_by"))
+			Expect(parsed).To(HaveKey("approved_at"))
+			// Approval is phase-only: the status the row carried is preserved.
+			Expect(parsed["status"]).To(Equal("next"))
+		})
+
+		It("AC4 (nil phase, finished): a terminal row with no phase key is refused", func() {
+			vaultPath, configPath, cleanup = createTempVault(map[string]string{
+				"Alpha": noPhaseCompletedFrontmatter,
 			})
 			taskFile := filepath.Join(vaultPath, "Tasks", "Alpha.md")
 			before := sha256OfFile(taskFile)

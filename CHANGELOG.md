@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.218.0
 
 - feat: add `vault-cli task request-review <task-name>` — moves a task from `phase: execution` to `phase: human_review` deliberately, refusing with the phase unchanged while any `# Tasks` checkbox (`- [ ]` or `- [/]`) is still open or when the task is not at `phase: execution`; adds the `/vault-cli:request-review-task` slash command and switches `complete-task --non-interactive`'s incomplete-items branch to delegate to the new verb instead of writing `phase: human_review` directly. Task: 0b16c471-b3a4-40b0-9ec2-f63d643739c7
 

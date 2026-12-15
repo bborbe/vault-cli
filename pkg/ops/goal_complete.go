@@ -67,7 +67,8 @@ func (g *goalCompleteOperation) Execute(
 	reason string,
 	gateSuccessor string,
 ) (MutationResult, error) {
-	goal, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
 	if err != nil {
 		return MutationResult{
 			Success: false,
@@ -79,59 +80,76 @@ func (g *goalCompleteOperation) Execute(
 		)
 	}
 
-	if goal.Status() == domain.GoalStatusCompleted || goal.Status() == domain.GoalStatusAborted {
-		result := MutationResult{Success: true, Name: goal.Name, Vault: vaultName}
-		result.Parents = g.cascadeTopics(ctx, vaultPath, vaultName, goal)
-		return result, nil
-	}
-
-	var members []closureMember
-	if !force {
-		members, err = g.linkedTaskMembers(ctx, vaultPath, goalName)
+	var goal *domain.Goal
+	var result MutationResult
+	if lockErr := withFileLock(ctx, lookup.FilePath, func() error {
+		fresh, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
 		if err != nil {
-			return MutationResult{Success: false, Error: err.Error()}, err
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(ctx, err, "re-read goal inside lock")
 		}
+		goal = fresh
+
+		if fresh.Status() == domain.GoalStatusCompleted || fresh.Status() == domain.GoalStatusAborted {
+			result = MutationResult{Success: true, Name: fresh.Name, Vault: vaultName}
+			return nil
+		}
+
+		var members []closureMember
+		if !force {
+			members, err = g.linkedTaskMembers(ctx, vaultPath, goalName)
+			if err != nil {
+				result = MutationResult{Success: false, Error: err.Error()}
+				return err
+			}
+		}
+
+		verdict, err := checkClosureGate(ctx, closureKindGoal, string(fresh.Content), members)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
+		if verdict.Outcome == closureOutcomeTerminal {
+			result = MutationResult{Success: true, Name: fresh.Name, Vault: vaultName}
+			return nil
+		}
+		if verdict.Outcome != closureOutcomeClose {
+			msg := closureRefusalMessage("goal", verdict.OpenItems)
+			result = MutationResult{Success: false, Error: msg, OpenItems: verdict.OpenItems}
+			return errors.Errorf(ctx, "%s", msg)
+		}
+
+		// One-step close-out: persist reason and successor before the status
+		// transition so both land in a single WriteGoal. Fields are written only
+		// when provided — the two-step close-out (fields already in the file) works
+		// unchanged.
+		if r, err := g.setCompletedStatus(ctx, fresh, reason, gateSuccessor); err != nil {
+			result = r
+			return err
+		}
+		fresh.SetCompleted(libtime.ToDate(g.currentDateTime.Now().Time()).Ptr())
+		// The terminal transition ends the phase walk: land `phase: done` in the same
+		// in-memory mutation as the status so the single WriteGoal below persists both.
+		fresh.SetPhase(domain.GoalPhaseDone.Ptr())
+
+		if err := g.goalStorage.WriteGoal(ctx, fresh); err != nil {
+			result = MutationResult{
+				Success: false,
+				Error:   err.Error(),
+			}
+			return errors.Wrap(
+				ctx,
+				err,
+				"write goal",
+			)
+		}
+
+		result = MutationResult{Success: true, Name: fresh.Name, Vault: vaultName}
+		return nil
+	}); lockErr != nil {
+		return result, lockErr
 	}
 
-	verdict, err := checkClosureGate(ctx, closureKindGoal, string(goal.Content), members)
-	if err != nil {
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
-	if verdict.Outcome == closureOutcomeTerminal {
-		result := MutationResult{Success: true, Name: goal.Name, Vault: vaultName}
-		result.Parents = g.cascadeTopics(ctx, vaultPath, vaultName, goal)
-		return result, nil
-	}
-	if verdict.Outcome != closureOutcomeClose {
-		msg := closureRefusalMessage("goal", verdict.OpenItems)
-		return MutationResult{Success: false, Error: msg, OpenItems: verdict.OpenItems},
-			errors.Errorf(ctx, "%s", msg)
-	}
-
-	// One-step close-out: persist reason and successor before the status
-	// transition so both land in a single WriteGoal. Fields are written only
-	// when provided — the two-step close-out (fields already in the file) works
-	// unchanged.
-	if result, err := g.setCompletedStatus(ctx, goal, reason, gateSuccessor); err != nil {
-		return result, err
-	}
-	goal.SetCompleted(libtime.ToDate(g.currentDateTime.Now().Time()).Ptr())
-	// The terminal transition ends the phase walk: land `phase: done` in the same
-	// in-memory mutation as the status so the single WriteGoal below persists both.
-	goal.SetPhase(domain.GoalPhaseDone.Ptr())
-
-	if err := g.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return MutationResult{
-			Success: false,
-			Error:   err.Error(),
-		}, errors.Wrap(
-			ctx,
-			err,
-			"write goal",
-		)
-	}
-
-	result := MutationResult{Success: true, Name: goal.Name, Vault: vaultName}
 	result.Parents = g.cascadeTopics(ctx, vaultPath, vaultName, goal)
 	return result, nil
 }

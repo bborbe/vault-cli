@@ -74,7 +74,8 @@ func (g *goalDeferOperation) Execute(
 		)
 	}
 
-	goal, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
 	if err != nil {
 		return MutationResult{
 			Success: false,
@@ -82,20 +83,34 @@ func (g *goalDeferOperation) Execute(
 		}, errors.Wrap(ctx, err, "find goal")
 	}
 
-	goal.SetDeferDate(targetDate.Ptr())
+	var result MutationResult
+	if lockErr := withFileLock(ctx, lookup.FilePath, func() error {
+		goal, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(ctx, err, "re-read goal inside lock")
+		}
 
-	if err := g.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return MutationResult{
-			Success: false,
-			Error:   err.Error(),
-		}, errors.Wrap(ctx, err, "write goal")
+		goal.SetDeferDate(targetDate.Ptr())
+
+		if err := g.goalStorage.WriteGoal(ctx, goal); err != nil {
+			result = MutationResult{
+				Success: false,
+				Error:   err.Error(),
+			}
+			return errors.Wrap(ctx, err, "write goal")
+		}
+
+		formattedDate := targetDate.Time().Format("2006-01-02")
+		result = MutationResult{
+			Success: true,
+			Name:    goal.Name,
+			Vault:   vaultName,
+			Message: formattedDate,
+		}
+		return nil
+	}); lockErr != nil {
+		return result, lockErr
 	}
-
-	formattedDate := targetDate.Time().Format("2006-01-02")
-	return MutationResult{
-		Success: true,
-		Name:    goal.Name,
-		Vault:   vaultName,
-		Message: formattedDate,
-	}, nil
+	return result, nil
 }

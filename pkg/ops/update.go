@@ -227,32 +227,34 @@ func (u *updateOperation) syncGoalCheckboxes(
 	goalName string,
 	taskCheckboxes []domain.CheckboxItem,
 ) error {
-	goal, err := u.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := u.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
 	if err != nil {
 		return errors.Wrap(ctx, err, "find goal")
 	}
-	if !applyCheckboxFlips(strings.Split(string(goal.Content), "\n"), taskCheckboxes) {
+	if !applyCheckboxFlips(strings.Split(string(lookup.Content), "\n"), taskCheckboxes) {
 		return nil
 	}
 
-	// Merge-on-write: re-read the goal immediately before the write and re-apply
-	// the same flips to that fresh copy, so a concurrent append to the goal's body
-	// — a session's `# Progress` bullet — is not republished away. Writing `goal`
-	// would carry the whole body from the snapshot taken above.
-	fresh, err := u.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
-	if err != nil {
-		return errors.Wrap(ctx, err, "re-read goal before write")
-	}
-	freshLines := strings.Split(string(fresh.Content), "\n")
-	if !applyCheckboxFlips(freshLines, taskCheckboxes) {
+	return withFileLock(ctx, lookup.FilePath, func() error {
+		// Re-read inside the lock and re-apply the same flips to that fresh copy, so a
+		// concurrent append to the goal's body — a session's `# Progress` bullet — is
+		// not republished away. Writing `lookup` would carry the whole body from the
+		// snapshot taken above.
+		fresh, err := u.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read goal before write")
+		}
+		freshLines := strings.Split(string(fresh.Content), "\n")
+		if !applyCheckboxFlips(freshLines, taskCheckboxes) {
+			return nil
+		}
+		fresh.Content = domain.Content(strings.Join(freshLines, "\n"))
+		if err := u.goalStorage.WriteGoal(ctx, fresh); err != nil {
+			return errors.Wrap(ctx, err, "write goal")
+		}
 		return nil
-	}
-	fresh.Content = domain.Content(strings.Join(freshLines, "\n"))
-	if err := u.goalStorage.WriteGoal(ctx, fresh); err != nil {
-		return errors.Wrap(ctx, err, "write goal")
-	}
-
-	return nil
+	})
 }
 
 // applyCheckboxFlips sets each goal checkbox to the matching task checkbox's state

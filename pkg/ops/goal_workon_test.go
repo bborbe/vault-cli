@@ -93,9 +93,11 @@ var _ = Describe("GoalWorkOnOperation", func() {
 		})
 
 		It("calls FindGoalByName", func() {
-			// Twice: once to load the goal, once to re-read it after the child exits
-			// so the session id lands on the freshest on-disk state.
-			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(2))
+			// Four times: once to learn the path for the lock, once inside the lock
+			// where the status is written, once after the child exits to learn the path
+			// for the persist lock, once inside that lock so the session id lands on
+			// the freshest on-disk state.
+			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(4))
 			actualCtx, actualVaultPath, actualGoalName := mockGoalStorage.FindGoalByNameArgsForCall(
 				0,
 			)
@@ -109,8 +111,8 @@ var _ = Describe("GoalWorkOnOperation", func() {
 			// non-interactive branch the session id is persisted only after the child
 			// exits cleanly, so the read-modify-write happens against whatever the
 			// session's own turn already wrote.
-			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(2))
-			_, reReadVaultPath, reReadGoalName := mockGoalStorage.FindGoalByNameArgsForCall(1)
+			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(4))
+			_, reReadVaultPath, reReadGoalName := mockGoalStorage.FindGoalByNameArgsForCall(3)
 			Expect(reReadVaultPath).To(Equal(vaultPath))
 			Expect(reReadGoalName).To(Equal(goalName))
 		})

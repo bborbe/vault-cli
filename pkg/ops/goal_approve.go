@@ -69,7 +69,8 @@ func (o *goalApproveOperation) Execute(
 		return MutationResult{Success: false, Error: err.Error()}, err
 	}
 
-	goal, err := o.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := o.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
 	if err != nil {
 		return MutationResult{
 			Success: false,
@@ -77,54 +78,71 @@ func (o *goalApproveOperation) Execute(
 		}, errors.Wrap(ctx, err, "find goal")
 	}
 
-	// Read and validate the clock before any guard: a zero instant would be
-	// recorded as a placeholder rather than a measurement, so it is refused.
-	now := o.currentDateTime.Now()
-	if now.Time().IsZero() {
-		err := errors.Errorf(
-			ctx,
-			"approved_at is not a valid instant: refusing to record a zero timestamp on goal %q",
-			goalName,
-		)
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
-
-	// The inbox guard: only a goal at phase todo is waiting for approval. The
-	// message names both the current phase and the expected one so the operator
-	// can see what was found and what was required.
-	if phase := goal.Phase(); phase == nil || *phase != domain.GoalPhaseTodo {
-		current := "(none)"
-		if phase != nil {
-			current = string(*phase)
+	var result MutationResult
+	if lockErr := withFileLock(ctx, lookup.FilePath, func() error {
+		goal, err := o.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(ctx, err, "re-read goal inside lock")
 		}
-		err := errors.Errorf(
-			ctx,
-			"refusing to approve %q: goal is at phase %q, not %q; only a goal in the approval inbox (phase %q) can be approved",
-			goalName, current, string(domain.GoalPhaseTodo), string(domain.GoalPhaseTodo),
-		)
-		return MutationResult{Success: false, Error: err.Error()}, err
+
+		// Read and validate the clock before any guard: a zero instant would be
+		// recorded as a placeholder rather than a measurement, so it is refused.
+		now := o.currentDateTime.Now()
+		if now.Time().IsZero() {
+			err := errors.Errorf(
+				ctx,
+				"approved_at is not a valid instant: refusing to record a zero timestamp on goal %q",
+				goalName,
+			)
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
+
+		// The inbox guard: only a goal at phase todo is waiting for approval. The
+		// message names both the current phase and the expected one so the operator
+		// can see what was found and what was required.
+		if phase := goal.Phase(); phase == nil || *phase != domain.GoalPhaseTodo {
+			current := "(none)"
+			if phase != nil {
+				current = string(*phase)
+			}
+			err := errors.Errorf(
+				ctx,
+				"refusing to approve %q: goal is at phase %q, not %q; only a goal in the approval inbox (phase %q) can be approved",
+				goalName, current, string(domain.GoalPhaseTodo), string(domain.GoalPhaseTodo),
+			)
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
+
+		// The existing-record guard: a todo row carrying an approval record is not
+		// awaiting approval, and re-approving must not overwrite who approved it first.
+		if err := refuseExistingEntityApprovalRecord(ctx, "goal", goalName, goal.Get); err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
+
+		// All three keys are composed onto the existing map, then handed to storage
+		// in exactly one write — so a row can never end up planned without an
+		// approval record beside it. Every other key, known or unknown, survives
+		// because the map itself is preserved.
+		goal.SetPhase(domain.GoalPhasePlanning.Ptr())
+		goal.Set("approved_by", approvedBy)
+		goal.Set("approved_at", now.Time())
+
+		if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
+			result = MutationResult{
+				Success: false,
+				Error:   err.Error(),
+			}
+			return errors.Wrap(ctx, err, "write goal")
+		}
+
+		result = MutationResult{Success: true, Name: goal.Name, Vault: vaultName}
+		return nil
+	}); lockErr != nil {
+		return result, lockErr
 	}
-
-	// The existing-record guard: a todo row carrying an approval record is not
-	// awaiting approval, and re-approving must not overwrite who approved it first.
-	if err := refuseExistingEntityApprovalRecord(ctx, "goal", goalName, goal.Get); err != nil {
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
-
-	// All three keys are composed onto the existing map, then handed to storage
-	// in exactly one write — so a row can never end up planned without an
-	// approval record beside it. Every other key, known or unknown, survives
-	// because the map itself is preserved.
-	goal.SetPhase(domain.GoalPhasePlanning.Ptr())
-	goal.Set("approved_by", approvedBy)
-	goal.Set("approved_at", now.Time())
-
-	if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return MutationResult{
-			Success: false,
-			Error:   err.Error(),
-		}, errors.Wrap(ctx, err, "write goal")
-	}
-
-	return MutationResult{Success: true, Name: goal.Name, Vault: vaultName}, nil
+	return result, nil
 }

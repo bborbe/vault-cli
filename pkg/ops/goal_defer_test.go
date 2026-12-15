@@ -225,14 +225,18 @@ var _ = Describe("GoalDeferOperation", func() {
 	})
 
 	Context("does not update daily notes", func() {
-		It("calls FindGoalByName once", func() {
-			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(1))
-			actualCtx, actualVaultPath, actualGoalName := mockGoalStorage.FindGoalByNameArgsForCall(
-				0,
-			)
-			Expect(actualCtx).To(Equal(ctx))
-			Expect(actualVaultPath).To(Equal(vaultPath))
-			Expect(actualGoalName).To(Equal(goalName))
+		It("calls FindGoalByName twice", func() {
+			// Two reads: one to learn the path for the lock, one inside it where the
+			// defer is applied.
+			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(2))
+			for i := 0; i < 2; i++ {
+				actualCtx, actualVaultPath, actualGoalName := mockGoalStorage.FindGoalByNameArgsForCall(
+					i,
+				)
+				Expect(actualCtx).To(Equal(ctx))
+				Expect(actualVaultPath).To(Equal(vaultPath))
+				Expect(actualGoalName).To(Equal(goalName))
+			}
 		})
 
 		It("calls WriteGoal once", func() {

@@ -74,7 +74,8 @@ func (g *goalWorkOnOperation) Execute(
 ) (MutationResult, error) {
 	var warnings []string
 
-	goal, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
 	if err != nil {
 		return MutationResult{
 			Success: false,
@@ -86,35 +87,45 @@ func (g *goalWorkOnOperation) Execute(
 		)
 	}
 
-	if err := goal.SetStatus(domain.GoalStatusInProgress); err != nil {
-		return MutationResult{
-			Success: false,
-			Error:   err.Error(),
-		}, errors.Wrap(
-			ctx,
-			err,
-			"set goal status",
-		)
-	}
+	var goal *domain.Goal
+	var result MutationResult
+	if lockErr := withFileLock(ctx, lookup.FilePath, func() error {
+		fresh, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(ctx, err, "re-read goal inside lock")
+		}
+		goal = fresh
 
-	// The approval inbox: an operator-flagged goal is already approved, so it enters
-	// planning here and nothing writes approved_by / approved_at. An unflagged row is
-	// left untouched — `goal approve` stays its only way out.
-	advanceFlaggedGoalPhaseIfEntering(goal)
+		if err := fresh.SetStatus(domain.GoalStatusInProgress); err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(
+				ctx,
+				err,
+				"set goal status",
+			)
+		}
 
-	if w := applyGoalAssigneeMatrix(goal, assignee); w != "" {
-		warnings = append(warnings, w)
-	}
+		// The approval inbox: an operator-flagged goal is already approved, so it enters
+		// planning here and nothing writes approved_by / approved_at. An unflagged row is
+		// left untouched — `goal approve` stays its only way out.
+		advanceFlaggedGoalPhaseIfEntering(fresh)
 
-	if err := g.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return MutationResult{
-			Success: false,
-			Error:   err.Error(),
-		}, errors.Wrap(
-			ctx,
-			err,
-			"write goal",
-		)
+		if w := applyGoalAssigneeMatrix(fresh, assignee); w != "" {
+			warnings = append(warnings, w)
+		}
+
+		if err := g.goalStorage.WriteGoal(ctx, fresh); err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(
+				ctx,
+				err,
+				"write goal",
+			)
+		}
+		return nil
+	}); lockErr != nil {
+		return result, lockErr
 	}
 
 	sessionID, sessionErr := g.handleClaudeSession(ctx, goal, vaultPath, sessionDir, vault, isInteractive)
@@ -224,25 +235,37 @@ func persistGoalSessionID(
 	startedAt libtime.DateOrDateTime,
 	goalStorage storage.GoalStorage,
 ) (string, error) {
-	refreshed, err := goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := goalStorage.FindGoalByName(ctx, vaultPath, goalName)
 	if err != nil {
 		return "", errors.Wrap(ctx, err, "re-read goal after claude session")
 	}
-	switch stored := refreshed.ClaudeSessionID(); stored {
-	case "":
-		refreshed.SetClaudeSessionID(sessionID)
-	case sessionID:
-		// The binding session already owns the page; nothing to record.
-	default:
-		refreshed.AppendMetricsSession(domain.MetricsSession{
-			SessionID: sessionID,
-			StartedAt: startedAt,
-		})
+	var persisted string
+	if lockErr := withFileLock(ctx, lookup.FilePath, func() error {
+		refreshed, err := goalStorage.FindGoalByName(ctx, vaultPath, goalName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read goal after claude session")
+		}
+		switch stored := refreshed.ClaudeSessionID(); stored {
+		case "":
+			refreshed.SetClaudeSessionID(sessionID)
+		case sessionID:
+			// The binding session already owns the page; nothing to record.
+		default:
+			refreshed.AppendMetricsSession(domain.MetricsSession{
+				SessionID: sessionID,
+				StartedAt: startedAt,
+			})
+		}
+		if err := goalStorage.WriteGoal(ctx, refreshed); err != nil {
+			return errors.Wrap(ctx, err, "save session id to goal")
+		}
+		persisted = sessionID
+		return nil
+	}); lockErr != nil {
+		return "", lockErr
 	}
-	if err := goalStorage.WriteGoal(ctx, refreshed); err != nil {
-		return "", errors.Wrap(ctx, err, "save session id to goal")
-	}
-	return sessionID, nil
+	return persisted, nil
 }
 
 // handleClaudeSession starts or returns an existing Claude session for the goal.

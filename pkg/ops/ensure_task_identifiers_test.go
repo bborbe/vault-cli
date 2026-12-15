@@ -83,23 +83,28 @@ var _ = Describe("EnsureAllTaskIdentifiersOperation", func() {
 
 	Context("when some tasks are missing task_identifier", func() {
 		BeforeEach(func() {
+			taskB := domain.NewTask(
+				map[string]any{},
+				domain.FileMetadata{Name: "Task B", FilePath: "/vault/Tasks/Task B.md"},
+				domain.Content(""),
+			)
+			taskC := domain.NewTask(
+				map[string]any{},
+				domain.FileMetadata{Name: "Task C", FilePath: "/vault/Tasks/Task C.md"},
+				domain.Content(""),
+			)
 			mockStorage.ListTasksReturns([]*domain.Task{
 				domain.NewTask(
 					map[string]any{"task_identifier": "uuid-existing"},
 					domain.FileMetadata{Name: "Task A", FilePath: "/vault/Tasks/Task A.md"},
 					domain.Content(""),
 				),
-				domain.NewTask(
-					map[string]any{},
-					domain.FileMetadata{Name: "Task B", FilePath: "/vault/Tasks/Task B.md"},
-					domain.Content(""),
-				),
-				domain.NewTask(
-					map[string]any{},
-					domain.FileMetadata{Name: "Task C", FilePath: "/vault/Tasks/Task C.md"},
-					domain.Content(""),
-				),
+				taskB,
+				taskC,
 			}, nil)
+			// The in-lock re-read returns the same task the listing carried.
+			mockStorage.FindTaskByNameReturnsOnCall(0, taskB, nil)
+			mockStorage.FindTaskByNameReturnsOnCall(1, taskC, nil)
 			mockStorage.WriteTaskReturns(nil)
 		})
 
@@ -125,18 +130,23 @@ var _ = Describe("EnsureAllTaskIdentifiersOperation", func() {
 
 	Context("when WriteTask fails for one task", func() {
 		BeforeEach(func() {
+			taskA := domain.NewTask(
+				map[string]any{},
+				domain.FileMetadata{Name: "Task A", FilePath: "/vault/Tasks/Task A.md"},
+				domain.Content(""),
+			)
+			taskB := domain.NewTask(
+				map[string]any{},
+				domain.FileMetadata{Name: "Task B", FilePath: "/vault/Tasks/Task B.md"},
+				domain.Content(""),
+			)
 			mockStorage.ListTasksReturns([]*domain.Task{
-				domain.NewTask(
-					map[string]any{},
-					domain.FileMetadata{Name: "Task A", FilePath: "/vault/Tasks/Task A.md"},
-					domain.Content(""),
-				),
-				domain.NewTask(
-					map[string]any{},
-					domain.FileMetadata{Name: "Task B", FilePath: "/vault/Tasks/Task B.md"},
-					domain.Content(""),
-				),
+				taskA,
+				taskB,
 			}, nil)
+			// The in-lock re-read returns the same task the listing carried.
+			mockStorage.FindTaskByNameReturnsOnCall(0, taskA, nil)
+			mockStorage.FindTaskByNameReturnsOnCall(1, taskB, nil)
 			// First call fails, second succeeds
 			mockStorage.WriteTaskReturnsOnCall(0, errors.New("permission denied"))
 			mockStorage.WriteTaskReturnsOnCall(1, nil)

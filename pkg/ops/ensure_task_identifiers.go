@@ -66,13 +66,33 @@ func (e *ensureAllTaskIdentifiersOperation) Execute(
 			continue // Already has an identifier, skip
 		}
 
-		// WriteTask auto-generates the UUID when TaskIdentifier is empty.
-		if writeErr := e.taskStorage.WriteTask(ctx, task); writeErr != nil {
+		// Hold the task file's lock from the re-read through the write so a
+		// concurrent writer landing between ListTasks and this write is not
+		// reverted by the backfill's whole-file snapshot.
+		var modified bool
+		if lockErr := withFileLock(ctx, task.FilePath, func() error {
+			fresh, err := e.taskStorage.FindTaskByName(ctx, vaultPath, task.Name)
+			if err != nil {
+				return errors.Wrap(ctx, err, "re-read task inside lock")
+			}
+			if fresh.TaskIdentifier() != "" {
+				return nil // A concurrent backfill got here first.
+			}
+			// WriteTask auto-generates the UUID when TaskIdentifier is empty.
+			if err := e.taskStorage.WriteTask(ctx, fresh); err != nil {
+				return err
+			}
+			modified = true
+			return nil
+		}); lockErr != nil {
 			slog.Warn("backfill: skipping task write error",
 				"file", task.FilePath,
-				"error", writeErr,
+				"error", lockErr,
 			)
 			result.SkippedFiles++
+			continue
+		}
+		if !modified {
 			continue
 		}
 

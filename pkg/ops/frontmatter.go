@@ -87,97 +87,105 @@ func (o *frontmatterSetOperation) Execute(
 	vaultPath, taskName, key, value, reason, gateSuccessor, actor string,
 	force bool,
 ) error {
-	task, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+	// Learn the task's path for the lock; the authoritative read happens inside it.
+	lookup, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
 	if err != nil {
 		return errors.Wrap(ctx, err, "find task")
 	}
 
-	// Refuse a non-empty blocked_by before anything is mutated: `set` has no
-	// list form for this field, and writing the scalar would record a dependency
-	// every reader discards. Nothing below runs on this path, so the file stays
-	// byte-identical. --force does not bypass this — it is scoped to the phase
-	// guard, and the refusal is deliberately absolute (spec 050 Non-goal).
-	if err := blockedBySetRefusal(ctx, "task", taskName, key, value); err != nil {
-		return err
-	}
+	return withFileLock(ctx, lookup.FilePath, func() error {
+		task, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
+		}
 
-	// Refuse metrics_sessions before anything is mutated — see
-	// metricsSessionsWriteRefusal. Nothing below runs on this path, so the task
-	// file stays byte-identical, and --force does not bypass the refusal.
-	if err := metricsSessionsWriteRefusal(ctx, taskName, key); err != nil {
-		return err
-	}
-
-	// Refuse the unrecorded exit from the approval inbox before anything is
-	// mutated — see todoPlanningSetRefusal. Nothing below runs on this path, so
-	// the task file stays byte-identical, and --force does not bypass the
-	// refusal.
-	if err := todoPlanningSetRefusal(ctx, task, taskName, key, value); err != nil {
-		return err
-	}
-
-	// Refuse a direct provenance write before anything is mutated — see
-	// flagProvenanceSetRefusal. Nothing below runs on this path, so the task file
-	// stays byte-identical.
-	if err := flagProvenanceSetRefusal(ctx, "task", taskName, key); err != nil {
-		return err
-	}
-
-	// Flag provenance is composed onto the same map as the flag itself, so the
-	// single WriteTask below persists all three keys together and no reader can
-	// observe a flag without its writer. The refusal for a blank actor leaves the
-	// file byte-identical because it runs before any mutation. The status
-	// promotion is composed onto the same map too, so it lands in that same write.
-	if key == "flag" {
-		if err := writeFlagProvenance(
-			ctx, &task.FrontmatterMap,
-			value, actor, "task", taskName, o.currentDateTime,
-		); err != nil {
+		// Refuse a non-empty blocked_by before anything is mutated: `set` has no
+		// list form for this field, and writing the scalar would record a dependency
+		// every reader discards. Nothing below runs on this path, so the file stays
+		// byte-identical. --force does not bypass this — it is scoped to the phase
+		// guard, and the refusal is deliberately absolute (spec 050 Non-goal).
+		if err := blockedBySetRefusal(ctx, "task", taskName, key, value); err != nil {
 			return err
 		}
-		promoteStatusOnFlag(&task.FrontmatterMap, value)
-	}
 
-	// Read the assignee before the mutation. `task set <task> assignee ""` leaves
-	// the key present and empty, so a read taken after the write can no longer
-	// tell a cleared assignee from one that was never set.
-	previousAssignee := task.Assignee()
-
-	// The displaced owner must be appended before SetField overwrites it, so the
-	// single WriteTask below persists the new id and the recorded outgoing id
-	// together.
-	o.appendDisplacedSession(task, key, value)
-
-	// One-step close-out: when this invocation sets a close-out status, persist
-	// reason and successor first so both land in a single WriteTask. Fields are
-	// written only when provided; non-close-out targets never receive them.
-	if err := writeTaskCloseOutFieldsIfCloseOut(ctx, task, value, reason, gateSuccessor); err != nil {
-		return err
-	}
-
-	// Phase-regression guard: an in-progress task may not silently move
-	// backward out of execution into todo (observed 2026-09-02: a bulk
-	// `task set phase todo` loop regressed 80 active tasks). --force overrides.
-	if err := checkPhaseRegression(ctx, task, key, value, force); err != nil {
-		return err
-	}
-
-	if err := task.SetField(ctx, key, value); err != nil {
-		if key == "status" && strings.Contains(err.Error(), "missing close-out field(s)") {
-			err = errors.Errorf(ctx,
-				"%s\nTry: vault-cli task set \"%s\" status %s --reason \"<text>\" --gate-successor \"<successor|none>\"",
-				err.Error(), taskName, value)
+		// Refuse metrics_sessions before anything is mutated — see
+		// metricsSessionsWriteRefusal. Nothing below runs on this path, so the task
+		// file stays byte-identical, and --force does not bypass the refusal.
+		if err := metricsSessionsWriteRefusal(ctx, taskName, key); err != nil {
+			return err
 		}
-		return errors.Wrap(ctx, err, "set field")
-	}
 
-	if err := o.taskStorage.WriteTask(ctx, task); err != nil {
-		return errors.Wrap(ctx, err, "write task")
-	}
+		// Refuse the unrecorded exit from the approval inbox before anything is
+		// mutated — see todoPlanningSetRefusal. Nothing below runs on this path, so
+		// the task file stays byte-identical, and --force does not bypass the
+		// refusal.
+		if err := todoPlanningSetRefusal(ctx, task, taskName, key, value); err != nil {
+			return err
+		}
 
-	publishAssigneeClearEscalation(ctx, o.publisher, task, key, value, previousAssignee, o.vaultName, o.tasksDir)
+		// Refuse a direct provenance write before anything is mutated — see
+		// flagProvenanceSetRefusal. Nothing below runs on this path, so the task file
+		// stays byte-identical.
+		if err := flagProvenanceSetRefusal(ctx, "task", taskName, key); err != nil {
+			return err
+		}
 
-	return nil
+		// Flag provenance is composed onto the same map as the flag itself, so the
+		// single WriteTask below persists all three keys together and no reader can
+		// observe a flag without its writer. The refusal for a blank actor leaves the
+		// file byte-identical because it runs before any mutation. The status
+		// promotion is composed onto the same map too, so it lands in that same write.
+		if key == "flag" {
+			if err := writeFlagProvenance(
+				ctx, &task.FrontmatterMap,
+				value, actor, "task", taskName, o.currentDateTime,
+			); err != nil {
+				return err
+			}
+			promoteStatusOnFlag(&task.FrontmatterMap, value)
+		}
+
+		// Read the assignee before the mutation. `task set <task> assignee ""` leaves
+		// the key present and empty, so a read taken after the write can no longer
+		// tell a cleared assignee from one that was never set.
+		previousAssignee := task.Assignee()
+
+		// The displaced owner must be appended before SetField overwrites it, so the
+		// single WriteTask below persists the new id and the recorded outgoing id
+		// together.
+		o.appendDisplacedSession(task, key, value)
+
+		// One-step close-out: when this invocation sets a close-out status, persist
+		// reason and successor first so both land in a single WriteTask. Fields are
+		// written only when provided; non-close-out targets never receive them.
+		if err := writeTaskCloseOutFieldsIfCloseOut(ctx, task, value, reason, gateSuccessor); err != nil {
+			return err
+		}
+
+		// Phase-regression guard: an in-progress task may not silently move
+		// backward out of execution into todo (observed 2026-09-02: a bulk
+		// `task set phase todo` loop regressed 80 active tasks). --force overrides.
+		if err := checkPhaseRegression(ctx, task, key, value, force); err != nil {
+			return err
+		}
+
+		if err := task.SetField(ctx, key, value); err != nil {
+			if key == "status" && strings.Contains(err.Error(), "missing close-out field(s)") {
+				err = errors.Errorf(ctx,
+					"%s\nTry: vault-cli task set \"%s\" status %s --reason \"<text>\" --gate-successor \"<successor|none>\"",
+					err.Error(), taskName, value)
+			}
+			return errors.Wrap(ctx, err, "set field")
+		}
+
+		if err := o.taskStorage.WriteTask(ctx, task); err != nil {
+			return errors.Wrap(ctx, err, "write task")
+		}
+
+		publishAssigneeClearEscalation(ctx, o.publisher, task, key, value, previousAssignee, o.vaultName, o.tasksDir)
+
+		return nil
+	})
 }
 
 // appendDisplacedSession appends the outgoing owner to metrics_sessions when a
@@ -344,24 +352,32 @@ func (o *frontmatterClearOperation) Execute(
 	ctx context.Context,
 	vaultPath, taskName, key string,
 ) error {
-	task, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+	// Learn the task's path for the lock; the authoritative read happens inside it.
+	lookup, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
 	if err != nil {
 		return errors.Wrap(ctx, err, "find task")
 	}
 
-	// Read the assignee before the deletion. ClearField removes the key outright,
-	// so a read taken after the write always yields "".
-	previousAssignee := task.Assignee()
+	return withFileLock(ctx, lookup.FilePath, func() error {
+		task, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
+		}
 
-	task.ClearField(key)
+		// Read the assignee before the deletion. ClearField removes the key outright,
+		// so a read taken after the write always yields "".
+		previousAssignee := task.Assignee()
 
-	if err := o.taskStorage.WriteTask(ctx, task); err != nil {
-		return errors.Wrap(ctx, err, "write task")
-	}
+		task.ClearField(key)
 
-	publishAssigneeClearEscalation(ctx, o.publisher, task, key, "", previousAssignee, o.vaultName, o.tasksDir)
+		if err := o.taskStorage.WriteTask(ctx, task); err != nil {
+			return errors.Wrap(ctx, err, "write task")
+		}
 
-	return nil
+		publishAssigneeClearEscalation(ctx, o.publisher, task, key, "", previousAssignee, o.vaultName, o.tasksDir)
+
+		return nil
+	})
 }
 
 // checkPhaseRegression rejects a backward phase write on a task that has already

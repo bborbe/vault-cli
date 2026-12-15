@@ -112,7 +112,7 @@ func (d *deferOperation) Execute(
 	}
 
 	// Find and update task
-	task, err = d.findAndDeferTask(ctx, task, targetDate)
+	task, err = d.findAndDeferTask(ctx, vaultPath, taskName, task, targetDate)
 	if err != nil {
 		return MutationResult{Success: false, Error: err.Error()}, err
 	}
@@ -131,38 +131,53 @@ func (d *deferOperation) Execute(
 	}, nil
 }
 
-// findAndDeferTask updates task defer status and writes it.
+// findAndDeferTask updates task defer status and writes it, under the task file
+// lock and against a copy re-read inside it — a writer landing between the read
+// and the write would otherwise be reverted.
 func (d *deferOperation) findAndDeferTask(
 	ctx context.Context,
+	vaultPath, taskName string,
 	task *domain.Task,
 	targetDate libtime.DateOrDateTime,
 ) (*domain.Task, error) {
-	task.SetDeferDate(targetDate.Ptr())
-
-	// Calendar-as-commitment: promote status when deferring a non-active task.
-	// Per spec 017: deferring to a future date is a commitment to work the task;
-	// next/backlog tasks are invisible to the Kanban board and miss cadence.
-	// Promote to in_progress so the board surfaces the task on its target day.
-	// Idempotent on in_progress; no-op on completed/aborted (terminal, out of scope).
-	// A hold task is promoted too: a deferred task belongs at in_progress + defer_date,
-	// while hold is for a block with no resume date (see HOLD_WITH_DEFER_DATE lint).
-	if status := task.Status(); status == domain.TaskStatusNext ||
-		status == domain.TaskStatusBacklog ||
-		status == domain.TaskStatusHold {
-		if err := task.SetStatus(domain.TaskStatusInProgress); err != nil {
-			return nil, errors.Wrap(ctx, err, "set status to in_progress")
+	var result *domain.Task
+	if err := withFileLock(ctx, task.FilePath, func() error {
+		fresh, err := d.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
 		}
-	}
 
-	// Clear planned_date if it's before the defer target date
-	if task.PlannedDate() != nil && task.PlannedDate().Before(targetDate) {
-		task.SetPlannedDate(nil)
-	}
+		fresh.SetDeferDate(targetDate.Ptr())
 
-	if err := d.taskStorage.WriteTask(ctx, task); err != nil {
-		return nil, errors.Wrap(ctx, err, "write task")
+		// Calendar-as-commitment: promote status when deferring a non-active task.
+		// Per spec 017: deferring to a future date is a commitment to work the task;
+		// next/backlog tasks are invisible to the Kanban board and miss cadence.
+		// Promote to in_progress so the board surfaces the task on its target day.
+		// Idempotent on in_progress; no-op on completed/aborted (terminal, out of scope).
+		// A hold task is promoted too: a deferred task belongs at in_progress + defer_date,
+		// while hold is for a block with no resume date (see HOLD_WITH_DEFER_DATE lint).
+		if status := fresh.Status(); status == domain.TaskStatusNext ||
+			status == domain.TaskStatusBacklog ||
+			status == domain.TaskStatusHold {
+			if err := fresh.SetStatus(domain.TaskStatusInProgress); err != nil {
+				return errors.Wrap(ctx, err, "set status to in_progress")
+			}
+		}
+
+		// Clear planned_date if it's before the defer target date
+		if fresh.PlannedDate() != nil && fresh.PlannedDate().Before(targetDate) {
+			fresh.SetPlannedDate(nil)
+		}
+
+		if err := d.taskStorage.WriteTask(ctx, fresh); err != nil {
+			return errors.Wrap(ctx, err, "write task")
+		}
+		result = fresh
+		return nil
+	}); err != nil {
+		return nil, err
 	}
-	return task, nil
+	return result, nil
 }
 
 // updateDailyNotes updates daily notes and returns warnings.

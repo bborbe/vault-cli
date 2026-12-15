@@ -76,7 +76,7 @@ Mark task as complete using vault-cli. Handles normal and recurring tasks approp
    a. Read task file to check completion state
    b. If incomplete items:
       ```bash
-      vault-cli task request-review "{task_name}"
+      vault-cli task request-review "{task_name}" --output json
       ```
       The verb decides the phase: it moves the task to `human_review` only when no
       `# Tasks` box is open, and refuses leaving the phase unchanged otherwise.

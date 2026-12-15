@@ -5860,6 +5860,34 @@ task_identifier: 11111111-1111-4111-8111-111111111111
 			Expect(err).NotTo(HaveOccurred())
 			Expect(string(after)).To(Equal(string(before)))
 		})
+
+		It("refuses an execution task with an open # Tasks box and keeps the phase", func() {
+			openTasksFrontmatter := strings.Replace(
+				executionReadyFrontmatter,
+				"- [x] Second task",
+				"- [ ] Second task",
+				1,
+			)
+			vaultPath, configPath, cleanup = createTempVault(map[string]string{
+				"Alpha": openTasksFrontmatter,
+			})
+			taskFile := filepath.Join(vaultPath, "Tasks", "Alpha.md")
+			before, err := os.ReadFile(taskFile) //#nosec G304 -- test file
+			Expect(err).NotTo(HaveOccurred())
+
+			session := runEntityCommand("task", "request-review", "Alpha", "--output", "json")
+			Eventually(session).Should(gexec.Exit(1))
+
+			var parsed map[string]any
+			Expect(json.Unmarshal(session.Out.Contents(), &parsed)).To(Succeed())
+			Expect(parsed["success"]).To(BeFalse())
+			Expect(parsed["error"]).To(ContainSubstring("# Tasks"))
+
+			after, err := os.ReadFile(taskFile) //#nosec G304 -- test file
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(after)).To(Equal(string(before)))
+			Expect(string(after)).To(ContainSubstring("phase: execution"))
+		})
 	})
 
 	Describe("goal approve", func() {

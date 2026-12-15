@@ -75,7 +75,20 @@ func (o *taskRequestReviewOperation) Execute(
 	// The open-work guard: any open checkbox in `# Tasks` means real work
 	// remains, so the task must not land in human_review. The body is stripped
 	// of frontmatter before the section lookup; Task.Content includes it.
+	// Fenced code blocks are stripped too, so a `#` line inside a fence cannot
+	// truncate the section and a fenced `# Tasks` heading cannot shadow the
+	// real one. An unterminated fence cannot be measured reliably, so it is
+	// refused with nothing written.
 	body := countsPageBody(string(task.Content))
+	body, fenceOK := stripFencedBlocks(body)
+	if !fenceOK {
+		err := errors.Errorf(
+			ctx,
+			"refusing to request review of %q: unterminated code fence in task body — cannot measure the # Tasks section",
+			taskName,
+		)
+		return MutationResult{Success: false, Error: err.Error()}, err
+	}
 	if lines, found := findSection(body, "# Tasks"); found {
 		open, _ := sectionCheckboxItems(lines)
 		if len(open) > 0 {

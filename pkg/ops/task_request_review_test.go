@@ -103,6 +103,48 @@ var _ = Describe("TaskRequestReviewOperation", func() {
 		Expect(mockStore.WriteTaskCallCount()).To(Equal(0))
 	})
 
+	It("does not let a fenced # line truncate the # Tasks section", func() {
+		task := seedTask(
+			map[string]any{"status": "in_progress", "phase": "execution"},
+			taskContent("execution", "# Tasks\n- [x] Done\n\n```\n# not a heading\n```\n\n- [ ] Still open\n"),
+		)
+
+		result, execErr := reviewOp.Execute(ctx, "/vault", "Alpha", "vault-a")
+		Expect(execErr).To(HaveOccurred())
+		Expect(execErr.Error()).To(ContainSubstring("1 open box"))
+		Expect(result.Success).To(BeFalse())
+		Expect(task.Phase()).To(Equal(domain.TaskPhaseExecution.Ptr()))
+		Expect(mockStore.WriteTaskCallCount()).To(Equal(0))
+	})
+
+	It("does not let a fenced # Tasks heading shadow the real one", func() {
+		task := seedTask(
+			map[string]any{"status": "in_progress", "phase": "execution"},
+			taskContent("execution", "```\n# Tasks\n- [x] Inside a fence\n```\n\n# Tasks\n- [ ] Real open box\n"),
+		)
+
+		result, execErr := reviewOp.Execute(ctx, "/vault", "Alpha", "vault-a")
+		Expect(execErr).To(HaveOccurred())
+		Expect(execErr.Error()).To(ContainSubstring("1 open box"))
+		Expect(result.Success).To(BeFalse())
+		Expect(task.Phase()).To(Equal(domain.TaskPhaseExecution.Ptr()))
+		Expect(mockStore.WriteTaskCallCount()).To(Equal(0))
+	})
+
+	It("refuses a task with an unterminated code fence and writes nothing", func() {
+		task := seedTask(
+			map[string]any{"status": "in_progress", "phase": "execution"},
+			taskContent("execution", "# Tasks\n- [x] Done\n\n```\nunterminated\n"),
+		)
+
+		result, execErr := reviewOp.Execute(ctx, "/vault", "Alpha", "vault-a")
+		Expect(execErr).To(HaveOccurred())
+		Expect(execErr.Error()).To(ContainSubstring("unterminated code fence"))
+		Expect(result.Success).To(BeFalse())
+		Expect(task.Phase()).To(Equal(domain.TaskPhaseExecution.Ptr()))
+		Expect(mockStore.WriteTaskCallCount()).To(Equal(0))
+	})
+
 	It("moves an execution task with no # Tasks section to human_review", func() {
 		seedTask(
 			map[string]any{"status": "in_progress", "phase": "execution"},

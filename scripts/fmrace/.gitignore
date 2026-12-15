@@ -1,3 +1,5 @@
 # Scratch state created by setup.sh — disposable, never committed.
 vault/
 config.yaml
+fake-claude.sh
+__pycache__/

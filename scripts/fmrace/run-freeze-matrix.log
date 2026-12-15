@@ -1,0 +1,24 @@
+binary: /Users/bborbe/.cache/vault-cli/bin/vault-cli sha256=0e77ccb63c6d4b388466bd43692daf8c25dda642feb9c268490d84e4474aac8c
+repo head: 224e766
+update(task): B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+task_approve: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+task_defer: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+frontmatter_set: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+frontmatter_clear: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+frontmatter_entity_task_list: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+metrics_session_append: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+metrics_session_remove: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+task_answer: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+complete: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+ensure_task_identifiers: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+workon(task): B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+update(goal sync): B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+goal_approve: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+goal_defer: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+goal_complete: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+goal_frontmatter_set: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+goal_frontmatter_clear: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+goal_frontmatter_entity_list: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+goal_workon: B_frozen_holding_lock=True A_blocked=True B_rc=0 A_rc=0 -> OK
+
+0 of 20 freeze pairs failed

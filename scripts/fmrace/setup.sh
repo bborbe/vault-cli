@@ -12,6 +12,14 @@ CFG="$HERE/config.yaml"
 
 mkdir -p "$VAULT/25 Tasks" "$VAULT/24 Goals" "$VAULT/60 Periodic Notes/Daily" "$VAULT/50 Knowledge Base"
 
+# A stub claude so `task work-on` / `goal work-on` freeze pairs can exercise the
+# workon writer families without launching a real session.
+cat > "$HERE/fake-claude.sh" <<'SH'
+#!/bin/sh
+echo '{"session_id":"stub-session","num_turns":1,"is_error":false,"result":"ok"}'
+SH
+chmod +x "$HERE/fake-claude.sh"
+
 cat > "$CFG" <<YAML
 current_user: bborbe
 default_vault: fmrace
@@ -23,6 +31,7 @@ vaults:
         goals_dir: 24 Goals
         daily_dir: 60 Periodic Notes/Daily
         knowledge_dir: 50 Knowledge Base
+        claude_script: $HERE/fake-claude.sh
 YAML
 
 echo "scratch vault: $VAULT"

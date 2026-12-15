@@ -250,17 +250,31 @@ def soak(n):
     return 1 if fails or invalid else 0
 
 
-def freeze_task():
-    reset()
-    b = subprocess.Popen(
-        [VAULT_CLI, "--config", CFG, "--vault", "fmrace", "task", "update", TASK],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    if not wait_for_lock_held(b, PATH):
+def freeze_task(retry=0):
+    b = None
+    for _ in range(30):
+        reset()
+        b = subprocess.Popen(
+            [VAULT_CLI, "--config", CFG, "--vault", "fmrace", "task", "update", TASK],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if not wait_for_lock_held(b, PATH):
+            b.wait()
+            print("FAIL: could not catch writer B holding the task lock (too fast?)")
+            return 1
+        try:
+            with open(PATH, encoding="utf-8") as f:
+                intact = f.read(4).startswith("---")
+        except OSError:
+            intact = False
+        if intact:
+            break
+        os.kill(b.pid, signal.SIGCONT)
         b.wait()
-        print("FAIL: could not catch writer B holding the task lock (too fast?)")
+    else:
+        print("FAIL: could not freeze writer B before its write started")
         return 1
     # Confirm B is stopped while holding the lock.
     fd = try_lock_exclusive(lock_path(PATH))
@@ -268,8 +282,11 @@ def freeze_task():
         release(fd)
         os.kill(b.pid, signal.SIGCONT)
         b.wait()
-        print("FAIL: writer B was not holding the lock while stopped")
-        return 1
+        if retry >= 10:
+            print("FAIL: writer B kept releasing the lock before SIGSTOP landed")
+            return 1
+        print("retry — writer B released the lock before SIGSTOP landed")
+        return freeze_task(retry + 1)
     print(f"writer B (pid {b.pid}) frozen holding the task lock")
     a = subprocess.Popen(
         [VAULT_CLI, "--config", CFG, "--vault", "fmrace", "task", "approve", TASK],
@@ -361,25 +378,42 @@ def goal_soak(n, lock_writer_a):
     return 1 if fails else 0
 
 
-def goal_freeze():
-    reset_goal()
-    b = subprocess.Popen(
-        [VAULT_CLI, "--config", CFG, "--vault", "fmrace", "task", "update", TASK],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    if not wait_for_lock_held(b, GOAL_PATH):
+def goal_freeze(retry=0):
+    b = None
+    for _ in range(30):
+        reset_goal()
+        b = subprocess.Popen(
+            [VAULT_CLI, "--config", CFG, "--vault", "fmrace", "task", "update", TASK],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if not wait_for_lock_held(b, GOAL_PATH):
+            b.wait()
+            print("FAIL: could not catch writer B holding the goal lock (too fast?)")
+            return 1
+        try:
+            with open(GOAL_PATH, encoding="utf-8") as f:
+                intact = f.read(4).startswith("---")
+        except OSError:
+            intact = False
+        if intact:
+            break
+        os.kill(b.pid, signal.SIGCONT)
         b.wait()
-        print("FAIL: could not catch writer B holding the goal lock (too fast?)")
+    else:
+        print("FAIL: could not freeze writer B before its write started")
         return 1
     fd = try_lock_exclusive(lock_path(GOAL_PATH))
     if fd is not None:
         release(fd)
         os.kill(b.pid, signal.SIGCONT)
         b.wait()
-        print("FAIL: writer B was not holding the goal lock while stopped")
-        return 1
+        if retry >= 10:
+            print("FAIL: writer B kept releasing the goal lock before SIGSTOP landed")
+            return 1
+        print("retry — writer B released the goal lock before SIGSTOP landed")
+        return goal_freeze(retry + 1)
     print(f"writer B (pid {b.pid}) frozen holding the goal lock")
     # Writer A appends a Progress bullet while B is frozen; it takes the same lock,
     # so it must block until B resumes.
@@ -465,6 +499,272 @@ def lockkey_check():
     return 0 if ok else 1
 
 
+PAD_LINES = 5000
+PAD = "\n".join(f"- note {i}" for i in range(PAD_LINES))
+
+MATRIX_TASK = """---
+page_type: task
+status: next
+phase: todo
+priority: 2
+assignee: bborbe
+task_identifier: 33333333-3333-3333-3333-333333333333
+tags:
+  - alpha
+metrics_sessions:
+  - session_id: 44444444-4444-4444-4444-444444444444
+    started_at: 2026-12-01T00:00:00Z
+---
+Tags: [[Task]]
+
+---
+
+Probe task for the freeze matrix.
+
+# Success Criteria
+
+- [x] box 0
+
+# Definition of Done
+
+- [x] y
+
+# Tasks
+
+- [x] z
+
+# Open Questions
+
+- [ ] q1
+
+# Notes
+
+{pad}
+""".format(pad=PAD)
+
+MATRIX_TASK_NOID = MATRIX_TASK.replace(
+    "task_identifier: 33333333-3333-3333-3333-333333333333\n", ""
+)
+
+MATRIX_TASK_WORKON = MATRIX_TASK.replace("phase: todo", "phase: planning", 1)
+
+MATRIX_TASK_COMPLETE = MATRIX_TASK.replace("- [ ] q1", "- [x] q1")
+
+MATRIX_GOAL = """---
+page_type: goal
+status: next
+phase: todo
+priority: 2
+assignee: bborbe
+task_identifier: 55555555-5555-5555-5555-555555555555
+tags:
+  - alpha
+---
+Tags: [[Goal]]
+
+---
+
+Probe goal for the freeze matrix.
+
+# Success Criteria
+
+- [x] box 0
+
+# Definition of Done
+
+- [x] y
+
+# Progress
+
+- 2026-12-01 — baseline entry
+
+# Notes
+
+{pad}
+""".format(pad=PAD)
+
+MATRIX_GOAL_WORKON = MATRIX_GOAL.replace("phase: todo", "phase: planning", 1)
+
+NEUTRAL_TASK = """---
+page_type: task
+status: completed
+phase: done
+task_identifier: 77777777-7777-7777-7777-777777777777
+---
+Tags: [[Task]]
+
+---
+
+Neutral task for goal freeze pairs.
+"""
+
+
+def reset_matrix_task():
+    with open(PATH, "w", encoding="utf-8") as f:
+        f.write(MATRIX_TASK)
+
+
+def reset_matrix_task_noid():
+    with open(PATH, "w", encoding="utf-8") as f:
+        f.write(MATRIX_TASK_NOID)
+
+
+def reset_matrix_task_workon():
+    with open(PATH, "w", encoding="utf-8") as f:
+        f.write(MATRIX_TASK_WORKON)
+
+
+def reset_matrix_task_complete():
+    with open(PATH, "w", encoding="utf-8") as f:
+        f.write(MATRIX_TASK_COMPLETE)
+
+
+def reset_matrix_goal():
+    # Replace the linked probe task with a neutral one so goal_complete's closure
+    # gate does not see an open task from an earlier pair.
+    with open(PATH, "w", encoding="utf-8") as f:
+        f.write(NEUTRAL_TASK)
+    with open(GOAL_PATH, "w", encoding="utf-8") as f:
+        f.write(MATRIX_GOAL)
+
+
+def reset_matrix_goal_workon():
+    with open(PATH, "w", encoding="utf-8") as f:
+        f.write(NEUTRAL_TASK)
+    with open(GOAL_PATH, "w", encoding="utf-8") as f:
+        f.write(MATRIX_GOAL_WORKON)
+
+
+def freeze_pair(kind, b_args, a_args, reset_fn, label, retry=0):
+    target = PATH if kind == "task" else GOAL_PATH
+    b = None
+    frozen = False
+    for _ in range(30):
+        reset_fn()
+        b = subprocess.Popen(
+            [VAULT_CLI, "--config", CFG, "--vault", "fmrace"] + b_args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if wait_for_lock_held(b, target):
+            # Only accept a freeze taken before B started its (truncate +) write:
+            # a stop mid-write leaves a partial file, which is not the freeze the
+            # control is testing (B between its read and its write).
+            try:
+                with open(target, encoding="utf-8") as f:
+                    intact = f.read(4).startswith("---")
+            except OSError:
+                intact = False
+            if intact:
+                frozen = True
+                break
+            os.kill(b.pid, signal.SIGCONT)
+            b.wait()
+            continue
+        b.wait()
+        if b.returncode != 0:
+            err = b.stderr.read()[:200]
+            print(f"{label}: FAIL writer B exited rc={b.returncode}: {err}")
+            return False
+    if not frozen:
+        print(f"{label}: FAIL could not catch writer B holding the lock")
+        return False
+    fd = try_lock_exclusive(lock_path(target))
+    if fd is not None:
+        # B released the lock before SIGSTOP landed (stopped after its write).
+        release(fd)
+        os.kill(b.pid, signal.SIGCONT)
+        b.wait()
+        if retry >= 10:
+            print(f"{label}: FAIL writer B kept releasing the lock before SIGSTOP landed")
+            return False
+        print(f"{label}: retry — writer B released the lock before SIGSTOP landed")
+        return freeze_pair(kind, b_args, a_args, reset_fn, label, retry + 1)
+    a = subprocess.Popen(
+        [VAULT_CLI, "--config", CFG, "--vault", "fmrace"] + a_args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    time.sleep(0.5)
+    blocked = a.poll() is None
+    os.kill(b.pid, signal.SIGCONT)
+    b.wait()
+    a.wait()
+    if not blocked:
+        print(
+            f"{label}: FAIL writer A was not blocked (rc={a.returncode} "
+            f"stderr={a.stderr.read()[:120]})"
+        )
+        return False
+    ok = b.returncode == 0 and a.returncode == 0
+    print(
+        f"{label}: B_frozen_holding_lock=True A_blocked=True "
+        f"B_rc={b.returncode} A_rc={a.returncode} -> {'OK' if ok else 'FAIL'}"
+    )
+    if not ok:
+        print(f"  B stderr: {b.stderr.read()[:200]}")
+        print(f"  A stderr: {a.stderr.read()[:200]}")
+    return ok
+
+
+def matrix():
+    pairs = [
+        ("update(task)", "task", ["task", "update", TASK],
+         ["task", "set", TASK, "priority", "1"], reset_matrix_task),
+        ("task_approve", "task", ["task", "approve", TASK],
+         ["task", "update", TASK], reset_matrix_task),
+        ("task_defer", "task", ["task", "defer", TASK, "+1d"],
+         ["task", "update", TASK], reset_matrix_task),
+        ("frontmatter_set", "task", ["task", "set", TASK, "priority", "1"],
+         ["task", "update", TASK], reset_matrix_task),
+        ("frontmatter_clear", "task", ["task", "clear", TASK, "priority"],
+         ["task", "update", TASK], reset_matrix_task),
+        ("frontmatter_entity_task_list", "task",
+         ["task", "add", TASK, "tags", "beta"],
+         ["task", "update", TASK], reset_matrix_task),
+        ("metrics_session_append", "task",
+         ["task", "append-metrics-session", TASK, "66666666-6666-6666-6666-666666666666"],
+         ["task", "update", TASK], reset_matrix_task),
+        ("metrics_session_remove", "task",
+         ["task", "remove-metrics-session", TASK, "44444444-4444-4444-4444-444444444444"],
+         ["task", "update", TASK], reset_matrix_task),
+        ("task_answer", "task",
+         ["task", "answer", TASK, "--answer", "1=yes"],
+         ["task", "update", TASK], reset_matrix_task),
+        ("complete", "task", ["task", "complete", TASK],
+         ["task", "update", TASK], reset_matrix_task_complete),
+        ("ensure_task_identifiers", "task", ["task", "backfill-identifiers"],
+         ["task", "update", TASK], reset_matrix_task_noid),
+        ("workon(task)", "task", ["task", "work-on", TASK, "--mode", "headless"],
+         ["task", "update", TASK], reset_matrix_task_workon),
+        ("update(goal sync)", "goal", ["task", "update", TASK],
+         ["goal", "set", GOAL, "priority", "1"], reset_goal),
+        ("goal_approve", "goal", ["goal", "approve", GOAL],
+         ["goal", "defer", GOAL, "+1d"], reset_matrix_goal),
+        ("goal_defer", "goal", ["goal", "defer", GOAL, "+1d"],
+         ["goal", "set", GOAL, "priority", "1"], reset_matrix_goal),
+        ("goal_complete", "goal", ["goal", "complete", GOAL],
+         ["goal", "set", GOAL, "priority", "1"], reset_matrix_goal),
+        ("goal_frontmatter_set", "goal", ["goal", "set", GOAL, "priority", "1"],
+         ["goal", "defer", GOAL, "+1d"], reset_matrix_goal),
+        ("goal_frontmatter_clear", "goal", ["goal", "clear", GOAL, "priority"],
+         ["goal", "defer", GOAL, "+1d"], reset_matrix_goal),
+        ("goal_frontmatter_entity_list", "goal",
+         ["goal", "add", GOAL, "tags", "beta"],
+         ["goal", "defer", GOAL, "+1d"], reset_matrix_goal),
+        ("goal_workon", "goal", ["goal", "work-on", GOAL, "--mode", "headless"],
+         ["goal", "defer", GOAL, "+1d"], reset_matrix_goal_workon),
+    ]
+    fails = 0
+    for label, kind, b_args, a_args, reset_fn in pairs:
+        if not freeze_pair(kind, b_args, a_args, reset_fn, label):
+            fails += 1
+    print(f"\n{fails} of {len(pairs)} freeze pairs failed")
+    return 1 if fails else 0
+
+
 def main():
     os.makedirs(TASKS, exist_ok=True)
     os.makedirs(GOALS, exist_ok=True)
@@ -476,6 +776,8 @@ def main():
         return goal_freeze()
     if mode == "lockkey":
         return lockkey_check()
+    if mode == "matrix":
+        return matrix()
     if mode == "goal":
         n = int(sys.argv[2]) if len(sys.argv) > 2 else 20
         return goal_soak(n, lock_writer_a=True)

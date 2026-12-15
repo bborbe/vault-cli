@@ -1,0 +1,5 @@
+binary: /Users/bborbe/.cache/vault-cli/bin/vault-cli sha256=0e77ccb63c6d4b388466bd43692daf8c25dda642feb9c268490d84e4474aac8c
+repo head: 305344a
+writer B (pid 72812) frozen holding the task lock
+writer A blocked on the lock for 1.0s: True
+writer B rc=0 writer A rc=0 approved_at=True planning=True -> OK

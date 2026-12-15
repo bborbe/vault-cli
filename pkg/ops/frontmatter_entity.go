@@ -116,79 +116,87 @@ func (o *goalSetOperation) Execute(
 	ctx context.Context,
 	vaultPath, entityName, key, value, reason, gateSuccessor, actor string,
 ) error {
-	goal, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
 	if err != nil {
 		return errors.Wrap(ctx, err, "find goal")
 	}
 
-	// Read the owner before any mutation: the append below must record the id
-	// that SetField is about to overwrite.
-	previous := goal.ClaudeSessionID()
+	return withFileLock(ctx, lookup.FilePath, func() error {
+		goal, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read goal inside lock")
+		}
 
-	// Refuse a non-empty blocked_by before anything is mutated — see
-	// blockedBySetRefusal. Nothing below runs on this path, so the goal file
-	// stays byte-identical.
-	if err := blockedBySetRefusal(ctx, "goal", entityName, key, value); err != nil {
-		return err
-	}
+		// Read the owner before any mutation: the append below must record the id
+		// that SetField is about to overwrite.
+		previous := goal.ClaudeSessionID()
 
-	// Refuse a direct provenance write before anything is mutated — see
-	// flagProvenanceSetRefusal. Nothing below runs on this path, so the goal file
-	// stays byte-identical.
-	if err := flagProvenanceSetRefusal(ctx, "goal", entityName, key); err != nil {
-		return err
-	}
-
-	// Refuse a direct todo -> planning move before anything is mutated — see
-	// goalTodoPlanningSetRefusal. Nothing below runs on this path, so the goal
-	// file stays byte-identical.
-	if err := goalTodoPlanningSetRefusal(ctx, goal, entityName, key, value); err != nil {
-		return err
-	}
-
-	// One-step close-out: when this invocation sets a close-out goal status,
-	// persist reason and successor first so both land in a single WriteGoal.
-	if err := writeGoalCloseOutFieldsIfCloseOut(ctx, goal, key, value, reason, gateSuccessor); err != nil {
-		return err
-	}
-
-	// The displaced owner must be appended before SetField overwrites it, so the
-	// single WriteGoal below persists the new id and the recorded outgoing id
-	// together.
-	if displacesSessionOwner(key, previous, value) {
-		goal.AppendMetricsSession(domain.MetricsSession{
-			SessionID: previous,
-			StartedAt: libtime.DateOrDateTime(o.currentDateTime.Now().Time()),
-		})
-	}
-
-	// Flag provenance is composed onto the same map as the flag itself, so the
-	// single WriteGoal below persists all three keys together and no reader can
-	// observe a flag without its writer. The refusal for a blank actor leaves the
-	// file byte-identical because it runs before any mutation. The status
-	// promotion is composed onto the same map too, so it lands in that same write.
-	if key == "flag" {
-		if err := writeFlagProvenance(
-			ctx, &goal.FrontmatterMap,
-			value, actor, "goal", entityName, o.currentDateTime,
-		); err != nil {
+		// Refuse a non-empty blocked_by before anything is mutated — see
+		// blockedBySetRefusal. Nothing below runs on this path, so the goal file
+		// stays byte-identical.
+		if err := blockedBySetRefusal(ctx, "goal", entityName, key, value); err != nil {
 			return err
 		}
-		promoteStatusOnFlag(&goal.FrontmatterMap, value)
-	}
 
-	if err := goal.SetField(ctx, key, value); err != nil {
-		if key == "status" && strings.Contains(err.Error(), "missing close-out field(s)") {
-			err = errors.Errorf(ctx,
-				"%s\nTry: vault-cli goal set \"%s\" status %s --reason \"<text>\" --gate-successor \"<successor|none>\"",
-				err.Error(), entityName, value)
+		// Refuse a direct provenance write before anything is mutated — see
+		// flagProvenanceSetRefusal. Nothing below runs on this path, so the goal file
+		// stays byte-identical.
+		if err := flagProvenanceSetRefusal(ctx, "goal", entityName, key); err != nil {
+			return err
 		}
-		return errors.Wrap(ctx, err, fmt.Sprintf("set field %q", key))
-	}
-	if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return errors.Wrap(ctx, err, "write goal")
-	}
-	return nil
+
+		// Refuse a direct todo -> planning move before anything is mutated — see
+		// goalTodoPlanningSetRefusal. Nothing below runs on this path, so the goal
+		// file stays byte-identical.
+		if err := goalTodoPlanningSetRefusal(ctx, goal, entityName, key, value); err != nil {
+			return err
+		}
+
+		// One-step close-out: when this invocation sets a close-out goal status,
+		// persist reason and successor first so both land in a single WriteGoal.
+		if err := writeGoalCloseOutFieldsIfCloseOut(ctx, goal, key, value, reason, gateSuccessor); err != nil {
+			return err
+		}
+
+		// The displaced owner must be appended before SetField overwrites it, so the
+		// single WriteGoal below persists the new id and the recorded outgoing id
+		// together.
+		if displacesSessionOwner(key, previous, value) {
+			goal.AppendMetricsSession(domain.MetricsSession{
+				SessionID: previous,
+				StartedAt: libtime.DateOrDateTime(o.currentDateTime.Now().Time()),
+			})
+		}
+
+		// Flag provenance is composed onto the same map as the flag itself, so the
+		// single WriteGoal below persists all three keys together and no reader can
+		// observe a flag without its writer. The refusal for a blank actor leaves the
+		// file byte-identical because it runs before any mutation. The status
+		// promotion is composed onto the same map too, so it lands in that same write.
+		if key == "flag" {
+			if err := writeFlagProvenance(
+				ctx, &goal.FrontmatterMap,
+				value, actor, "goal", entityName, o.currentDateTime,
+			); err != nil {
+				return err
+			}
+			promoteStatusOnFlag(&goal.FrontmatterMap, value)
+		}
+
+		if err := goal.SetField(ctx, key, value); err != nil {
+			if key == "status" && strings.Contains(err.Error(), "missing close-out field(s)") {
+				err = errors.Errorf(ctx,
+					"%s\nTry: vault-cli goal set \"%s\" status %s --reason \"<text>\" --gate-successor \"<successor|none>\"",
+					err.Error(), entityName, value)
+			}
+			return errors.Wrap(ctx, err, fmt.Sprintf("set field %q", key))
+		}
+		if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
+			return errors.Wrap(ctx, err, "write goal")
+		}
+		return nil
+	})
 }
 
 // displacesSessionOwner reports whether a claude_session_id write replaces a
@@ -510,15 +518,22 @@ func (o *goalClearOperation) Execute(
 	ctx context.Context,
 	vaultPath, entityName, key string,
 ) error {
-	goal, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
 	if err != nil {
 		return errors.Wrap(ctx, err, "find goal")
 	}
-	goal.ClearField(key)
-	if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return errors.Wrap(ctx, err, "write goal")
-	}
-	return nil
+	return withFileLock(ctx, lookup.FilePath, func() error {
+		goal, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read goal inside lock")
+		}
+		goal.ClearField(key)
+		if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
+			return errors.Wrap(ctx, err, "write goal")
+		}
+		return nil
+	})
 }
 
 // NewGoalClearOperation creates an EntityClearOperation for goals.
@@ -653,50 +668,57 @@ func (o *goalTagsListOperation) Execute(
 	ctx context.Context,
 	vaultPath, entityName, key, value string,
 ) error {
-	goal, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
+	// Learn the goal's path for the lock; the authoritative read happens inside it.
+	lookup, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
 	if err != nil {
 		return errors.Wrap(ctx, err, "find goal")
 	}
-	if knownGoalScalarFields[key] {
-		return errors.Errorf(ctx, "not a list field: %q", key)
-	}
-	if key != "tags" && key != "blocked_by" && key != "topics" {
-		return errors.Errorf(ctx, "unknown field: %q", key)
-	}
-
-	if key == "blocked_by" {
-		if err := blockedByAppendRefusal(ctx, "goal", entityName, goal.Get("blocked_by")); err != nil {
-			return err
+	return withFileLock(ctx, lookup.FilePath, func() error {
+		goal, err := o.goalStorage.FindGoalByName(ctx, vaultPath, entityName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read goal inside lock")
 		}
-	}
+		if knownGoalScalarFields[key] {
+			return errors.Errorf(ctx, "not a list field: %q", key)
+		}
+		if key != "tags" && key != "blocked_by" && key != "topics" {
+			return errors.Errorf(ctx, "unknown field: %q", key)
+		}
 
-	var current []string
-	switch key {
-	case "tags":
-		current = goal.Tags()
-	case "blocked_by":
-		current = goal.BlockedBy()
-	case "topics":
-		current = goal.Topics()
-	}
+		if key == "blocked_by" {
+			if err := blockedByAppendRefusal(ctx, "goal", entityName, goal.Get("blocked_by")); err != nil {
+				return err
+			}
+		}
 
-	updated, err := applyListMutation(ctx, current, value, o.mode)
-	if err != nil {
-		return errors.Wrap(ctx, err, fmt.Sprintf("%s field %q", o.mode, key))
-	}
+		var current []string
+		switch key {
+		case "tags":
+			current = goal.Tags()
+		case "blocked_by":
+			current = goal.BlockedBy()
+		case "topics":
+			current = goal.Topics()
+		}
 
-	switch key {
-	case "tags":
-		goal.SetTags(updated)
-	case "blocked_by":
-		goal.SetBlockedBy(updated)
-	case "topics":
-		goal.SetTopics(updated)
-	}
-	if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
-		return errors.Wrap(ctx, err, "write goal")
-	}
-	return nil
+		updated, err := applyListMutation(ctx, current, value, o.mode)
+		if err != nil {
+			return errors.Wrap(ctx, err, fmt.Sprintf("%s field %q", o.mode, key))
+		}
+
+		switch key {
+		case "tags":
+			goal.SetTags(updated)
+		case "blocked_by":
+			goal.SetBlockedBy(updated)
+		case "topics":
+			goal.SetTopics(updated)
+		}
+		if err := o.goalStorage.WriteGoal(ctx, goal); err != nil {
+			return errors.Wrap(ctx, err, "write goal")
+		}
+		return nil
+	})
 }
 
 // NewGoalListAddOperation creates an EntityListAddOperation for goals.
@@ -946,56 +968,64 @@ func (o *taskListOperation) Execute(
 	ctx context.Context,
 	vaultPath, taskName, key, value string,
 ) error {
-	task, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+	// Learn the task's path for the lock; the authoritative read happens inside it.
+	lookup, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
 	if err != nil {
 		return errors.Wrap(ctx, err, "find task")
 	}
 
-	if err := metricsSessionsWriteRefusal(ctx, taskName, key); err != nil {
-		return err
-	}
+	return withFileLock(ctx, lookup.FilePath, func() error {
+		task, err := o.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task inside lock")
+		}
 
-	if knownTaskScalarFields[key] {
-		return errors.Errorf(ctx, "not a list field: %q", key)
-	}
-	if !knownTaskListFields[key] {
-		return errors.Errorf(ctx, "unknown field: %q", key)
-	}
-
-	if key == "blocked_by" {
-		if err := blockedByAppendRefusal(ctx, "task", taskName, task.Get("blocked_by")); err != nil {
+		if err := metricsSessionsWriteRefusal(ctx, taskName, key); err != nil {
 			return err
 		}
-	}
 
-	var current []string
-	switch key {
-	case "goals":
-		current = task.Goals()
-	case "tags":
-		current = task.Tags()
-	case "blocked_by":
-		current = task.BlockedBy()
-	}
+		if knownTaskScalarFields[key] {
+			return errors.Errorf(ctx, "not a list field: %q", key)
+		}
+		if !knownTaskListFields[key] {
+			return errors.Errorf(ctx, "unknown field: %q", key)
+		}
 
-	updated, err := applyListMutation(ctx, current, value, o.mode)
-	if err != nil {
-		return errors.Wrap(ctx, err, fmt.Sprintf("%s field %q", o.mode, key))
-	}
+		if key == "blocked_by" {
+			if err := blockedByAppendRefusal(ctx, "task", taskName, task.Get("blocked_by")); err != nil {
+				return err
+			}
+		}
 
-	switch key {
-	case "goals":
-		task.SetGoals(updated)
-	case "tags":
-		task.SetTags(updated)
-	case "blocked_by":
-		task.SetBlockedBy(updated)
-	}
+		var current []string
+		switch key {
+		case "goals":
+			current = task.Goals()
+		case "tags":
+			current = task.Tags()
+		case "blocked_by":
+			current = task.BlockedBy()
+		}
 
-	if err := o.taskStorage.WriteTask(ctx, task); err != nil {
-		return errors.Wrap(ctx, err, "write task")
-	}
-	return nil
+		updated, err := applyListMutation(ctx, current, value, o.mode)
+		if err != nil {
+			return errors.Wrap(ctx, err, fmt.Sprintf("%s field %q", o.mode, key))
+		}
+
+		switch key {
+		case "goals":
+			task.SetGoals(updated)
+		case "tags":
+			task.SetTags(updated)
+		case "blocked_by":
+			task.SetBlockedBy(updated)
+		}
+
+		if err := o.taskStorage.WriteTask(ctx, task); err != nil {
+			return errors.Wrap(ctx, err, "write task")
+		}
+		return nil
+	})
 }
 
 // applyListMutation adds or removes a value from a string slice.

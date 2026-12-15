@@ -681,7 +681,8 @@ var _ = Describe("NewGoalListAddOperation", func() {
 
 		It("calls FindGoalByName and WriteGoal with updated tags", func() {
 			Expect(err).To(BeNil())
-			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(1))
+			// Two reads: one to learn the path for the lock, one inside it.
+			Expect(mockGoalStorage.FindGoalByNameCallCount()).To(Equal(2))
 			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(1))
 			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
 			Expect(writtenGoal.Tags()).To(ContainElement("new-tag"))
@@ -965,7 +966,8 @@ var _ = Describe("NewTaskListAddOperation", func() {
 
 		It("calls FindTaskByName and WriteTask with updated goals", func() {
 			Expect(err).To(BeNil())
-			Expect(mockTaskStorage.FindTaskByNameCallCount()).To(Equal(1))
+			// Two reads: one to learn the path for the lock, one inside it.
+			Expect(mockTaskStorage.FindTaskByNameCallCount()).To(Equal(2))
 			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
 			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
 			Expect(writtenTask.Goals()).To(ContainElement("new-goal"))

@@ -104,8 +104,10 @@ func (c *completeOperation) Execute(
 ) (MutationResult, error) {
 	var warnings []string
 
-	// Find and read the task
-	task, err := c.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+	// Find the task once to learn its file path; the authoritative read happens
+	// inside the file lock so a writer landing between the read and the write
+	// cannot be reverted.
+	lookup, err := c.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
 	if err != nil {
 		return MutationResult{
 			Success: false,
@@ -117,41 +119,65 @@ func (c *completeOperation) Execute(
 		)
 	}
 
-	// Handle recurring tasks differently
-	if task.Recurring() != "" {
-		return c.handleRecurringTask(ctx, task, vaultPath, vaultName, warnings)
-	}
-
-	// Check subtask completion for non-recurring tasks, unless forced
-	if !force {
-		if result, shouldBlock, blockErr := c.checkSubtaskCompletion(ctx, task); shouldBlock {
-			return result, blockErr
+	var task *domain.Task
+	var result MutationResult
+	if lockErr := withFileLock(ctx, lookup.FilePath, func() error {
+		fresh, err := c.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(ctx, err, "re-read task inside lock")
 		}
+		task = fresh
+
+		// Handle recurring tasks differently
+		if fresh.Recurring() != "" {
+			r, err := c.handleRecurringTask(ctx, fresh, vaultPath, vaultName, warnings)
+			result = r
+			return err
+		}
+
+		// Check subtask completion for non-recurring tasks, unless forced
+		if !force {
+			if r, shouldBlock, blockErr := c.checkSubtaskCompletion(ctx, fresh); shouldBlock {
+				result = r
+				return blockErr
+			}
+		}
+
+		// One-step close-out: persist reason and successor before the status
+		// transition so both land in a single WriteTask. Fields are written only
+		// when provided — the two-step close-out (fields already in the file) works
+		// unchanged, and recurring tasks (status never changes) are untouched.
+		if r, err := c.setCompletedStatus(ctx, fresh, reason, gateSuccessor); err != nil {
+			result = r
+			return err
+		}
+		fresh.SetPhase(domain.TaskPhaseDone.Ptr())
+		nowTime := c.currentDateTime.Now().Time()
+		completedD := libtime.DateOrDateTime(nowTime)
+		fresh.SetCompletedDate(&completedD)
+		c.applyCompletionMetrics(ctx, fresh, completedD)
+
+		// Write updated task
+		if err := c.taskStorage.WriteTask(ctx, fresh); err != nil {
+			result = MutationResult{
+				Success: false,
+				Error:   err.Error(),
+			}
+			return errors.Wrap(
+				ctx,
+				err,
+				"write task",
+			)
+		}
+		return nil
+	}); lockErr != nil {
+		return result, lockErr
 	}
 
-	// One-step close-out: persist reason and successor before the status
-	// transition so both land in a single WriteTask. Fields are written only
-	// when provided — the two-step close-out (fields already in the file) works
-	// unchanged, and recurring tasks (status never changes) are untouched.
-	if result, err := c.setCompletedStatus(ctx, task, reason, gateSuccessor); err != nil {
-		return result, err
-	}
-	task.SetPhase(domain.TaskPhaseDone.Ptr())
-	nowTime := c.currentDateTime.Now().Time()
-	completedD := libtime.DateOrDateTime(nowTime)
-	task.SetCompletedDate(&completedD)
-	c.applyCompletionMetrics(ctx, task, completedD)
-
-	// Write updated task
-	if err := c.taskStorage.WriteTask(ctx, task); err != nil {
-		return MutationResult{
-			Success: false,
-			Error:   err.Error(),
-		}, errors.Wrap(
-			ctx,
-			err,
-			"write task",
-		)
+	// Recurring tasks are fully handled by handleRecurringTask.
+	if task.Recurring() != "" {
+		return result, nil
 	}
 
 	// The goal's `# Tasks` list is deliberately NOT written here any more.
@@ -181,7 +207,7 @@ func (c *completeOperation) Execute(
 		slog.Warn("complete warning", "warning", warning)
 	}
 
-	result := MutationResult{
+	result = MutationResult{
 		Success:  true,
 		Name:     task.Name,
 		Vault:    vaultName,

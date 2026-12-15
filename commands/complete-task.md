@@ -76,8 +76,10 @@ Mark task as complete using vault-cli. Handles normal and recurring tasks approp
    a. Read task file to check completion state
    b. If incomplete items:
       ```bash
-      vault-cli task set "{task_name}" phase human_review
+      vault-cli task request-review "{task_name}"
       ```
+      The verb decides the phase: it moves the task to `human_review` only when no
+      `# Tasks` box is open, and refuses leaving the phase unchanged otherwise.
       Return: `{"success": false, "reason": "incomplete items"}`
       STOP.
 
@@ -99,7 +101,7 @@ Mark task as complete using vault-cli. Handles normal and recurring tasks approp
 
 <success_criteria>
 - vault-cli task complete invoked (NOT Edit tool for frontmatter)
-- **MODE=non_interactive**: Returns JSON only, sets phase=human_review if incomplete
+- **MODE=non_interactive**: Returns JSON only, calls `vault-cli task request-review` if incomplete (moves to `human_review` only when no `# Tasks` box is open)
 - **MODE=interactive**: Shows completion %, aborts with `--force` hint if incomplete (no prompts), reports result on success
 - Goal state is **not** written — the goal's `# Tasks` list is a derived copy; rollup reads the task's `goals:` frontmatter (deliberate, `pkg/ops/complete.go:144`)
 - Today's daily note updated (by vault-cli) — a task tracked only in an earlier day's note is not touched there

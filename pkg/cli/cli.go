@@ -1598,6 +1598,7 @@ func createTaskCommands(
 	cmd.AddCommand(createTaskGetCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskSetCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskApproveCommand(ctx, configLoader, vaultName, outputFormat))
+	cmd.AddCommand(createTaskRequestReviewCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskAnswerCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskClearCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskShowCommand(ctx, configLoader, vaultName, outputFormat))
@@ -3132,6 +3133,69 @@ func createTaskApproveCommand(
 	}
 	cmd.Flags().StringVar(&approvedBy, "by", "operator", "Who is approving; recorded as approved_by")
 	cmd.Flags().StringVar(&assigneeFlag, "assignee", "", "Set the task's assignee; overrides an empty or existing assignee (defaults to the configured current user)")
+	return cmd
+}
+
+// createTaskRequestReviewCommand builds `vault-cli task request-review`, the
+// CLI surface over the pkg/ops request-review operation. It moves a task from
+// phase execution to phase human_review when only the operator's verdict
+// remains, and like `task approve` exits non-zero when a refusal is printed as
+// JSON.
+//
+//nolint:dupl // Mutation commands have similar structure but different operations
+func createTaskRequestReviewCommand(
+	ctx context.Context,
+	configLoader *config.Loader,
+	vaultName *string,
+	outputFormat *string,
+) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "request-review <task-name>",
+		Short: "Move a task from execution to human_review when only the operator's verdict remains",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			taskName := args[0]
+
+			vaults, err := getVaults(ctx, configLoader, vaultName)
+			if err != nil {
+				return errors.Wrap(ctx, err, "get vaults")
+			}
+
+			dispatcher := ops.NewVaultDispatcher()
+			err = dispatcher.FirstSuccess(ctx, vaults, func(vault *config.Vault) error {
+				storageConfig := storage.NewConfigFromVault(vault)
+				taskStore := storage.NewTaskStorage(storageConfig)
+				requestOp := ops.NewTaskRequestReviewOperation(taskStore)
+				result, err := requestOp.Execute(ctx, vault.Path, taskName, vault.Name)
+				if err != nil {
+					return err
+				}
+				if OutputFormat(*outputFormat).IsJSON() {
+					return PrintJSON(map[string]any{
+						"success": true,
+						"name":    result.Name,
+						"phase":   string(domain.TaskPhaseHumanReview),
+					})
+				}
+				fmt.Printf(
+					"✅ Requested review of %s: phase %s\n",
+					result.Name,
+					domain.TaskPhaseHumanReview,
+				)
+				return nil
+			})
+			if err != nil {
+				// The JSON error object is printed and the error is then returned,
+				// so a refusal exits non-zero in both output modes — matching
+				// `task approve`.
+				if OutputFormat(*outputFormat).IsJSON() {
+					_ = PrintJSON(map[string]any{"success": false, "error": err.Error()})
+				}
+				return err
+			}
+			return nil
+		},
+	}
 	return cmd
 }
 

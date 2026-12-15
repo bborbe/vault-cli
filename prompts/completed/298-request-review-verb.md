@@ -1,5 +1,9 @@
 ---
-status: draft
+status: completed
+created: "2026-12-15T12:38:47Z"
+queued: "2026-12-15T12:38:47Z"
+completed: "2026-12-15T12:59:10Z"
+pr-url: https://github.com/bborbe/vault-cli/pull/453
 task: 0b16c471-b3a4-40b0-9ec2-f63d643739c7
 ---
 

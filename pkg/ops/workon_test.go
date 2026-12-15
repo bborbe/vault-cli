@@ -99,9 +99,10 @@ var _ = Describe("WorkOnOperation", func() {
 		})
 
 		It("calls FindTaskByName", func() {
-			// Twice: once to load the task, once to re-read it before the child is
-			// spawned so the fresh session id lands on disk before the child exists.
-			Expect(mockTaskStorage.FindTaskByNameCallCount()).To(Equal(2))
+			// Three times: once to learn the path for the Execute lock, once inside it,
+			// once inside the persist lock so the session id lands on disk before the
+			// child is spawned.
+			Expect(mockTaskStorage.FindTaskByNameCallCount()).To(Equal(3))
 			actualCtx, actualVaultPath, actualTaskName := mockTaskStorage.FindTaskByNameArgsForCall(
 				0,
 			)
@@ -111,10 +112,10 @@ var _ = Describe("WorkOnOperation", func() {
 		})
 
 		It("re-reads the task from the vault path before spawning the session", func() {
-			Expect(mockTaskStorage.FindTaskByNameCallCount()).To(Equal(2))
-			// The second FindTaskByName is persistSessionAndMetrics' pre-spawn
-			// re-read: the session id is written to disk before the child is spawned.
-			_, reReadVaultPath, reReadTaskName := mockTaskStorage.FindTaskByNameArgsForCall(1)
+			Expect(mockTaskStorage.FindTaskByNameCallCount()).To(Equal(3))
+			// The last FindTaskByName is persistSessionAndMetrics' in-lock re-read:
+			// the session id is written to disk before the child is spawned.
+			_, reReadVaultPath, reReadTaskName := mockTaskStorage.FindTaskByNameArgsForCall(2)
 			Expect(reReadVaultPath).To(Equal(vaultPath))
 			Expect(reReadTaskName).To(Equal(taskName))
 		})
@@ -1076,9 +1077,10 @@ var _ = Describe("WorkOnOperation", func() {
 	Context("when the pre-spawn persist re-read fails", func() {
 		BeforeEach(func() {
 			mockTaskStorage.FindTaskByNameReturnsOnCall(0, task, nil)
-			// The failing call is persistSessionAndMetrics' PRE-SPAWN re-read,
+			mockTaskStorage.FindTaskByNameReturnsOnCall(1, task, nil)
+			// The failing call is persistSessionAndMetrics' PRE-SPAWN in-lock re-read,
 			// which runs before StartSession is ever called.
-			mockTaskStorage.FindTaskByNameReturnsOnCall(1, nil, ErrTest)
+			mockTaskStorage.FindTaskByNameReturnsOnCall(2, nil, ErrTest)
 		})
 
 		It("returns a wrapped error and Success=false", func() {
@@ -1249,7 +1251,9 @@ var _ = Describe("WorkOnOperation", func() {
 			BeforeEach(func() {
 				mockTaskStorage.FindTaskByNameReturnsOnCall(0, task, nil)
 				mockTaskStorage.FindTaskByNameReturnsOnCall(1, task, nil)
-				mockTaskStorage.FindTaskByNameReturnsOnCall(2, nil, ErrTest)
+				mockTaskStorage.FindTaskByNameReturnsOnCall(2, task, nil)
+				// The clear's in-lock re-read fails.
+				mockTaskStorage.FindTaskByNameReturnsOnCall(3, nil, ErrTest)
 				mockStarter.StartSessionReturns(ErrTest)
 			})
 

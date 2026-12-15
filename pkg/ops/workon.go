@@ -93,7 +93,8 @@ func (w *workOnOperation) Execute(
 ) (MutationResult, error) {
 	var warnings []string
 
-	task, err := w.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+	// Learn the task's path for the lock; the authoritative read happens inside it.
+	lookup, err := w.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
 	if err != nil {
 		return MutationResult{
 			Success: false,
@@ -106,32 +107,45 @@ func (w *workOnOperation) Execute(
 	}
 
 	starter, resumer, launcherWarnings, err := w.resolveSessionTargets(
-		ctx, vaultPath, vault, task, isInteractive,
+		ctx, vaultPath, vault, lookup, isInteractive,
 	)
 	if err != nil {
 		return MutationResult{Success: false, Error: err.Error()}, err
 	}
 	warnings = append(warnings, launcherWarnings...)
 
-	if err := advancePhaseIfEntering(ctx, task, taskName); err != nil {
-		return MutationResult{Success: false, Error: err.Error()}, err
-	}
+	var task *domain.Task
+	var result MutationResult
+	if lockErr := withFileLock(ctx, lookup.FilePath, func() error {
+		fresh, err := w.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(ctx, err, "re-read task inside lock")
+		}
+		task = fresh
 
-	_ = task.SetStatus(domain.TaskStatusInProgress)
+		if err := advancePhaseIfEntering(ctx, fresh, taskName); err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return err
+		}
 
-	if w := applyAssigneeMatrix(task, assignee); w != "" {
-		warnings = append(warnings, w)
-	}
+		_ = fresh.SetStatus(domain.TaskStatusInProgress)
 
-	if err := w.taskStorage.WriteTask(ctx, task); err != nil {
-		return MutationResult{
-			Success: false,
-			Error:   err.Error(),
-		}, errors.Wrap(
-			ctx,
-			err,
-			"write task",
-		)
+		if w := applyAssigneeMatrix(fresh, assignee); w != "" {
+			warnings = append(warnings, w)
+		}
+
+		if err := w.taskStorage.WriteTask(ctx, fresh); err != nil {
+			result = MutationResult{Success: false, Error: err.Error()}
+			return errors.Wrap(
+				ctx,
+				err,
+				"write task",
+			)
+		}
+		return nil
+	}); lockErr != nil {
+		return result, lockErr
 	}
 
 	today := w.currentDateTime.Now().Format("2006-01-02")
@@ -497,23 +511,31 @@ func persistSessionAndMetrics(
 	taskName string,
 	sessionID string,
 	startedAt libtime.DateOrDateTime,
+	taskFilePath string,
 	taskStorage storage.TaskStorage,
 ) (string, error) {
-	refreshed, err := taskStorage.FindTaskByName(ctx, vaultPath, taskName)
-	if err != nil {
-		return "", errors.Wrap(ctx, err, "re-read task after claude session")
+	var persisted string
+	if lockErr := withFileLock(ctx, taskFilePath, func() error {
+		refreshed, err := taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task after claude session")
+		}
+		if refreshed.ClaudeSessionID() == "" {
+			refreshed.SetClaudeSessionID(sessionID)
+		}
+		refreshed.AppendMetricsSession(domain.MetricsSession{
+			SessionID: sessionID,
+			StartedAt: startedAt,
+		})
+		if err := taskStorage.WriteTask(ctx, refreshed); err != nil {
+			return errors.Wrap(ctx, err, "save session id to task")
+		}
+		persisted = sessionID
+		return nil
+	}); lockErr != nil {
+		return "", lockErr
 	}
-	if refreshed.ClaudeSessionID() == "" {
-		refreshed.SetClaudeSessionID(sessionID)
-	}
-	refreshed.AppendMetricsSession(domain.MetricsSession{
-		SessionID: sessionID,
-		StartedAt: startedAt,
-	})
-	if err := taskStorage.WriteTask(ctx, refreshed); err != nil {
-		return "", errors.Wrap(ctx, err, "save session id to task")
-	}
-	return sessionID, nil
+	return persisted, nil
 }
 
 // clearSessionAndMetrics re-reads the task after a spawn failure and clears only the
@@ -525,23 +547,26 @@ func (w *workOnOperation) clearSessionAndMetrics(
 	vaultPath string,
 	taskName string,
 	sessionID string,
+	taskFilePath string,
 ) error {
-	refreshed, err := w.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
-	if err != nil {
-		return errors.Wrap(ctx, err, "re-read task after spawn failure")
-	}
-	refreshed.ClearClaudeSessionID()
-	var kept []domain.MetricsSession
-	for _, m := range refreshed.MetricsSessions() {
-		if m.SessionID != sessionID {
-			kept = append(kept, m)
+	return withFileLock(ctx, taskFilePath, func() error {
+		refreshed, err := w.taskStorage.FindTaskByName(ctx, vaultPath, taskName)
+		if err != nil {
+			return errors.Wrap(ctx, err, "re-read task after spawn failure")
 		}
-	}
-	refreshed.Set("metrics_sessions", kept)
-	if err := w.taskStorage.WriteTask(ctx, refreshed); err != nil {
-		return errors.Wrap(ctx, err, "clear session id after spawn failure")
-	}
-	return nil
+		refreshed.ClearClaudeSessionID()
+		var kept []domain.MetricsSession
+		for _, m := range refreshed.MetricsSessions() {
+			if m.SessionID != sessionID {
+				kept = append(kept, m)
+			}
+		}
+		refreshed.Set("metrics_sessions", kept)
+		if err := w.taskStorage.WriteTask(ctx, refreshed); err != nil {
+			return errors.Wrap(ctx, err, "clear session id after spawn failure")
+		}
+		return nil
+	})
 }
 
 // handleClaudeSession starts or returns an existing Claude session for the task.
@@ -562,7 +587,7 @@ func (w *workOnOperation) handleClaudeSession(
 ) (string, error) {
 	if existing := task.ClaudeSessionID(); existing != "" {
 		startedAt := libtime.DateOrDateTime(w.currentDateTime.Now().Time())
-		sessionID, err := persistSessionAndMetrics(ctx, vaultPath, task.Name, existing, startedAt, w.taskStorage)
+		sessionID, err := persistSessionAndMetrics(ctx, vaultPath, task.Name, existing, startedAt, task.FilePath, w.taskStorage)
 		return sessionID, err
 	}
 	if starter == nil {
@@ -580,7 +605,7 @@ func (w *workOnOperation) handleClaudeSession(
 	// scan. persistSessionAndMetrics re-reads before writing, so this never reverts
 	// concurrent edits to the same vault file.
 	startedAt := libtime.DateOrDateTime(w.currentDateTime.Now().Time())
-	if _, err := persistSessionAndMetrics(ctx, vaultPath, task.Name, sessionID, startedAt, w.taskStorage); err != nil {
+	if _, err := persistSessionAndMetrics(ctx, vaultPath, task.Name, sessionID, startedAt, task.FilePath, w.taskStorage); err != nil {
 		return "", errors.Wrap(ctx, err, "persist claude session before spawn")
 	}
 	if err := starter.StartSession(ctx, sessionID, prompt, sessionDir, task.Name, isInteractive); err != nil {
@@ -596,7 +621,7 @@ func (w *workOnOperation) handleClaudeSession(
 		// Compensating clear: a failed turn must not leave a resumable-looking id on
 		// disk. Re-read and clear only the id and this run's metrics entry, preserving
 		// any frontmatter the child wrote before failing.
-		if clearErr := w.clearSessionAndMetrics(ctx, vaultPath, task.Name, sessionID); clearErr != nil {
+		if clearErr := w.clearSessionAndMetrics(ctx, vaultPath, task.Name, sessionID, task.FilePath); clearErr != nil {
 			slog.Warn("workon warning", "warning", fmt.Sprintf("failed to clear claude session id after spawn failure: %v", clearErr))
 		}
 		return "", errors.Wrap(ctx, err, "start claude session")

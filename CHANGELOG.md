@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: add `vault-cli task request-review <task-name>` — moves a task from `phase: execution` to `phase: human_review` deliberately, refusing with the phase unchanged while any `# Tasks` checkbox (`- [ ]` or `- [/]`) is still open or when the task is not at `phase: execution`; adds the `/vault-cli:request-review-task` slash command and switches `complete-task --non-interactive`'s incomplete-items branch to delegate to the new verb instead of writing `phase: human_review` directly. Task: 0b16c471-b3a4-40b0-9ec2-f63d643739c7
+
 ## v0.217.0
 
 - feat: **`status: hold` and `defer_date` may coexist — drop the `HOLD_WITH_DEFER_DATE` lint rule and stop `task defer` promoting a held task to `in_progress`.** `hold` means paused and `defer_date` is a hide-until visibility gate, so the two are orthogonal. `docs/task-writing.md` § Calendar-as-commitment now states that `defer_date` hides the task until its date, that auto-start at the date needs `flag: true` (the flagged tick queries `flag=true&status=in_progress&due=now`), and that a held row stays paused past the date until resumed. `task defer` still promotes `next` / `backlog` to `in_progress`.

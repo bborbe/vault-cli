@@ -47,7 +47,7 @@ Throwaway fixture for scenario 006. Delete after the walk.
 
 # Success Criteria
 
-- [ ] The spawn lands exactly one metrics_sessions entry.
+- [ ] The spawn lands its metrics_sessions entry.
 
 # Tasks
 
@@ -102,6 +102,7 @@ EOF
 - [ ] `mcp__supervisor__spawn_agent(prompt='/vault-cli:work-on-task "Scenario 006 Fixture A"', …)` — **the prompt string unmodified, nothing chained onto it**. Record the session id `spawn_agent` reported for the run
 - [ ] After fixture A's run completes, `mcp__supervisor__spawn_agent(prompt='/vault-cli:work-on-task "Scenario 006 Fixture B"', …)` — again the prompt string unmodified. Record the session id `spawn_agent` reported for this run too
 - [ ] The verifier issues **no manual invocation of the verb** at any point in the window — no `vault-cli task append-metrics-session` by hand, on either fixture, before or after the spawns
+- [ ] When fixture A's worker posts the entry-gate attention card (the fixture has no `phase`, so plan-task reports the row unentered), answer `enter via the entry path (vault-cli task work-on)` — that call's cached-session branch appends the second entry the Expected counts. When fixture B's worker posts the same card, answer `leave the fixture as is` (no `work-on`) — Fixture B must stop at the entry gate so it carries only `N + 1` entries
 
 The two exclusions together are what makes the landing entry attributable to the call site. Chaining the verb onto the spawn prompt is excluded by the unmodified prompt string; running it by hand is excluded by the verifier issuing none. Drop either and a passing walk proves nothing about § Session connect.
 
@@ -109,9 +110,9 @@ The two exclusions together are what makes the landing entry attributable to the
 
 Assert against the files on disk, not against scrollback.
 
-- [ ] Fixture A carries **exactly one** `metrics_sessions` entry — `grep -c -- '- session_id:' "$FIXTURE1"` returns `1`
-- [ ] That entry's `session_id` equals the id `spawn_agent` reported for fixture A's run
-- [ ] That entry's `started_at` falls inside the spawn window — `≥` the spawned transcript's first timestamp and `≤` its last. Read both timestamps from the worker's own transcript; a clock-skewed host makes this the failing assertion while the entry itself stays valid
+- [ ] Fixture A carries **two** `metrics_sessions` entries, both carrying the id `spawn_agent` reported for fixture A's run — `grep -c -- '- session_id:' "$FIXTURE1"` returns `2`. The **first** is the spawn's § Session connect append (`vault-cli task append-metrics-session`, the call site this scenario exists to prove); the **second** is the entry-gate worker's own `vault-cli task work-on` (its cached-session branch `persistSessionAndMetrics`), appended after the operator answers the entry-gate card `enter via the entry path` — the accumulator never dedupes (`docs/work-on-session-lifecycle.md` § The second writer; spec 053's risk table: "Do NOT suppress it on the write side")
+- [ ] The **first** entry's `session_id` equals the id `spawn_agent` reported for fixture A's run
+- [ ] The **first** entry's `started_at` falls inside the spawn window — `≥` the spawned transcript's first timestamp and `≤` its last. Read both timestamps from the worker's own transcript; a clock-skewed host makes this the failing assertion while the entry itself stays valid
 - [ ] Fixture B carries `N + 1` entries — `grep -c -- '- session_id:' "$FIXTURE2"` returns `3` with `N=2`
 - [ ] The original `N` entries of fixture B are **byte-identical** to their pre-run form — compare the first two `- session_id:` blocks against the baseline captured in Setup, not a re-read of the same file
 - [ ] Call-site provenance is an **artifact** check, not a log-absence one. Session-connect runs inside the worker's own session, so the invocation legitimately appears in that transcript and its presence there proves nothing. The check is instead against the **released** plugin in the load path: `grep -n 'append-metrics-session' ~/.claude/plugins/cache/vault-cli/vault-cli/$PLUGIN_VER/agents/work-on-task-assistant.md` returns `≥1` line, and that line sits **inside § Session connect**

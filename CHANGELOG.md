@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.219.1
 
 - fix: **Scenario 006 expects the documented accumulator's second `metrics_sessions` entry for Fixture A.** The entry gate (a fixture with no `phase`) sends the worker through `vault-cli task work-on`, whose cached-session branch appends a second entry for the same session id; the Expected now counts two entries (first = the spawn's § Session connect append, second = the `work-on` append) and the Action pins the operator's entry-gate card answer for each fixture. Task: a2cbb990-2d54-4fe2-a10c-2f96cf722414
 

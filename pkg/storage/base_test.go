@@ -493,3 +493,21 @@ var _ = Describe("storage ParseOpenQuestions", func() {
 		Expect(items).To(BeNil())
 	})
 })
+
+var _ = Describe("ParseFrontmatterMap datetime formats", func() {
+	It("reads a zoned RFC3339 and a zone-less ISO datetime from one page", func() {
+		// yaml.v3 resolves `created: 2026-12-15T00:00:00Z` to a time.Time but
+		// leaves the zone-less `defer_date: 2026-12-18T07:00:00` as a string; the
+		// domain accessor must parse both into the same instant type.
+		content := []byte(
+			"---\ncreated: 2026-12-15T00:00:00Z\ndefer_date: 2026-12-18T07:00:00\n---\n\n# Body\n",
+		)
+		m, err := storage.ParseFrontmatterMap(context.Background(), content)
+		Expect(err).NotTo(HaveOccurred())
+
+		fm := domain.NewTaskFrontmatter(m)
+		Expect(fm.DeferDate()).NotTo(BeNil())
+		Expect(fm.DeferDate().Time().Format("2006-01-02T15:04:05")).To(Equal("2026-12-18T07:00:00"))
+		Expect(fm.GetTime("created")).NotTo(BeNil())
+	})
+})

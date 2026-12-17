@@ -225,6 +225,32 @@ var _ = Describe("FrontmatterMap", func() {
 			Expect(result.UTC().Format("2006-01-02")).To(Equal("2026-03-08"))
 		})
 
+		It("parses zone-less ISO datetime string in local time", func() {
+			previous := time.Local
+			time.Local = time.FixedZone("CET", 3600)
+			DeferCleanup(func() { time.Local = previous })
+			fm := domain.NewFrontmatterMap(map[string]any{"d": "2026-12-18T07:00:00"})
+			result := fm.GetTime("d")
+			Expect(result).NotTo(BeNil())
+			Expect(result.UTC().Format(time.RFC3339)).To(Equal("2026-12-18T06:00:00Z"))
+		})
+
+		It("parses zone-less ISO datetime string with fractional seconds", func() {
+			fm := domain.NewFrontmatterMap(map[string]any{"d": "2026-12-18T07:00:00.520437"})
+			result := fm.GetTime("d")
+			Expect(result).NotTo(BeNil())
+			Expect(result.Nanosecond()).To(Equal(520437000))
+		})
+
+		It("parses both the zoned and the zone-less datetime format from one map", func() {
+			fm := domain.NewFrontmatterMap(map[string]any{
+				"created":    "2026-12-15T00:00:00Z",
+				"defer_date": "2026-12-18T07:00:00",
+			})
+			Expect(fm.GetTime("created")).NotTo(BeNil())
+			Expect(fm.GetTime("defer_date")).NotTo(BeNil())
+		})
+
 		It("returns nil for nil value", func() {
 			fm := domain.NewFrontmatterMap(map[string]any{"d": nil})
 			Expect(fm.GetTime("d")).To(BeNil())

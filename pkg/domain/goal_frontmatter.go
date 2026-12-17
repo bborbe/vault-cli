@@ -138,11 +138,12 @@ func (f GoalFrontmatter) Completed() *libtime.Date {
 	if !ok || raw == "" {
 		return nil
 	}
-	d, err := libtime.ParseDate(context.Background(), raw)
+	t, err := parseFrontmatterTime(context.Background(), raw)
 	if err != nil {
 		return nil
 	}
-	return d
+	d := libtime.ToDate(*t)
+	return d.Ptr()
 }
 
 // DeferDate reads "defer_date" key as *libtime.DateOrDateTime.
@@ -412,11 +413,11 @@ func (f *GoalFrontmatter) setCompletedFromString(ctx context.Context, value stri
 		f.SetCompleted(nil)
 		return nil
 	}
-	d, err := libtime.ParseDate(ctx, value)
+	t, err := parseFrontmatterTime(ctx, value)
 	if err != nil {
 		return errors.Wrap(ctx, err, "invalid date format (expected YYYY-MM-DD)")
 	}
-	f.SetCompleted(d)
+	f.SetCompleted(libtime.ToDate(*t).Ptr())
 	return nil
 }
 
@@ -440,7 +441,7 @@ func (f *GoalFrontmatter) setDeferDateFromString(ctx context.Context, value stri
 		f.SetDeferDate(nil)
 		return nil
 	}
-	t, err := libtime.ParseTime(ctx, value)
+	t, err := parseFrontmatterTime(ctx, value)
 	if err != nil {
 		return errors.Wrap(ctx, err, "invalid date format")
 	}

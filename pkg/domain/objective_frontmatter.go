@@ -101,11 +101,12 @@ func (f ObjectiveFrontmatter) Completed() *libtime.Date {
 	if !ok || raw == "" {
 		return nil
 	}
-	d, err := libtime.ParseDate(context.Background(), raw)
+	t, err := parseFrontmatterTime(context.Background(), raw)
 	if err != nil {
 		return nil
 	}
-	return d
+	d := libtime.ToDate(*t)
+	return d.Ptr()
 }
 
 // SetStatus validates and stores the status in the map.
@@ -234,11 +235,11 @@ func (f *ObjectiveFrontmatter) SetField(ctx context.Context, key, value string) 
 			f.SetCompleted(nil)
 			return nil
 		}
-		d, err := libtime.ParseDate(ctx, value)
+		t, err := parseFrontmatterTime(ctx, value)
 		if err != nil {
 			return errors.Wrap(ctx, err, "invalid date format (expected YYYY-MM-DD)")
 		}
-		f.SetCompleted(d)
+		f.SetCompleted(libtime.ToDate(*t).Ptr())
 	default:
 		f.Set(key, value)
 	}

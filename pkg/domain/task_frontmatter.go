@@ -291,7 +291,7 @@ func (f *TaskFrontmatter) SetLastCompleted(v string) {
 		f.SetLastCompletedDate(nil)
 		return
 	}
-	t, err := libtime.ParseTime(context.Background(), v)
+	t, err := parseFrontmatterTime(context.Background(), v)
 	if err != nil {
 		f.Set("last_completed", v)
 		f.Set("last_completed_date", v)
@@ -493,7 +493,7 @@ func setDateField(ctx context.Context, setter func(*libtime.DateOrDateTime), val
 		setter(nil)
 		return nil
 	}
-	t, err := libtime.ParseTime(ctx, value)
+	t, err := parseFrontmatterTime(ctx, value)
 	if err != nil {
 		return errors.Wrap(ctx, err, "invalid date format")
 	}

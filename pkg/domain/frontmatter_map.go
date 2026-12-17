@@ -84,7 +84,7 @@ func (f FrontmatterMap) GetBool(key string) bool {
 // Handles three shapes:
 //   - time.Time (YAML parses date/datetime literals into this automatically)
 //   - libtime.DateOrDateTime (in-memory typed value set by domain setters)
-//   - string (falls back to libtime.ParseTime for manually-authored values)
+//   - string (falls back to parseFrontmatterTime for manually-authored values)
 //   - anything else → nil
 //
 // Returns nil on missing key, empty string, parse failure, or unsupported type.
@@ -107,10 +107,11 @@ func (f FrontmatterMap) GetTime(key string) *time.Time {
 		// context.Background() here is pre-existing and deliberately left alone by this
 		// change. Threading a ctx into GetTime means adding a parameter to an accessor
 		// with 19 non-test call sites across all six entity types — a repo-wide API
-		// refactor, not part of a decision-frontmatter bug fix. ParseTime does no I/O
-		// and cannot block, so the missing ctx carries no cancellation risk today.
-		// Tracked for a follow-up that changes the accessor family as a unit.
-		parsed, err := libtime.ParseTime(context.Background(), t)
+		// refactor, not part of a decision-frontmatter bug fix. parseFrontmatterTime
+		// does no I/O and cannot block, so the missing ctx carries no cancellation
+		// risk today. Tracked for a follow-up that changes the accessor family as a
+		// unit.
+		parsed, err := parseFrontmatterTime(context.Background(), t)
 		if err != nil {
 			return nil
 		}

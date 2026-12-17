@@ -19,12 +19,9 @@ import (
 
 // The list drops a row whose page says it is not running, so `Stopped` on a listed
 // item is false by construction — the stand-down is expressed by the row's absence,
-// not by a field on a present one. `StopDate` stays a display-only passthrough of
-// the legacy `stop_date` until the vault-ui chip that renders it moves to `running`
-// ([[vault-ui Stop Keeps the Flag and a Deferred Row Comes Back at Its Defer Date]]).
-var _ = Describe("Stopped and StopDate fields in TaskListItem", func() {
+// not by a field on a present one. The output carries no stop-date field.
+var _ = Describe("Stopped field in TaskListItem", func() {
 	stopAt := time.Date(2026, 11, 24, 18, 5, 33, 0, time.UTC)
-	flagBefore := time.Date(2026, 11, 24, 17, 10, 0, 0, time.UTC)
 	flagAfter := time.Date(2026, 11, 24, 19, 36, 58, 0, time.UTC)
 
 	list := func(fm map[string]any) []ops.TaskListItem {
@@ -52,35 +49,22 @@ var _ = Describe("Stopped and StopDate fields in TaskListItem", func() {
 		}
 	})
 
-	// ⚠️ CUTOVER-DELETABLE: a WORKER's bare stop writes `stopped: true` + `stop_date`
-	// on the task page and no state file. The legacy pair keeps its flag-recency
-	// ordering, so a re-flagged row still lists and carries the mark.
-	It("reports stopped for a legacy bool true that a later flag re-lists", func() {
+	// The legacy `stopped` field is no longer read: only `running` is.
+	It("lists a row carrying legacy stopped: true alongside running: true", func() {
 		items := list(map[string]any{
-			"status": "in_progress", "stopped": true,
-			"stop_date": stopAt, "flag_set_at": flagAfter,
+			"status": "in_progress", "stopped": true, "running": true,
 		})
 		Expect(items).To(HaveLen(1))
-		Expect(items[0].Stopped).To(BeTrue())
-		Expect(items[0].StopDate).To(Equal("2026-11-24T18:05:33Z"))
-		Expect(marshal(items[0])).To(ContainSubstring(`"stopped":true`))
+		Expect(items[0].Stopped).To(BeFalse())
 	})
 
-	It("reports stopped for the legacy string \"true\"", func() {
+	It("lists a row carrying legacy stopped: true with running absent", func() {
 		items := list(map[string]any{
-			"status": "in_progress", "stopped": "true",
-			"stop_date": stopAt, "flag_set_at": flagAfter,
+			"status": "in_progress", "stopped": true, "stop_date": stopAt,
+			"flag_set_at": flagAfter,
 		})
 		Expect(items).To(HaveLen(1))
-		Expect(items[0].Stopped).To(BeTrue())
-	})
-
-	It("omits a legacy stopped row the flag does not outrank", func() {
-		items := list(map[string]any{
-			"status": "in_progress", "stopped": "true",
-			"stop_date": stopAt, "flag_set_at": flagBefore,
-		})
-		Expect(items).To(BeEmpty())
+		Expect(items[0].Stopped).To(BeFalse())
 	})
 
 	It("lists a row whose running is true, with Stopped false", func() {
@@ -98,20 +82,11 @@ var _ = Describe("Stopped and StopDate fields in TaskListItem", func() {
 		Expect(items[0].Stopped).To(BeFalse())
 	})
 
-	It("still renders the legacy stop_date for the UI chip", func() {
+	It("carries no stop_date field in the output", func() {
 		items := list(map[string]any{
 			"status": "in_progress", "running": true, "stop_date": stopAt,
 		})
 		Expect(items).To(HaveLen(1))
-		Expect(items[0].StopDate).To(Equal("2026-11-24T18:05:33Z"))
-		Expect(marshal(items[0])).To(ContainSubstring(`"stop_date":"2026-11-24T18:05:33Z"`))
-	})
-
-	It("leaves stop_date empty when unparseable", func() {
-		items := list(map[string]any{
-			"status": "in_progress", "running": true, "stop_date": "not-a-date",
-		})
-		Expect(items).To(HaveLen(1))
-		Expect(items[0].StopDate).To(BeEmpty())
+		Expect(marshal(items[0])).NotTo(ContainSubstring("stop_date"))
 	})
 })

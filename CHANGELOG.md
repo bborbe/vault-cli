@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.219.2
 
 - docs: flip scenario 006 from `draft` to `active` after its first successful walk on installed plugin v0.219.1 (operator rung). Task: a2cbb990-2d54-4fe2-a10c-2f96cf722414
 

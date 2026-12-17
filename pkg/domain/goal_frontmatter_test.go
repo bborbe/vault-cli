@@ -608,4 +608,26 @@ launcher: cc-private-claude
 			Expect(domain.NewGoalFrontmatter(raw).Launcher()).To(Equal("cc-private-claude"))
 		})
 	})
+
+	Describe("Completed", func() {
+		It("parses a date-only string", func() {
+			fm := domain.NewGoalFrontmatter(map[string]any{"completed": "2026-12-15"})
+			d := fm.Completed()
+			Expect(d).NotTo(BeNil())
+			Expect(d.Format("2006-01-02")).To(Equal("2026-12-15"))
+		})
+
+		It("parses a zone-less ISO datetime string", func() {
+			fm := domain.NewGoalFrontmatter(map[string]any{"completed": "2026-12-15T07:00:00"})
+			d := fm.Completed()
+			Expect(d).NotTo(BeNil())
+			Expect(d.Format("2006-01-02")).To(Equal("2026-12-15"))
+		})
+
+		It("accepts a zone-less ISO datetime via SetField", func() {
+			fm := domain.NewGoalFrontmatter(nil)
+			Expect(fm.SetField(context.Background(), "completed", "2026-12-15T07:00:00")).To(Succeed())
+			Expect(fm.GetField("completed")).To(Equal("2026-12-15"))
+		})
+	})
 })

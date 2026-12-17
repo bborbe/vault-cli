@@ -250,6 +250,13 @@ var _ = Describe("TopicFrontmatter", func() {
 			Expect(fm.GetField("defer_date")).To(Equal("2027-03-19"))
 		})
 
+		It("accepts a zone-less ISO datetime", func() {
+			Expect(fm.SetField(ctx, "defer_date", "2027-03-19T07:00:00")).To(Succeed())
+			Expect(fm.DeferDate()).NotTo(BeNil())
+			Expect(fm.DeferDate().Time().Format("2006-01-02T15:04:05")).
+				To(Equal("2027-03-19T07:00:00"))
+		})
+
 		It("returns an error for an unparseable value", func() {
 			Expect(fm.SetField(ctx, "defer_date", "not-a-date")).NotTo(Succeed())
 		})

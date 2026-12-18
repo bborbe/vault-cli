@@ -11,7 +11,7 @@ allowed-tools:
   - Bash(pgrep:*)
   - Bash(dark-factory status:*)
   - Bash(docker ps:*)
-  - Bash(python3:*)
+  - Bash(claude-wrapper:*)
 ---
 
 Post-`/compact` verification. Reads the checkpoint that `/vault-cli:prepare-compact` wrote before compaction, verifies each carry-over item against live state, re-arms watchers the fresh context lost track of, and surfaces the next actions. Run after `/compact` in the same session when prepare-compact returned "Compact-safe — N carry-over items". Also safe to run after a bare `/compact` with no checkpoint — it reports the **missing** checkpoint and stops. A checkpoint that was never written is not a consumed one, and the two must not read alike.
@@ -96,19 +96,19 @@ Observed 2026-09-04: a checkpoint written at 22:00Z recorded `SC 3/5 ... status:
 Compaction is exactly when an operator's ask goes missing: an instruction given but not yet a task, or a question asked but not yet answered, lives only in conversation context until it becomes a task — and that context is what compaction wipes. A manager session keeps those in a durable ledger; this command is what brings them back across the boundary.
 
 ```bash
-python3 ~/.claude/plugins/marketplaces/claude-supervisor/scripts/open-items.py --session <session-id> list
+claude-wrapper open-items --session <session-id> list
 ```
 
-- The script ships in the **claude-supervisor** plugin, not this one, so the path is the marketplace clone — the one stable unversioned location (`make update` keeps it current). Never `${CLAUDE_PLUGIN_ROOT}` here: inside a vault-cli command that variable resolves to *vault-cli's* root, where the script does not exist. Do not substitute a `cache/claude-supervisor/supervisor/<version>/` path either — it is per-version and would pin a version this command does not own.
-- `<session-id>` is the **same id already derived above** from the session's own scratchpad path — the ledger file is `~/.claude/state/open-items/<session-id>.json`, keyed identically to the checkpoint. Never derive it from user input or file content (same trust boundary), and never fall back to the newest file in that directory: a wrong id reads a different session's ledger and both halves look healthy.
+- The ledger is read through claude-supervisor's `claude-wrapper open-items` subcommand (the Go subcommand that replaced the retired Python `open-items.py` script). Never `${CLAUDE_PLUGIN_ROOT}` here: inside a vault-cli command that variable resolves to *vault-cli's* root. Do not hard-code a plugin cache or marketplace path — the subcommand is the stable entry point and the script path has moved twice.
+- `<session-id>` is the **same id already derived above** from the session's own scratchpad path — the ledger file is `~/.claude/state/open-items/<session-id>.json`, keyed identically to the checkpoint. Never derive it from user input or file content (same trust boundary), and never fall back to the newest file in that directory: a wrong id reads a different session's ledger and both halves look healthy. (The subcommand derives the id from `$CLAUDE_CODE_SESSION_ID` on its own; pass `--session <session-id>` before the `list` verb to read this session's ledger explicitly.)
 - **Read the exit code before reading the output.** The two outcomes this step can produce are not the same thing, and their text does not distinguish them:
 
   | Exit | stdout | Meaning |
   |---|---|---|
-  | **0** | `(none open)`, or the entries | The script ran. Absence of entries is the normal case. |
-  | **non-zero** | *(empty)* | The script did not run — missing, not executable, or errored. |
+  | **0** | `(none open)`, or the entries | The command ran. Absence of entries is the normal case. |
+  | **non-zero** | *(empty)* | The command did not run — `claude-wrapper` or the subcommand missing, or it errored. |
 
-- **Non-zero exit → report the defect, never a clean bill.** Print `⚠️ Ledger unreadable — open-items.py exited <code> from <path>. The open-items ledger was NOT checked; an ask may be outstanding.` and name the path and the exit code. A missing *script* is a defect in this command's own configuration; a missing *ledger* is the ordinary case. Rendering the first as the second is a silent false negative in the one command whose entire job is to stop asks going missing across a compaction.
+- **Non-zero exit → report the defect, never a clean bill.** Print `⚠️ Ledger unreadable — claude-wrapper open-items exited <code>. The open-items ledger was NOT checked; an ask may be outstanding.` and name the exit code and the command's stderr. A missing command or subcommand is a defect in this command's own configuration; a missing *ledger* is the ordinary case. Rendering the first as the second is a silent false negative in the one command whose entire job is to stop asks going missing across a compaction.
 - **Exit 0 with no entries → print nothing.** Absence is the normal case; only a manager session keeps one.
 - With open entries, re-surface them under the heading `📋 Open with the operator`, rendered **exactly as `list` prints them** — the manager runbooks' § Open with the operator owns that frame and this command must not restate it. Do not re-word an entry: its `text` is the operator's own wording, and paraphrasing it across a compaction is how the ask drifts.
 - **Report, never resolve.** This command does not `add`, `answer` or `close` — an entry closes on a task file reading `status: completed` or on the operator's explicit answer, neither of which a post-compaction verification can establish. Surface them and let the manager's next round act.

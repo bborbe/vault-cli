@@ -40,13 +40,10 @@ var _ = Describe("task list omits a task whose page is not running", func() {
 		{"running-true-string", map[string]any{"status": "in_progress", "running": "true"}, true},
 		{"running-absent", map[string]any{"status": "in_progress"}, true},
 		{"running-absent-with-flag", map[string]any{"status": "in_progress", "flag_set_at": flagAt}, true},
-		// ⚠️ CUTOVER-DELETABLE: a WORKER's bare stop writes `stopped: true` on the task
-		// page and no state file, so the legacy field must keep filtering until the
-		// cutover, with its flag-recency ordering intact.
-		{"legacy-stopped-after-flag", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagBefore}, false},
-		{"legacy-flag-after-stop", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagAt}, true},
-		{"legacy-no-stop-date", map[string]any{"status": "in_progress", "stopped": "true", "flag_set_at": flagAt}, false},
-		{"legacy-unparseable-stop-date", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": "not-a-date", "flag_set_at": flagAt}, false},
+		// The legacy `stopped` field is no longer read: only `running` is.
+		{"legacy-stopped-after-flag", map[string]any{"status": "in_progress", "stopped": "true", "stop_date": stopAt, "flag_set_at": flagBefore}, true},
+		{"legacy-stopped-with-running-true", map[string]any{"status": "in_progress", "stopped": true, "running": true}, true},
+		{"legacy-stopped-with-running-absent", map[string]any{"status": "in_progress", "stopped": true}, true},
 		{"legacy-not-stopped", map[string]any{"status": "in_progress", "flag_set_at": flagAt}, true},
 		{"legacy-stopped-false", map[string]any{"status": "in_progress", "stopped": false, "flag_set_at": flagAt}, true},
 	}

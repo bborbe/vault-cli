@@ -127,7 +127,7 @@ func (f *TopicFrontmatter) setDeferDateFromString(ctx context.Context, value str
 		f.SetDeferDate(nil)
 		return nil
 	}
-	t, err := libtime.ParseTime(ctx, value)
+	t, err := parseFrontmatterTime(ctx, value)
 	if err != nil {
 		return errors.Wrap(ctx, err, "invalid date format")
 	}

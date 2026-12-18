@@ -215,9 +215,9 @@ func coerceMetricsCycle(m map[string]any) MetricsCycle {
 
 // coerceMetricsTime coerces a stored time value into a DateOrDateTime, mirroring
 // GetTime's multi-shape handling: time.Time and libtime.DateOrDateTime pass
-// through, a string is parsed with libtime.ParseTime, and anything else or a parse
-// failure becomes the zero DateOrDateTime — the entry is preserved, a zero time is
-// a data-quality matter, not malformed.
+// through, a string is parsed with parseFrontmatterTime, and anything else or a
+// parse failure becomes the zero DateOrDateTime — the entry is preserved, a zero
+// time is a data-quality matter, not malformed.
 func coerceMetricsTime(v any) libtime.DateOrDateTime {
 	switch t := v.(type) {
 	case time.Time:
@@ -228,7 +228,7 @@ func coerceMetricsTime(v any) libtime.DateOrDateTime {
 		if t == "" {
 			return libtime.DateOrDateTime{}
 		}
-		parsed, err := libtime.ParseTime(context.Background(), t)
+		parsed, err := parseFrontmatterTime(context.Background(), t)
 		if err != nil {
 			return libtime.DateOrDateTime{}
 		}

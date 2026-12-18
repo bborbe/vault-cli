@@ -478,6 +478,7 @@ var _ = Describe("vault-cli integration tests", func() {
 			Entry("task get", "task", "get"),
 			Entry("task set", "task", "set"),
 			Entry("task approve", "task", "approve"),
+			Entry("task request-review", "task", "request-review"),
 			Entry("task answer", "task", "answer"),
 			Entry("task clear", "task", "clear"),
 			Entry("task lint", "task", "lint"),
@@ -5266,12 +5267,27 @@ task_identifier: 11111111-1111-4111-8111-111111111111
 body line
 `
 
-		// AC 4's nil-phase arm: a row with no phase key at all.
+		// AC 4's nil-phase arm: a row with no phase key at all. It carries an owner
+		// because a phase-less row is now an inbox row: without one the run would
+		// fail the owner guard instead of exercising the inbox gate.
 		noPhaseFrontmatter := `---
+assignee: someone
 page_type: task
 priority: 1
 status: next
 task_identifier: 11111111-1111-4111-8111-111111111111
+---
+body line
+`
+
+		// The same row, already finished: a terminal status is not the inbox even
+		// with no phase, because approving it would pair it with a planning phase.
+		noPhaseCompletedFrontmatter := `---
+assignee: someone
+page_type: task
+priority: 1
+status: completed
+task_identifier: 11111111-1111-4111-8111-111111111112
 ---
 body line
 `
@@ -5544,9 +5560,28 @@ body line
 			Expect(sha256OfFile(taskFile)).To(Equal(before))
 		})
 
-		It("AC4 (nil phase): a row with no phase key is refused and nothing is written", func() {
+		It("AC4 (nil phase): an open row with no phase key is approved", func() {
+			// A row with no phase key has never been approved, and the board renders
+			// it in its Todo column, so approve is the command that moves it.
 			vaultPath, configPath, cleanup = createTempVault(map[string]string{
 				"Alpha": noPhaseFrontmatter,
+			})
+			taskFile := filepath.Join(vaultPath, "Tasks", "Alpha.md")
+
+			session := runEntityCommand("task", "approve", "Alpha")
+			Eventually(session).Should(gexec.Exit(0))
+
+			parsed := frontmatterOf(taskFile)
+			Expect(parsed["phase"]).To(Equal("planning"))
+			Expect(parsed).To(HaveKey("approved_by"))
+			Expect(parsed).To(HaveKey("approved_at"))
+			// Approval is phase-only: the status the row carried is preserved.
+			Expect(parsed["status"]).To(Equal("next"))
+		})
+
+		It("AC4 (nil phase, finished): a terminal row with no phase key is refused", func() {
+			vaultPath, configPath, cleanup = createTempVault(map[string]string{
+				"Alpha": noPhaseCompletedFrontmatter,
 			})
 			taskFile := filepath.Join(vaultPath, "Tasks", "Alpha.md")
 			before := sha256OfFile(taskFile)
@@ -5735,6 +5770,123 @@ body line
 			Eventually(session).Should(gexec.Exit(0))
 			Expect(string(session.Out.Contents())).To(ContainSubstring("approve"))
 			Expect(string(session.Out.Contents())).To(ContainSubstring("--assignee"))
+		})
+	})
+
+	Describe("task request-review", func() {
+		var vaultPath, configPath string
+		var cleanup func()
+
+		AfterEach(func() {
+			cleanup()
+		})
+
+		runEntityCommand := func(args ...string) *gexec.Session {
+			fullArgs := append(
+				[]string{"--config", configPath, "--vault", "test"},
+				args...,
+			)
+			session, err := gexec.Start(exec.Command(binPath, fullArgs...), GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			return session
+		}
+
+		executionReadyFrontmatter := `---
+page_type: task
+phase: execution
+priority: 1
+status: in_progress
+task_identifier: 11111111-1111-4111-8111-111111111111
+---
+# Success Criteria
+- [ ] Operator verdict
+
+# Tasks
+- [x] First task
+- [x] Second task
+
+# Definition of Done
+- [ ] Operator signs off
+`
+
+		planningFrontmatter := `---
+page_type: task
+phase: planning
+priority: 1
+status: next
+task_identifier: 11111111-1111-4111-8111-111111111111
+---
+# Tasks
+- [x] Done
+`
+
+		It("moves an execution task to human_review and prints the JSON shape", func() {
+			vaultPath, configPath, cleanup = createTempVault(map[string]string{
+				"Alpha": executionReadyFrontmatter,
+			})
+			taskFile := filepath.Join(vaultPath, "Tasks", "Alpha.md")
+
+			session := runEntityCommand("task", "request-review", "Alpha", "--output", "json")
+			Eventually(session).Should(gexec.Exit(0))
+
+			var parsed map[string]any
+			Expect(json.Unmarshal(session.Out.Contents(), &parsed)).To(Succeed())
+			Expect(parsed["success"]).To(BeTrue())
+			Expect(parsed["name"]).To(Equal("Alpha"))
+			Expect(parsed["phase"]).To(Equal("human_review"))
+
+			data, err := os.ReadFile(taskFile) //#nosec G304 -- test file
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(data)).To(ContainSubstring("phase: human_review"))
+		})
+
+		It("refuses a task at phase planning with exit non-zero and a JSON error", func() {
+			vaultPath, configPath, cleanup = createTempVault(map[string]string{
+				"Alpha": planningFrontmatter,
+			})
+			taskFile := filepath.Join(vaultPath, "Tasks", "Alpha.md")
+			before, err := os.ReadFile(taskFile) //#nosec G304 -- test file
+			Expect(err).NotTo(HaveOccurred())
+
+			session := runEntityCommand("task", "request-review", "Alpha", "--output", "json")
+			Eventually(session).Should(gexec.Exit(1))
+
+			var parsed map[string]any
+			Expect(json.Unmarshal(session.Out.Contents(), &parsed)).To(Succeed())
+			Expect(parsed["success"]).To(BeFalse())
+			Expect(parsed["error"]).To(ContainSubstring("planning"))
+
+			after, err := os.ReadFile(taskFile) //#nosec G304 -- test file
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(after)).To(Equal(string(before)))
+		})
+
+		It("refuses an execution task with an open # Tasks box and keeps the phase", func() {
+			openTasksFrontmatter := strings.Replace(
+				executionReadyFrontmatter,
+				"- [x] Second task",
+				"- [ ] Second task",
+				1,
+			)
+			vaultPath, configPath, cleanup = createTempVault(map[string]string{
+				"Alpha": openTasksFrontmatter,
+			})
+			taskFile := filepath.Join(vaultPath, "Tasks", "Alpha.md")
+			before, err := os.ReadFile(taskFile) //#nosec G304 -- test file
+			Expect(err).NotTo(HaveOccurred())
+
+			session := runEntityCommand("task", "request-review", "Alpha", "--output", "json")
+			Eventually(session).Should(gexec.Exit(1))
+
+			var parsed map[string]any
+			Expect(json.Unmarshal(session.Out.Contents(), &parsed)).To(Succeed())
+			Expect(parsed["success"]).To(BeFalse())
+			Expect(parsed["error"]).To(ContainSubstring("# Tasks"))
+
+			after, err := os.ReadFile(taskFile) //#nosec G304 -- test file
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(after)).To(Equal(string(before)))
+			Expect(string(after)).To(ContainSubstring("phase: execution"))
 		})
 	})
 

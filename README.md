@@ -309,6 +309,7 @@ claude plugin update vault-cli@vault-cli
 |---------|-------------|
 | `/vault-cli:complete-task` | Mark task as complete (normal or recurring) |
 | `/vault-cli:defer-task` | Defer task to specific date |
+| `/vault-cli:request-review-task` | Request human review of a task (execution → human_review) |
 | `/vault-cli:task-status` | Show task progress and next step |
 | `/vault-cli:verify-task` | Quick task validation (status, goals, DoD) |
 | `/vault-cli:audit-task` | Full task audit against Task Writing Guide |

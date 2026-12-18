@@ -478,6 +478,13 @@ var _ = Describe("TaskFrontmatter", func() {
 			Expect(d).NotTo(BeNil())
 			Expect(d.Time().UTC().Format("2006-01-02")).To(Equal("2026-04-13"))
 		})
+
+		It("parses zone-less ISO datetime string value", func() {
+			fm = domain.NewTaskFrontmatter(map[string]any{"defer_date": "2026-12-18T07:00:00"})
+			d := fm.DeferDate()
+			Expect(d).NotTo(BeNil())
+			Expect(d.Time().Format("2006-01-02T15:04:05")).To(Equal("2026-12-18T07:00:00"))
+		})
 	})
 
 	Describe("PlannedDate", func() {
@@ -808,6 +815,13 @@ var _ = Describe("TaskFrontmatter", func() {
 			Expect(fm.SetField(ctx, "phase", "planning")).To(Succeed())
 			Expect(fm.Phase()).NotTo(BeNil())
 			Expect(*fm.Phase()).To(Equal(domain.TaskPhasePlanning))
+		})
+
+		It("sets defer_date from a zone-less ISO datetime", func() {
+			Expect(fm.SetField(ctx, "defer_date", "2026-12-18T07:00:00")).To(Succeed())
+			d := fm.DeferDate()
+			Expect(d).NotTo(BeNil())
+			Expect(d.Time().Format("2006-01-02T15:04:05")).To(Equal("2026-12-18T07:00:00"))
 		})
 
 		It("returns error for invalid phase", func() {

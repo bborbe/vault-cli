@@ -12,6 +12,38 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 - feat: `goal lint` reports a `level_shipping` goal whose `# Definition of Done` lacks the `DoD5` measured-fun gate line as `LEVEL_GOAL_MISSING_FUN_GATE`, so a level goal cannot close on the rating rubric plus green CI alone. The goal-level analogue of `LEVEL_TASK_MISSING_FUN_GATE`: same `level_shipping` marker, same gate line, skips completed and aborted rows, not auto-fixable. Task: 496cc933-982c-4fa7-8be3-f8085c36ff88
 
+## v0.219.4
+
+- fix: **`/vault-cli:post-compact` reads the open-items ledger through claude-supervisor's `claude-wrapper open-items` subcommand instead of the retired `open-items.py` script.** The Python script was ported to a Go subcommand, so the marketplace-clone path the command named no longer exists and every run printed a false `Ledger unreadable` warning (exit 2). Change set: `commands/post-compact.md`, `CHANGELOG.md`. Task: 08768d81-ec17-4eaa-92d7-8aaa4e26a224
+
+## v0.219.3
+
+- fix: **frontmatter datetime fields accept the zone-less ISO datetime Obsidian's Properties editor writes (`2026-12-18T07:00:00`) alongside the zoned RFC3339 form (`2026-12-15T00:00:00Z`).** `FrontmatterMap.GetTime` and the task/goal/topic date setters route through `parseFrontmatterTime`, which parses the zone-less form in local time, so `vault-cli task get <task> defer_date` and vault-api's `TaskItem.DeferDate` no longer come back empty/nil. Task: 88541b99-6ba2-4afa-b343-78588cdf2823
+
+## v0.219.2
+
+- docs: flip scenario 006 from `draft` to `active` after its first successful walk on installed plugin v0.219.1 (operator rung). Task: a2cbb990-2d54-4fe2-a10c-2f96cf722414
+
+## v0.219.1
+
+- fix: **Scenario 006 expects the documented accumulator's second `metrics_sessions` entry for Fixture A.** The entry gate (a fixture with no `phase`) sends the worker through `vault-cli task work-on`, whose cached-session branch appends a second entry for the same session id; the Expected now counts two entries (first = the spawn's § Session connect append, second = the `work-on` append) and the Action pins the operator's entry-gate card answer for each fixture. Task: a2cbb990-2d54-4fe2-a10c-2f96cf722414
+
+## v0.219.0
+
+- fix: **`task list` filters on the page's `running` field only.** `pkg/ops/list.go` `isStopped` and `stoppedAfterFlag` read `running: false`; the legacy `stopped`/`stop_date` fallback (`legacyStopped`) is deleted and the `StopDate` output field is dropped. Task: c5dc2e8e-f3af-4b5f-a0b2-00da2190598e
+
+## v0.218.0
+
+- feat: add `vault-cli task request-review <task-name>` — moves a task from `phase: execution` to `phase: human_review` deliberately, refusing with the phase unchanged while any `# Tasks` checkbox (`- [ ]` or `- [/]`) is still open or when the task is not at `phase: execution`; adds the `/vault-cli:request-review-task` slash command and switches `complete-task --non-interactive`'s incomplete-items branch to delegate to the new verb instead of writing `phase: human_review` directly. Task: 0b16c471-b3a4-40b0-9ec2-f63d643739c7
+
+## v0.217.0
+
+- feat: **`status: hold` and `defer_date` may coexist — drop the `HOLD_WITH_DEFER_DATE` lint rule and stop `task defer` promoting a held task to `in_progress`.** `hold` means paused and `defer_date` is a hide-until visibility gate, so the two are orthogonal. `docs/task-writing.md` § Calendar-as-commitment now states that `defer_date` hides the task until its date, that auto-start at the date needs `flag: true` (the flagged tick queries `flag=true&status=in_progress&due=now`), and that a held row stays paused past the date until resumed. `task defer` still promotes `next` / `backlog` to `in_progress`.
+
+## v0.216.1
+
+- fix: **`task approve` accepts a task with no `phase` key, so a phase-less row can leave the approval inbox.** The inbox guard refused any phase that was not literally `todo`, and an absent phase read as `(none)` — but the board renders such a row in its Todo column and approve is the only command that advances a phase, so the row could never be moved by any path. An absent phase now reads as the inbox for every non-terminal status. A completed or aborted row with no phase stays refused: approving it would pair a terminal status with a planning phase — the pair `checkPhaseRegression` refuses for completed and `detectStatusPhaseMismatch` reports for aborted — so the inbox test is status-aware. Tests: `pkg/ops/task_approve_test.go` (an open phase-less task is approved and written at `phase: planning`; a completed and an aborted one are refused with zero writes; a phase-less row that already carries an approval record is advanced, not re-approved) and `integration/cli_test.go` (the same three cases end-to-end through the CLI). Task: 7d3f0c52-4b8e-4a1d-9c6a-2e5b81f4a9d7
+
 ## v0.216.0
 
 - feat: judge the dishonest-tick gate by the evidence, not its wording — `task-auditor` § 11 now applies the semantic test (does the evidence exercise the shipped artifact in its deployed environment; could a broken implementation produce the same evidence) to ticked verification subtasks, `# Definition of Done` checkboxes **and `# Success Criteria` lines that name their own evidence**, keeping the phrase list as a fast path and extending it to the canonical 20 phrases from `docs/task-writing.md` § Anti-pattern; `commands/plan-task.md` § 5 sub-check 1 points at that rule instead of restating nine of them and citing the stale `task-writing.md:122-134` range. Measured on a real row: the same Success Criteria evidence is `not-flagged` under the old rulebook and `MAJOR` under the new one. Task: 3c1f9a52-77e4-4b0d-9f61-2a8c5e4d7b10

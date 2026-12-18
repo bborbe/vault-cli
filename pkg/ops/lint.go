@@ -133,7 +133,6 @@ const (
 	IssueTypeStatusPhaseMismatch         IssueType = "STATUS_PHASE_MISMATCH"
 	IssueTypeMissingTaskIdentifier       IssueType = "MISSING_TASK_IDENTIFIER"
 	IssueTypeStatusDateMismatch          IssueType = "STATUS_DATE_MISMATCH"
-	IssueTypeHoldWithDeferDate           IssueType = "HOLD_WITH_DEFER_DATE"
 	IssueTypeInvalidTaskIdentifier       IssueType = "INVALID_TASK_IDENTIFIER"
 	IssueTypeBlockedByScalar             IssueType = "BLOCKED_BY_SCALAR"
 	IssueTypeQuotedBoolean               IssueType = "QUOTED_BOOLEAN"
@@ -365,8 +364,6 @@ func (l *lintOperation) collectLintIssues(
 		add(IssueTypeStatusDateMismatch, mismatchDesc, true)
 	}
 
-	// Hold + defer_date is task-scoped: hold is also a first-class goal status.
-	issues = append(issues, l.holdWithDeferDateIssues(pageType, filePath, frontmatterYAML)...)
 	issues = append(issues, l.expiredDeferDateIssues(pageType, filePath, frontmatterYAML)...)
 	issues = append(issues, l.approvedRecordInTodoInboxIssues(pageType, filePath, frontmatterYAML)...)
 
@@ -864,35 +861,10 @@ func (l *lintOperation) detectStatusDateMismatch(frontmatterYAML string) (bool, 
 	return false, ""
 }
 
-// holdWithDeferDateIssues returns the HOLD_WITH_DEFER_DATE issue for a task page
-// parked at hold with a snooze defer_date. The page-type gate lives here, at the
-// call site of the detector, because collectLintIssues is shared by six lint
-// commands and hold is also a first-class goal status (`goal defer` writes a
-// defer_date without promoting): an ungated arm would report task wording on a
-// legitimate goal state.
-func (l *lintOperation) holdWithDeferDateIssues(
-	pageType string,
-	filePath string,
-	frontmatterYAML string,
-) []LintIssue {
-	if pageType == PageTypeTask {
-		if holdIssue, holdDesc := l.detectHoldWithDeferDate(frontmatterYAML); holdIssue {
-			return []LintIssue{{
-				FilePath:    filePath,
-				IssueType:   IssueTypeHoldWithDeferDate,
-				Description: holdDesc,
-				Fixable:     false,
-				Fixed:       false,
-			}}
-		}
-	}
-	return nil
-}
-
 // expiredDeferDateIssues returns the EXPIRED_DEFER_DATE issue for a task page left at
 // in_progress with a defer_date whose day has already passed. The page-type gate lives
-// here for the same reason as the hold rule's: collectLintIssues is shared by six lint
-// commands, and the wording is task-specific.
+// here because collectLintIssues is shared by six lint commands, and the wording is
+// task-specific.
 func (l *lintOperation) expiredDeferDateIssues(
 	pageType string,
 	filePath string,
@@ -983,53 +955,8 @@ func (l *lintOperation) approvedRecordInTodoInboxIssues(
 	}}
 }
 
-// detectHoldWithDeferDate detects a task parked at status hold that still carries
-// a defer_date. A deferred task belongs at in_progress + defer_date; hold is for a
-// block with no resume date. The finding is deliberately not auto-fixable: both
-// resolutions are legitimate (promote to in_progress when the date is a resume
-// date, or clear the date when the block is real and open-ended), so an automatic
-// rewrite would guess at operator intent.
-//
-// Two exemptions are scheduling dates rather than snoozes:
-//   - created_by: recurring-task-creator — written by the recurring-task-creator
-//     pipeline, which is external to this repo (the field has no producer here).
-//     Instances it materializes are written with defer_date equal to their
-//     schedule date at creation, so the field is the materialization date, not a
-//     snooze. The key is present on 1747 task files in the personal vault this
-//     repo serves.
-//   - a non-empty recurring: key — vault-cli's own recurring roll rewrites
-//     defer_date to the next period's date on complete.
-//
-// Returns: (issueFound, description). Unparseable frontmatter returns (false, ""):
-// other checks surface the parse error.
-func (l *lintOperation) detectHoldWithDeferDate(frontmatterYAML string) (bool, string) {
-	var fm struct {
-		Status    string `yaml:"status"`
-		DeferDate string `yaml:"defer_date"`
-		CreatedBy string `yaml:"created_by"`
-		Recurring string `yaml:"recurring"`
-	}
-	if err := yaml.Unmarshal([]byte(frontmatterYAML), &fm); err != nil {
-		return false, ""
-	}
-	if domain.TaskStatus(fm.Status) != domain.TaskStatusHold {
-		return false, ""
-	}
-	deferDate := strings.TrimSpace(fm.DeferDate)
-	if deferDate == "" {
-		return false, ""
-	}
-	if deferDateExempt(fm.CreatedBy, fm.Recurring) {
-		return false, ""
-	}
-	return true, fmt.Sprintf(
-		"status is hold but defer_date is %s (a deferred task belongs at in_progress + defer_date; hold is for a block with no resume date — promote to in_progress, or clear defer_date)",
-		deferDate,
-	)
-}
-
 // deferDateExempt reports whether a task's defer_date is a schedule date rather than a
-// snooze. Both defer-date rules share it: a recurring task's date is when the next
+// snooze. The expired-defer rule uses it: a recurring task's date is when the next
 // instance is due, so a past one is not a lapsed park.
 func deferDateExempt(createdBy, recurring string) bool {
 	return createdBy == "recurring-task-creator" || strings.TrimSpace(recurring) != ""

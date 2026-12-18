@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.219.3
 
 - fix: **frontmatter datetime fields accept the zone-less ISO datetime Obsidian's Properties editor writes (`2026-12-18T07:00:00`) alongside the zoned RFC3339 form (`2026-12-15T00:00:00Z`).** `FrontmatterMap.GetTime` and the task/goal/topic date setters route through `parseFrontmatterTime`, which parses the zone-less form in local time, so `vault-cli task get <task> defer_date` and vault-api's `TaskItem.DeferDate` no longer come back empty/nil. Task: 88541b99-6ba2-4afa-b343-78588cdf2823
 

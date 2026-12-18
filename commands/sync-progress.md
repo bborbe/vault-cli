@@ -234,10 +234,10 @@ For each detected ticket:
    **The tell is a detected set larger than the work.** 14 created tickets against one worked task means the detector is reading the wrong role. Role has to come from somewhere the regex cannot see: which command produced the key, or the direction of the reference. Same shape as the sprint-enumeration skip already recorded in this vault's daily notes, where "always comment" over ~130 keys was declined as a mass post.
 
 2. `mcp__atlassian__getJiraIssue(cloudId=JIRA_CLOUD_ID, issueIdOrKey=<key>)` → current status. If the ticket does not exist (404 / not accessible) → skip silently.
-3. **Always** post a progress comment via `addCommentToJiraIssue(...)`. Same content as Phase 3.1's daily-note section (summary + key results + decisions + PR links), as Jira markdown. Deduplicate: if the last comment on the ticket already contains the same headline summary and a timestamp within the last hour, skip — avoids double-posting on re-runs of `/vault-cli:sync-progress`.
+3. **Always** post a progress comment via `mcp__atlassian__addOrEditJiraIssueComment(...)`. Same content as Phase 3.1's daily-note section (summary + key results + decisions + PR links), as Jira markdown. Deduplicate: if the last comment on the ticket already contains the same headline summary and a timestamp within the last hour, skip — avoids double-posting on re-runs of `/vault-cli:sync-progress`.
 4. If conversation indicates completion AND ticket status != Done:
-   - `getTransitionsForJiraIssue(...)` → find "Done" (case-insensitive)
-   - `transitionJiraIssue(...)` → transition
+   - list the ticket's transitions via `mcp__atlassian__discover` → `mcp__atlassian__executeRead` name `listJiraIssueTransitions` → find "Done" (case-insensitive)
+   - `mcp__atlassian__transitionJiraIssue(...)` → transition
    - The comment from step 3 stands as the completion record — no second comment needed.
 
 If JIRA_MCP_AVAILABLE is false: skip silently.

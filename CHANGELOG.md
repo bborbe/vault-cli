@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.219.4
 
 - fix: **`/vault-cli:post-compact` reads the open-items ledger through claude-supervisor's `claude-wrapper open-items` subcommand instead of the retired `open-items.py` script.** The Python script was ported to a Go subcommand, so the marketplace-clone path the command named no longer exists and every run printed a false `Ledger unreadable` warning (exit 2). Change set: `commands/post-compact.md`, `CHANGELOG.md`. Task: 08768d81-ec17-4eaa-92d7-8aaa4e26a224
 

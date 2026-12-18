@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: **`/vault-cli:post-compact` reads the open-items ledger through claude-supervisor's `claude-wrapper open-items` subcommand instead of the retired `open-items.py` script.** The Python script was ported to a Go subcommand, so the marketplace-clone path the command named no longer exists and every run printed a false `Ledger unreadable` warning (exit 2). Change set: `commands/post-compact.md`, `CHANGELOG.md`. Task: 08768d81-ec17-4eaa-92d7-8aaa4e26a224
+
 ## v0.219.3
 
 - fix: **frontmatter datetime fields accept the zone-less ISO datetime Obsidian's Properties editor writes (`2026-12-18T07:00:00`) alongside the zoned RFC3339 form (`2026-12-15T00:00:00Z`).** `FrontmatterMap.GetTime` and the task/goal/topic date setters route through `parseFrontmatterTime`, which parses the zone-less form in local time, so `vault-cli task get <task> defer_date` and vault-api's `TaskItem.DeferDate` no longer come back empty/nil. Task: 88541b99-6ba2-4afa-b343-78588cdf2823

@@ -410,11 +410,8 @@ func (l *lintOperation) collectLintIssues(
 	// Identifier checks are task-only — see PageTypeTask.
 	issues = append(issues, l.taskIdentifierIssues(pageType, filePath, frontmatterYAML)...)
 
-	// A level-shipping task must carry the measured-fun gate line before it closes.
-	issues = append(issues, l.levelTaskFunGateIssues(pageType, filePath, frontmatterYAML, string(content))...)
-
-	// A level-shipping goal must carry the measured-fun gate line before it closes.
-	issues = append(issues, l.levelGoalFunGateIssues(pageType, filePath, frontmatterYAML, string(content))...)
+	// A level-shipping page must carry the measured-fun gate line before it closes.
+	issues = append(issues, l.levelFunGateIssues(pageType, filePath, frontmatterYAML, string(content))...)
 
 	return issues
 }

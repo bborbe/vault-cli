@@ -11,7 +11,7 @@ allowed-tools:
   - Bash(pgrep:*)
   - Bash(dark-factory status:*)
   - Bash(docker ps:*)
-  - Bash(python3:*)
+  - Bash(claude-wrapper:*)
 ---
 
 Post-`/compact` verification. Reads the checkpoint that `/vault-cli:prepare-compact` wrote before compaction, verifies each carry-over item against live state, re-arms watchers the fresh context lost track of, and surfaces the next actions. Run after `/compact` in the same session when prepare-compact returned "Compact-safe — N carry-over items". Also safe to run after a bare `/compact` with no checkpoint — it reports the **missing** checkpoint and stops. A checkpoint that was never written is not a consumed one, and the two must not read alike.
@@ -108,7 +108,7 @@ claude-wrapper open-items --session <session-id> list
   | **0** | `(none open)`, or the entries | The command ran. Absence of entries is the normal case. |
   | **non-zero** | *(empty)* | The command did not run — `claude-wrapper` or the subcommand missing, or it errored. |
 
-- **Non-zero exit → report the defect, never a clean bill.** Print `⚠️ Ledger unreadable — claude-wrapper open-items exited <code>. The open-items ledger was NOT checked; an ask may be outstanding.` and name the exit code and the command output. A missing command or subcommand is a defect in this command's own configuration; a missing *ledger* is the ordinary case. Rendering the first as the second is a silent false negative in the one command whose entire job is to stop asks going missing across a compaction.
+- **Non-zero exit → report the defect, never a clean bill.** Print `⚠️ Ledger unreadable — claude-wrapper open-items exited <code>. The open-items ledger was NOT checked; an ask may be outstanding.` and name the exit code and the command's stderr. A missing command or subcommand is a defect in this command's own configuration; a missing *ledger* is the ordinary case. Rendering the first as the second is a silent false negative in the one command whose entire job is to stop asks going missing across a compaction.
 - **Exit 0 with no entries → print nothing.** Absence is the normal case; only a manager session keeps one.
 - With open entries, re-surface them under the heading `📋 Open with the operator`, rendered **exactly as `list` prints them** — the manager runbooks' § Open with the operator owns that frame and this command must not restate it. Do not re-word an entry: its `text` is the operator's own wording, and paraphrasing it across a compaction is how the ask drifts.
 - **Report, never resolve.** This command does not `add`, `answer` or `close` — an entry closes on a task file reading `status: completed` or on the operator's explicit answer, neither of which a post-compaction verification can establish. Surface them and let the manager's next round act.

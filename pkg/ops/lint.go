@@ -140,6 +140,7 @@ const (
 	IssueTypeApprovedRecordInTodoInbox   IssueType = "APPROVED_RECORD_IN_TODO_INBOX"
 	IssueTypeExpiredDeferDate            IssueType = "EXPIRED_DEFER_DATE"
 	IssueTypeLevelTaskMissingFunGate     IssueType = "LEVEL_TASK_MISSING_FUN_GATE"
+	IssueTypeLevelGoalMissingFunGate     IssueType = "LEVEL_GOAL_MISSING_FUN_GATE"
 )
 
 // PageTypeGoal is the lint page type `vault-cli goal lint` passes. The
@@ -409,8 +410,8 @@ func (l *lintOperation) collectLintIssues(
 	// Identifier checks are task-only — see PageTypeTask.
 	issues = append(issues, l.taskIdentifierIssues(pageType, filePath, frontmatterYAML)...)
 
-	// A level-shipping task must carry the measured-fun gate line before it closes.
-	issues = append(issues, l.levelTaskFunGateIssues(pageType, filePath, frontmatterYAML, string(content))...)
+	// A level-shipping page must carry the measured-fun gate line before it closes.
+	issues = append(issues, l.levelFunGateIssues(pageType, filePath, frontmatterYAML, string(content))...)
 
 	return issues
 }

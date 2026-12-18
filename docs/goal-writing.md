@@ -203,6 +203,10 @@ The cascade runs one level down from the task as well: `vault-cli task complete`
 
 `--output json` carries a `parents` array of `{name, result, open_items}` entries; `result` is `completed` or `refused`, and `open_items` is omitted on a completed entry. The cascade is in-process and fires only on a new complete; nothing retroactively closes pages that are already open.
 
+### The level-shipping field (`level_shipping`)
+
+`level_shipping` is a bare boolean set by the operator on a goal that ships a playable level (P0–P4). It is read only by `goal lint`: the value itself carries no behaviour, it marks the goal as belonging to the measured-fun population so the lint rule below can find it. It is the same key the task rule uses, so one vocabulary names the population on either page type. Write it as a plain YAML boolean (`level_shipping: true`); a quoted `level_shipping: "true"` is accepted by the rule and repaired to the bare form by `goal lint --fix` via the `QUOTED_BOOLEAN` rule. A marker written as `yes` is a string in `gopkg.in/yaml.v3` and does not enable the rule — only `true` and `"true"` (case-insensitive, trimmed) count.
+
 ### Session (`claude_session_id`)
 
 `claude_session_id` records the session serving this goal — the manager session that armed it. It is written by the producer — claude-supervisor's manager-resolve step — through the existing generic `vault-cli goal set "<subject>" claude_session_id "$CLAUDE_CODE_SESSION_ID"` verb (and `topic set` on a topic page). This repo adds no setter and no CLI flag of its own; the field is set through those generic verbs, so it is not unsettable. A task page carries the same key meaning the session working that task. When `goal set` / `topic set` replaces a different uuid owner with a non-empty id, the outgoing id is appended to `metrics_sessions` (`session_id` + `started_at`) in the same write; a first bind, the same id, a blank value, or a display-name → uuid rewrite records nothing.
@@ -318,6 +322,8 @@ The Success Criteria side says *what we want*. The DoD side says *how we know we
 ### Required content
 
 The DoD section MUST contain ≥2 binary checkboxes covering closure (`PR merged`, `branches deleted`, `tested on dev`, `tested on prod`, `goal page synced`, etc.). Placeholder like "see closure patterns" without concrete steps is rejected.
+
+A `level_shipping` goal whose `# Definition of Done` lacks the `DoD5` measured-fun gate line is reported by `goal lint` as `LEVEL_GOAL_MISSING_FUN_GATE`. The finding is not auto-fixable: the gate line names per-section fun targets a writer must pre-register, so an automatic insert would fabricate the evidence the line exists to require. A quoted `level_shipping: "true"` is repaired by `--fix` via `QUOTED_BOOLEAN`, and the fun-gate finding survives that fix run. The rule is goal-scoped and skips completed and aborted rows — a finished level is history, and the rule fires while the goal is still open, before it closes on the rating rubric plus green CI alone. A page with no `# Definition of Done` section is reported too, because it cannot carry the line.
 
 ### Use the canonical references
 

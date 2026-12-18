@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: `goal lint` reports a `level_shipping` goal whose `# Definition of Done` lacks the `DoD5` measured-fun gate line as `LEVEL_GOAL_MISSING_FUN_GATE`, so a level goal cannot close on the rating rubric plus green CI alone. The goal-level analogue of `LEVEL_TASK_MISSING_FUN_GATE`: same `level_shipping` marker, same gate line, skips completed and aborted rows, not auto-fixable. Task: 496cc933-982c-4fa7-8be3-f8085c36ff88
+
 ## v0.219.4
 
 - fix: **`/vault-cli:post-compact` reads the open-items ledger through claude-supervisor's `claude-wrapper open-items` subcommand instead of the retired `open-items.py` script.** The Python script was ported to a Go subcommand, so the marketplace-clone path the command named no longer exists and every run printed a false `Ledger unreadable` warning (exit 2). Change set: `commands/post-compact.md`, `CHANGELOG.md`. Task: 08768d81-ec17-4eaa-92d7-8aaa4e26a224

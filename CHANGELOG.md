@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.220.0
 
 - feat: `goal lint` reports a `level_shipping` goal whose `# Definition of Done` lacks the `DoD5` measured-fun gate line as `LEVEL_GOAL_MISSING_FUN_GATE`, so a level goal cannot close on the rating rubric plus green CI alone. The goal-level analogue of `LEVEL_TASK_MISSING_FUN_GATE`: same `level_shipping` marker, same gate line, skips completed and aborted rows, not auto-fixable. Task: 496cc933-982c-4fa7-8be3-f8085c36ff88
 

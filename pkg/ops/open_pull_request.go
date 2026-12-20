@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -63,10 +64,10 @@ func NewOpenPullRequestLister() OpenPullRequestLister {
 func NewOpenPullRequestListerWithRunner(
 	runCmd func(ctx context.Context, args []string) ([]byte, error),
 ) OpenPullRequestLister {
-	return &gitHubOpenPullRequestLister{runCmd: runCmd}
+	return &openPullRequestLister{runCmd: runCmd}
 }
 
-type gitHubOpenPullRequestLister struct {
+type openPullRequestLister struct {
 	runCmd func(ctx context.Context, args []string) ([]byte, error)
 }
 
@@ -83,7 +84,7 @@ type ghSearchPR struct {
 // repositories by running `gh search prs`. Any gh failure (not installed, not
 // authenticated, network down, timeout) is returned as an error so the caller
 // can refuse with a plain message rather than silently pass.
-func (l *gitHubOpenPullRequestLister) ListOpenPullRequests(
+func (l *openPullRequestLister) ListOpenPullRequests(
 	ctx context.Context,
 ) ([]OpenPullRequest, error) {
 	lookupCtx, cancel := context.WithTimeout(ctx, openPullRequestLookupTimeout)
@@ -122,6 +123,7 @@ func (l *gitHubOpenPullRequestLister) ListOpenPullRequests(
 // the stderr text is folded into the error so the caller can say plainly that
 // GitHub was unreachable.
 func defaultGHRunner(ctx context.Context, args []string) ([]byte, error) {
+	started := time.Now()
 	cmd := exec.CommandContext(
 		ctx,
 		args[0],
@@ -129,6 +131,12 @@ func defaultGHRunner(ctx context.Context, args []string) ([]byte, error) {
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	output, err := cmd.Output()
+	slog.Info(
+		"gh search prs completed",
+		"args", args,
+		"latency", time.Since(started),
+		"err", err,
+	)
 	if err != nil {
 		if detail := strings.TrimSpace(stderr.String()); detail != "" {
 			return nil, errors.Wrapf(ctx, err, "%s", detail)

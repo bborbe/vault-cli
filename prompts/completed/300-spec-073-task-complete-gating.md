@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [073-closure-gate-own-criteria]
+summary: 'Scoped task completion''s incomplete-checkbox gate to the task''s own # Success Criteria and # Definition of Done sections via a shared sectionCheckboxStates counter, updated unit fixtures and added unit/integration coverage.'
+execution_id: vault-cli-closure-gate-own-criteria-exec-300-spec-073-task-complete-gating
+dark-factory-version: v0.201.4
 created: "2026-12-20T15:10:00Z"
 queued: "2026-12-20T15:00:36Z"
+started: "2026-12-20T15:04:07Z"
+completed: "2026-12-20T15:10:10Z"
 task: 4c6a4ea1-033a-463b-900d-29e3d307f7c5
 ---
 

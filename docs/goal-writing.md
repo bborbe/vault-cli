@@ -238,7 +238,7 @@ In order:
 2. **Summary** — first paragraph after the `---` separator. 1-2 sentences stating the **outcome** (what's true when done) + benefit. See [Summary (First Sentence)](#summary-first-sentence) for the outcome-vs-mechanism sniff test and examples.
 3. `# Impact` — strategic value, theme connection, quantified where possible
 4. `# Status Summary` — Progress / Current / Next / Blockers (one line each). The prose is hand-written; the **counts** inside it are derived from disk and are checked, not maintained by hand — see [Counts in the Status Summary](#counts-in-the-status-summary).
-5. `# Success Criteria` — 3-5 binary, measurable checkbox outcomes — *what we want when done*
+5. `# Success Criteria` — 3-5 binary, measurable checkbox outcomes — *what we want when done*; every criterion carries an intent clause and an acceptance class (see [Criterion Shape](#criterion-shape--intent-class-stopping-rule))
 6. `# Definition of Done` — closure steps that verify completion — *how we know we're done* (peer to Success Criteria; see [Definition of Done](#definition-of-done))
 7. `# Non-goals` — 3-7 concrete deferrals (what's out of scope; link follow-up tasks/goals)
 8. `# Tasks` — 1-8 task wikilinks, each naming the criterion it closes (`[[Wikilink Task Title]] — closes SC<n>`, NOT bold text + description; see [Format mandate](#format-mandate)), business-value milestones in logical order. See [Tasks as Business-Value Milestones](#tasks-as-business-value-milestones). The 4-8 range is a soft cap, NOT a floor — 1 task is fine for small goals; don't pad to hit a number.
@@ -353,6 +353,8 @@ Goals authored before this section existed sometimes embed closure steps INSIDE 
 - The actual work (lives in `# Tasks`)
 - Outcome statements (lives in `# Success Criteria`)
 - Implementation choices (lives in linked task pages or specs)
+- A box that restates closing itself ("all Success Criteria checked", "goal page synced") — closing is the gate's job, not a criterion (rule: `self-closing`)
+- A box that requires tasks or children to be completed — a goal closes on its own criteria, never on its children's boxes (rule: `child-required`)
 
 DoD is the gate, not the plan.
 
@@ -584,6 +586,16 @@ Borrowed from `~/Documents/workspaces/dark-factory/docs/rules/spec-writing.md` �
 - ✅ "Across 3 dogfood runs, each goal's first-pass `/vault-cli:audit-goal` returns `MAJOR: 0`"
 
 The point isn't to inline test scripts — it's to make the SC's *observable target* unambiguous. The reader (and the operator later doing the work) should know exactly what to check.
+
+## Criterion Shape — intent, class, stopping rule
+
+Every `# Success Criteria` item — and every `# Completion Gate` item on a topic page — carries an intent clause ("so that …") and an acceptance class: **hard invariant** (holds or it does not, no tolerance) or **optimization target** with a stopping rule the operator approves up front. A zero/every criterion names its scope definition and a mechanical inflow stop, and keeps its inventory outside the gating sections. No SC or DoD box requires tasks or children to be completed, no SC or DoD box restates closing itself ("all Success Criteria checked", "goal page synced", "goal page synced (`vault-cli goal complete`)"), and `# Success Criteria` holds no checkbox inventory.
+
+The canonical rule list, with the rule names an auditor finding cites (`intent-clause`, `acceptance-class`, `stopping-rule`, `inflow-stop`, `no-inventory`, `child-required`, `self-closing`), lives in `docs/task-writing.md` § Criterion Shape — this section states the goal-side application and does not restate the table. `agents/goal-auditor.md` § 7a reports a missing part as **MAJOR**; `/vault-cli:plan-goal` § 5 enforces it as a hard non-negotiable; `/vault-cli:execute-topic` § 5 carries it as the fifth structural check.
+
+**The ~7-criteria guidance is advisory.** "Aim for about seven criteria per item. More usually means two items." ([[How Topics, Goals and Tasks Finish]] § How a criterion is written.) More than seven well-formed criteria gets a **note** citing this guidance and never a MAJOR finding — the cap manufactures no findings.
+
+**How it is written.** Put the intent clause in the criterion as a `so that …` clause and its class inline as `Class: hard invariant`, or `Class: optimization target` with `Stopping rule: <rule>`; a zero/every criterion names its `Inflow stop: <guard>`.
 
 ## Adversarial Laziness Test
 

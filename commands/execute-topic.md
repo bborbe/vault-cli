@@ -1,10 +1,10 @@
 ---
-description: Gate planning → execution for a topic. Re-runs the four structural checks; on pass flips phase to execution. Refuses on any failed check with no phase mutation.
+description: Gate planning → execution for a topic. Re-runs the five structural checks; on pass flips phase to execution. Refuses on any failed check with no phase mutation.
 argument-hint: "<topic-file-path-or-name> (or detects from conversation)"
 allowed-tools: [Read, Edit, Glob, Bash, AskUserQuestion, Task, Skill]
 ---
 
-The **hard gate** between a topic's planning and execution. Refuses to flip `phase: planning → execution` unless all four structural checks pass. Idempotent on `phase: execution` — re-run it to confirm the topic is past the gate.
+The **hard gate** between a topic's planning and execution. Refuses to flip `phase: planning → execution` unless all five structural checks pass. Idempotent on `phase: execution` — re-run it to confirm the topic is past the gate.
 
 This command **must stay inline** — it analyzes the parent conversation when no argument is given; a sub-agent cannot see the conversation.
 
@@ -66,9 +66,9 @@ Print: `ℹ️ Status: <old> → in_progress (resume from <old>)`
 
 If `status` is already `in_progress` → continue, no mutation.
 
-### 5. Run the four structural checks (collect ALL failures — never short-circuit)
+### 5. Run the five structural checks (collect ALL failures — never short-circuit)
 
-The check set is **closed at four**. Topics carry **no** `# Definition of Done` — `# Completion Gate` is the DoD analogue at this level. A gate demanding `# Definition of Done` would fail every real topic.
+The check set is **closed at five**. Topics carry **no** `# Definition of Done` — `# Completion Gate` is the DoD analogue at this level. A gate demanding `# Definition of Done` would fail every real topic.
 
 Read the topic file once, then evaluate:
 
@@ -76,6 +76,7 @@ Read the topic file once, then evaluate:
 2. **`# Completion Gate` present** — the heading exists. Report by name if missing.
 3. **`## Goals` present with ≥1 entry** — the section exists and lists at least one member. Report by name if missing or empty.
 4. **Success Criteria binary** — `# Success Criteria` carries ≥ 2 binary checkboxes (`- [ ]` / `- [x]`). Report the count found.
+5. **Criterion shape** — every `# Success Criteria` item and every `# Completion Gate` item carries an intent clause ("so that …") and an acceptance class (hard invariant, or optimization target with an operator-approved stopping rule); a zero/every criterion carries a mechanical inflow stop (scope definition frozen, inventory outside `# Success Criteria`); and no SC or Completion Gate box requires tasks or children to be completed or restates closing itself. Report each failing item by number and rule name — `intent-clause`, `acceptance-class`, `stopping-rule`, `inflow-stop`, `no-inventory`, `child-required`, `self-closing` (canonical list: `docs/task-writing.md` § Criterion Shape). The ~7-criteria cap is advisory — a note, never a failure.
 
 **The member-links-resolve check is DELEGATED, not reimplemented.** Check 3 requires "≥1 entry, all resolving" — the *presence* half is checked here, the *resolving* half is delegated:
 
@@ -85,7 +86,7 @@ Read the topic file once, then evaluate:
 
 `/verify-topic` is the shipped verifier and owns the member-links-resolve check — its **check 2**. Do **not** reimplement link resolution here: two implementations drift, and delegating honors [[Phase-Gated Topic Flow]] SC5 *"is called (not reimplemented)"*.
 
-⚠️ **Consume check 2's result ONLY — never `verify-topic`'s aggregate verdict.** `/verify-topic` (vault-local; this count tracks it and is refreshed with it) runs **eleven** checks (necessity, excess, Completion-Gate checkability, no-double-declaration, `## Goals` entry format, status consistency, Status Summary reconciliation, …). Refusing on its aggregate verdict would make this gate wider than its declared closed set of four and would refuse a structurally-complete topic for reasons outside this gate's authority. Read the report's `2. Member links resolve` line:
+⚠️ **Consume check 2's result ONLY — never `verify-topic`'s aggregate verdict.** `/verify-topic` (vault-local; this count tracks it and is refreshed with it) runs **eleven** checks (necessity, excess, Completion-Gate checkability, no-double-declaration, `## Goals` entry format, status consistency, Status Summary reconciliation, …). Refusing on its aggregate verdict would make this gate wider than its declared closed set of five and would refuse a structurally-complete topic for reasons outside this gate's authority. Read the report's `2. Member links resolve` line:
 
 - `PASS` → the check passes.
 - `FAIL` → this gate's check 3 fails. Name `verify-topic check 2` as the failing check and quote its reported issue.
@@ -106,7 +107,7 @@ Print:
 
 STOP. Do NOT flip phase. The topic's frontmatter must still read `phase: planning`.
 
-**If all four checks pass AND `phase: planning`:**
+**If all five checks pass AND `phase: planning`:**
 
 ```bash
 vault-cli topic set "<name>" phase execution
@@ -118,7 +119,7 @@ Print: `✅ Phase: planning → execution`
 ## Notes
 
 - **Refuses, never repairs.** A failed check is reported and the gate stops — the topic's owner fixes the page. This command never edits the topic's content, only its `phase`.
-- **Four checks, closed set.** Do not add checks here. Topics have no `# Definition of Done`; `# Completion Gate` is the analogue.
+- **Five checks, closed set.** Do not add checks here. Topics have no `# Definition of Done`; `# Completion Gate` is the analogue.
 - **Delegation is load-bearing.** The resolve half of check 3 belongs to `verify-topic`. Reimplementing it here would violate the flow-vs-instrument split named in [[No Command Takes a Topic From Drift to Ready-to-Start]].
 - **Reads the vault's [[Topic Writing Guide]]** as the canonical rule source for what a well-formed topic requires.
 - **Idempotent on `phase`.** Safe to re-run on `phase: execution` — it writes nothing to `phase` and just confirms the topic is past the gate. (Step 4 still runs first, so a topic sitting at `phase: execution` with a non-`in_progress` status is moved to `in_progress`; that is the status entry contract, not a phase mutation.)

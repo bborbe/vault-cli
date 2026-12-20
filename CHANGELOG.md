@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.224.0
 
 - feat: **goal, topic and task completion read only their own criteria — the closure gate counts only the page's `# Success Criteria` and `# Definition of Done` (or `# Completion Gate` for a topic) boxes, and children keep running when a parent closes.** `goal_close_exempt` is accepted in frontmatter and inert (the unused `TaskFrontmatter.GoalCloseExempt` reader is deleted); `commands/complete-goal.md`, `commands/complete-task.md`, `goal complete --help` and the `--force` flag help now describe the criteria-only gate.
 

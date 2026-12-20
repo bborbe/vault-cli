@@ -1,6 +1,8 @@
 ---
-status: approved
+status: prompted
 approved: "2026-12-20T13:54:04Z"
+generating: "2026-12-20T14:17:45Z"
+prompted: "2026-12-20T14:17:45Z"
 branch: dark-factory/closure-gate-own-criteria
 ---
 

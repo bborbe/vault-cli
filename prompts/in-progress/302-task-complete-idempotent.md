@@ -1,5 +1,7 @@
 ---
-status: draft
+status: approved
+created: "2026-12-20T22:17:53Z"
+queued: "2026-12-20T22:17:53Z"
 task: 600db46d-1d94-4ce4-aae7-d60d2e14bc46
 ---
 

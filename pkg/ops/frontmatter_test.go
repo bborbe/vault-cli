@@ -7,6 +7,7 @@ package ops_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	notifcore "github.com/bborbe/notification"
@@ -332,24 +333,26 @@ var _ = Describe("FrontmatterGetOperation", func() {
 
 var _ = Describe("FrontmatterSetOperation", func() {
 	var (
-		ctx             context.Context
-		err             error
-		setOp           ops.FrontmatterSetOperation
-		mockTaskStorage *mocks.TaskStorage
-		vaultPath       string
-		taskName        string
-		key             string
-		value           string
-		reason          string
-		gateSuccessor   string
-		actor           string
-		force           bool
-		task            *domain.Task
+		ctx                       context.Context
+		err                       error
+		setOp                     ops.FrontmatterSetOperation
+		mockTaskStorage           *mocks.TaskStorage
+		mockOpenPullRequestLister *mocks.OpenPullRequestLister
+		vaultPath                 string
+		taskName                  string
+		key                       string
+		value                     string
+		reason                    string
+		gateSuccessor             string
+		actor                     string
+		force                     bool
+		task                      *domain.Task
 	)
 
 	BeforeEach(func() {
 		ctx = context.Background()
 		mockTaskStorage = &mocks.TaskStorage{}
+		mockOpenPullRequestLister = &mocks.OpenPullRequestLister{}
 		mockFactory := &mocks.NotificationSenderFactory{}
 		publisher := ops.NewEscalationPublisher("", "", mockFactory)
 		setOp = ops.NewFrontmatterSetOperation(
@@ -358,6 +361,7 @@ var _ = Describe("FrontmatterSetOperation", func() {
 			publisher,
 			"personal",
 			"25 Tasks",
+			mockOpenPullRequestLister,
 		)
 		vaultPath = "/path/to/vault"
 		taskName = "my-task"
@@ -411,6 +415,136 @@ var _ = Describe("FrontmatterSetOperation", func() {
 
 		It("does not write the task", func() {
 			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+		})
+	})
+
+	Context("open pull request gate on close-out status", func() {
+		const taskID = "6f989ef4-9254-49b0-aeec-4d105a13c9e3"
+
+		BeforeEach(func() {
+			key = "status"
+			value = "aborted"
+			reason = "gate moved to X"
+			gateSuccessor = "none"
+			task = domain.NewTask(
+				map[string]any{"status": "in_progress", "task_identifier": taskID},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(""),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		Context("an open pull request names the task", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("refuses aborting and names the pull request", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(err.Error()).To(ContainSubstring("aborted"))
+			})
+
+			It("does not write the task", func() {
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+				Expect(task.Status()).To(Equal(domain.TaskStatusInProgress))
+			})
+		})
+
+		Context("the pull request names the task in uppercase", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + strings.ToUpper(taskID),
+				}}, nil)
+			})
+
+			It("matches case-insensitively and refuses naming the pull request", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
+		Context("setting status completed with an open pull request naming the task", func() {
+			BeforeEach(func() {
+				value = "completed"
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("refuses and names the pull request", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(err.Error()).To(ContainSubstring("completed"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
+		Context("an open pull request names the task and force is set", func() {
+			BeforeEach(func() {
+				force = true
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("still refuses aborting", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
+		Context("the pull request was merged or closed", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns(nil, nil)
+			})
+
+			It("aborts the task", func() {
+				Expect(err).To(BeNil())
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+				Expect(task.Status()).To(Equal(domain.TaskStatusAborted))
+			})
+		})
+
+		Context("GitHub is unreachable", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns(nil, ErrTest)
+			})
+
+			It("refuses with a plain GitHub-unreachable message", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("GitHub unreachable"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
+		Context("a non-status key is set", func() {
+			BeforeEach(func() {
+				key = "priority"
+				value = "1"
+			})
+
+			It("skips the GitHub lookup", func() {
+				Expect(err).To(BeNil())
+				Expect(mockOpenPullRequestLister.ListOpenPullRequestsCallCount()).To(Equal(0))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			})
 		})
 	})
 
@@ -1548,6 +1682,7 @@ var _ = Describe("Frontmatter assignee-clear escalation", func() {
 			publisher,
 			vaultName,
 			tasksDir,
+			&mocks.OpenPullRequestLister{},
 		)
 		clearOp = ops.NewFrontmatterClearOperation(mockTaskStorage, publisher, vaultName, tasksDir)
 		vaultPath = "/path/to/vault"
@@ -1747,6 +1882,7 @@ var _ = Describe("FrontmatterSetOperation flag provenance", func() {
 			publisher,
 			"personal",
 			"25 Tasks",
+			&mocks.OpenPullRequestLister{},
 		)
 		clearOp = ops.NewFrontmatterClearOperation(mockTaskStorage, publisher, "personal", "25 Tasks")
 		vaultPath = "/path/to/vault"

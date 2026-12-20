@@ -33,6 +33,7 @@ var _ = Describe("task set refusal for blocked_by", func() {
 			ops.NewEscalationPublisher("", "", &mocks.NotificationSenderFactory{}),
 			"personal",
 			"25 Tasks",
+			&mocks.OpenPullRequestLister{},
 		)
 		mockTaskStorage.FindTaskByNameReturns(
 			domain.NewTask(

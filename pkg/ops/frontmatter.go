@@ -6,6 +6,7 @@ package ops
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/bborbe/errors"
@@ -63,22 +64,25 @@ func NewFrontmatterSetOperation(
 	currentDateTime libtime.CurrentDateTime,
 	publisher EscalationPublisher,
 	vaultName, tasksDir string,
+	openPullRequestLister OpenPullRequestLister,
 ) FrontmatterSetOperation {
 	return &frontmatterSetOperation{
-		taskStorage:     taskStorage,
-		currentDateTime: currentDateTime,
-		publisher:       publisher,
-		vaultName:       vaultName,
-		tasksDir:        tasksDir,
+		taskStorage:           taskStorage,
+		currentDateTime:       currentDateTime,
+		publisher:             publisher,
+		vaultName:             vaultName,
+		tasksDir:              tasksDir,
+		openPullRequestLister: openPullRequestLister,
 	}
 }
 
 type frontmatterSetOperation struct {
-	taskStorage     storage.TaskStorage
-	currentDateTime libtime.CurrentDateTime
-	publisher       EscalationPublisher
-	vaultName       string
-	tasksDir        string
+	taskStorage           storage.TaskStorage
+	currentDateTime       libtime.CurrentDateTime
+	publisher             EscalationPublisher
+	vaultName             string
+	tasksDir              string
+	openPullRequestLister OpenPullRequestLister
 }
 
 // Execute sets the value of a frontmatter field on a task.
@@ -120,6 +124,13 @@ func (o *frontmatterSetOperation) Execute(
 	// flagProvenanceSetRefusal. Nothing below runs on this path, so the task file
 	// stays byte-identical.
 	if err := flagProvenanceSetRefusal(ctx, "task", taskName, key); err != nil {
+		return err
+	}
+
+	// Refuse a status write to completed or aborted while an open bborbe/* pull
+	// request names the task — see openPullRequestGate. Nothing is mutated on
+	// this path, and --force does not bypass the refusal.
+	if err := o.openPullRequestGate(ctx, task, taskName, key, value); err != nil {
 		return err
 	}
 
@@ -178,6 +189,37 @@ func (o *frontmatterSetOperation) Execute(
 	publishAssigneeClearEscalation(ctx, o.publisher, task, key, value, previousAssignee, o.vaultName, o.tasksDir)
 
 	return nil
+}
+
+// openPullRequestGate refuses a status write to completed or aborted while any
+// open bborbe/* pull request names the task in its `Task: <task_identifier>`
+// line. Non-status keys and non-terminal targets pass through untouched.
+// --force does not bypass this: it is scoped to the phase guard.
+func (o *frontmatterSetOperation) openPullRequestGate(
+	ctx context.Context,
+	task *domain.Task,
+	taskName, key, value string,
+) error {
+	if key != "status" {
+		return nil
+	}
+	target, ok := domain.NormalizeTaskStatus(value)
+	if !ok || (target != domain.TaskStatusAborted && target != domain.TaskStatusCompleted) {
+		return nil
+	}
+	blocking, err := openPullRequestsNamingTask(
+		ctx,
+		o.openPullRequestLister,
+		task.TaskIdentifier(),
+	)
+	if err != nil {
+		return openPullRequestLookupError(ctx, taskName, err)
+	}
+	if len(blocking) == 0 {
+		return nil
+	}
+	action := fmt.Sprintf("refusing to set status %q on", string(target))
+	return openPullRequestRefusalError(ctx, action, taskName, blocking)
 }
 
 // appendDisplacedSession appends the outgoing owner to metrics_sessions when a

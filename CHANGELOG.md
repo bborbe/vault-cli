@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **`task complete` and the abort path refuse while an open `bborbe/*` pull request names the task in its `Task:` line.** The gate lives in `pkg/ops` — the `complete` operation and the task `status` write for `completed`/`aborted` — and lists open `bborbe/*` pull requests with `gh search prs` (paginated to 1000); matching is case-insensitive, every blocking pull request is named as `owner/repo#N`, and an unreachable GitHub refuses with a plain `GitHub unreachable` message rather than passing silently. `--force` does not bypass the gate.
+
 ## v0.224.1
 
 - fix: **`session-self-exit.py` proves pane ownership through the dtach client for dtach-wrapped tab sessions.** `owns_pane()` still requires a tty match, but when the registry pid runs on dtach's own pty it walks the pid's ancestors and accepts only a `dtach` client whose tty equals the pane's tty; a mismatched client tty, a detached session and a headless worker still refuse. `PROC_TREE_FILE` is a new test seam for the ancestor walk, and pane derivation with `$WEZTERM_PANE` unset follows the dtach client's tty.

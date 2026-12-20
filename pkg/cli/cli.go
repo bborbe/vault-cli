@@ -315,6 +315,7 @@ func createCompleteCommand(
 						currentDateTime,
 						interactionCounter,
 						goalCompleteOp,
+						ops.NewOpenPullRequestLister(),
 					)
 					result, err := completeOp.Execute(ctx, vault.Path, taskName, vault.Name, force, reason, gateSuccessor)
 					if err != nil {
@@ -2986,6 +2987,7 @@ func createTaskSetCommand(
 					publisher,
 					vault.Name,
 					vault.GetTasksDir(),
+					ops.NewOpenPullRequestLister(),
 				)
 				if err := setOp.Execute(ctx, vault.Path, taskName, key, value, reason, gateSuccessor, by, force); err != nil {
 					return err

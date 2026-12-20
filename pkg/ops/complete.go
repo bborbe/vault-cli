@@ -51,6 +51,7 @@ func NewCompleteOperation(
 	currentDateTime libtime.CurrentDateTime,
 	interactionCounter InteractionCounter,
 	goalCompleteOperation GoalCompleteOperation,
+	openPullRequestLister OpenPullRequestLister,
 ) CompleteOperation {
 	return &completeOperation{
 		taskStorage:           taskStorage,
@@ -58,6 +59,7 @@ func NewCompleteOperation(
 		currentDateTime:       currentDateTime,
 		interactionCounter:    interactionCounter,
 		goalCompleteOperation: goalCompleteOperation,
+		openPullRequestLister: openPullRequestLister,
 	}
 }
 
@@ -67,6 +69,7 @@ type completeOperation struct {
 	currentDateTime       libtime.CurrentDateTime
 	interactionCounter    InteractionCounter
 	goalCompleteOperation GoalCompleteOperation
+	openPullRequestLister OpenPullRequestLister
 }
 
 // MutationResult represents the result of a mutation operation.
@@ -87,6 +90,10 @@ type MutationResult struct {
 	// OpenItems lists every closure item that blocks a goal or topic close, in
 	// document order. Populated only on a closure-gate refusal.
 	OpenItems []string `json:"open_items,omitempty"`
+	// BlockingPullRequests lists the open pull requests that refuse a task
+	// close, each as owner/repo#N. Populated only on an open-pull-request
+	// refusal.
+	BlockingPullRequests []string `json:"blocking_pull_requests,omitempty"`
 	// Parents reports one entry per parent page the completion cascade
 	// attempted, in document order. Omitted when no attempt ran.
 	Parents []ParentAttempt `json:"parents,omitempty"`
@@ -127,6 +134,13 @@ func (c *completeOperation) Execute(
 		if result, shouldBlock, blockErr := c.checkSubtaskCompletion(ctx, task); shouldBlock {
 			return result, blockErr
 		}
+	}
+
+	// Open-pull-request gate: a task cannot complete while an open bborbe/*
+	// pull request names it in its `Task:` line. --force does not bypass this
+	// gate — it is scoped to the incomplete-subtask guard.
+	if result, shouldBlock, blockErr := c.checkOpenPullRequests(ctx, task); shouldBlock {
+		return result, blockErr
 	}
 
 	// One-step close-out: persist reason and successor before the status
@@ -305,6 +319,40 @@ func (c *completeOperation) checkSubtaskCompletion(
 		pending,
 		inProgress,
 	)
+}
+
+// checkOpenPullRequests refuses completion while any open bborbe/* pull
+// request names the task in its `Task: <task_identifier>` line. Returns
+// (result, true, error) on a refusal; (MutationResult{}, false, nil) when the
+// task can proceed. GitHub being unreachable is also a refusal — the gate
+// never silently passes.
+func (c *completeOperation) checkOpenPullRequests(
+	ctx context.Context,
+	task *domain.Task,
+) (MutationResult, bool, error) {
+	blocking, err := openPullRequestsNamingTask(
+		ctx,
+		c.openPullRequestLister,
+		task.TaskIdentifier(),
+	)
+	if err != nil {
+		lookupErr := openPullRequestLookupError(ctx, task.Name, err)
+		return MutationResult{
+			Success: false,
+			Reason:  "github_unreachable",
+			Error:   lookupErr.Error(),
+		}, true, lookupErr
+	}
+	if len(blocking) == 0 {
+		return MutationResult{}, false, nil
+	}
+	refusalErr := openPullRequestRefusalError(ctx, "refusing to complete", task.Name, blocking)
+	return MutationResult{
+		Success:              false,
+		Reason:               "open_pull_requests",
+		Error:                refusalErr.Error(),
+		BlockingPullRequests: openPullRequestKeys(blocking),
+	}, true, refusalErr
 }
 
 // handleRecurringTask handles completion of a recurring task.

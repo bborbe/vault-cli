@@ -119,6 +119,7 @@ body
 				libtime.NewCurrentDateTime(),
 				ops.NewEscalationPublisher("", "", &mocks.NotificationSenderFactory{}),
 				"personal", "25 Tasks",
+				&mocks.OpenPullRequestLister{},
 			).Execute(ctx, vaultPath, name, key, value, "", "", "", false)
 		}),
 		Entry("goal", "23 Goals", func(

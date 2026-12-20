@@ -10,7 +10,7 @@ Tags: [[Topic]] [[Tooling]]
 ---
 <!-- FIXTURE — not a real topic. Constructed input for the criterion-shape check
      (commands/execute-topic.md § 5 check 5, docs/task-writing.md § Criterion
-     Shape). Every Success Criterion and Completion Gate item carries an intent
+     Shape). Success Criteria and Completion Gate items carry an intent
      clause and an acceptance class; the ## Goals entry resolves to
      goal-compliant.md when the fixture is copied into a scratch vault.
 
@@ -25,12 +25,12 @@ The sample topic page is the template new topics are copied from; a criterion wi
 
 # Success Criteria
 
-- [ ] SC1: `grep -c 'so that' topic-compliant.md` returns ≥ 3 — so that every criterion names its intent. Class: hard invariant.
-- [ ] SC2: `grep -c 'Class:' topic-compliant.md` returns ≥ 3 — so that every criterion declares its acceptance class. Class: hard invariant.
+- [ ] SC1: `grep -c 'so that' topic-compliant.md` returns ≥ 3 — so that the criteria name their intent. Class: hard invariant.
+- [ ] SC2: `grep -c 'Class:' topic-compliant.md` returns ≥ 3 — so that the criteria declare their acceptance class. Class: hard invariant.
 
 # Completion Gate
 
-- [ ] G1: `grep -c 'so that' topic-compliant.md` returns ≥ 3 — so that every Completion Gate item names its intent. Class: hard invariant.
+- [ ] G1: `grep -c 'so that' topic-compliant.md` returns ≥ 3 — so that the Completion Gate item names its intent. Class: hard invariant.
 
 ## Goals
 

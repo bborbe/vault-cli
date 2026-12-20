@@ -12,7 +12,7 @@ Tags: [[Task]] [[Tooling]]
 ---
 <!-- FIXTURE — not a real task. Constructed input for the criterion-shape check
      (agents/task-auditor.md § 6a, docs/task-writing.md § Criterion Shape).
-     Every Success Criterion carries an intent clause, an acceptance class, and —
+     Success Criteria carry an intent clause, an acceptance class, and —
      where the class is an optimization target — a stopping rule; no SC or DoD
      box manufactures closure.
 
@@ -27,7 +27,7 @@ The sample page is the template every new checklist is copied from; an entry wit
 
 # Success Criteria
 
-- [ ] SC1: `grep -n '^- ' sample-page.md` lists every checklist entry with an `owner:` field — so that a reader routes a missing entry without asking the author. Class: hard invariant.
+- [ ] SC1: `grep -n '^- ' sample-page.md` lists the checklist entries with an `owner:` field — so that a reader routes a missing entry without asking the author. Class: hard invariant.
 - [ ] SC2: `time ./build.sh` reports at most 60 seconds on three consecutive runs — so that the check fits inside the precommit window. Class: optimization target. Stopping rule: the operator approves "≤ 60 s on 3 consecutive runs" up front.
 
 # Out of Scope

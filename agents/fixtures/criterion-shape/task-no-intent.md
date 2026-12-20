@@ -27,7 +27,7 @@ The sample page is the template every new checklist is copied from; an entry wit
 
 # Success Criteria
 
-- [ ] SC1: `grep -n '^- ' sample-page.md` lists every checklist entry with an `owner:` field. Class: hard invariant.
+- [ ] SC1: `grep -n '^- ' sample-page.md` lists the checklist entries with an `owner:` field. Class: hard invariant.
 - [ ] SC2: `time ./build.sh` reports at most 60 seconds on three consecutive runs — so that the check fits inside the precommit window. Class: optimization target. Stopping rule: the operator approves "≤ 60 s on 3 consecutive runs" up front.
 
 # Out of Scope

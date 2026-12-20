@@ -19,7 +19,7 @@ Tags: [[Goal]] [[Tooling]]
      DoD2, and a `MAJOR: <n>` line with n ≥ 1. Any other finding is incidental
      and out of scope for the check under test. -->
 
-Every criterion on the sample goal page carries its intent clause and acceptance class, so a reader judges each criterion against the outcome it serves.
+The criteria on the sample goal page carry its intent clause and acceptance class, so a reader judges each criterion against the outcome it serves.
 
 # Impact
 
@@ -34,9 +34,9 @@ The sample goal page is the template new goals are copied from; a criterion with
 
 # Success Criteria
 
-- [ ] SC1: `grep -c 'so that' goal-dod-requires-tasks.md` returns ≥ 3 — so that every criterion names its intent. Class: hard invariant.
+- [ ] SC1: `grep -c 'so that' goal-dod-requires-tasks.md` returns ≥ 3 — so that the criteria name their intent. Class: hard invariant.
 - [ ] SC2: `time ./check.sh` reports at most 60 seconds on three consecutive runs — so that the check fits the planning window. Class: optimization target. Stopping rule: the operator approves "≤ 60 s on 3 consecutive runs" up front.
-- [ ] SC3: `grep -c 'Class:' goal-dod-requires-tasks.md` returns ≥ 3 — so that every criterion declares its acceptance class. Class: hard invariant.
+- [ ] SC3: `grep -c 'Class:' goal-dod-requires-tasks.md` returns ≥ 3 — so that the criteria declare their acceptance class. Class: hard invariant.
 
 # Definition of Done
 

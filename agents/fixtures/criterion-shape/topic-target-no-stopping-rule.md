@@ -25,8 +25,8 @@ The sample topic page is the template new topics are copied from; a criterion wi
 
 # Success Criteria
 
-- [ ] SC1: `grep -c 'so that' topic-target-no-stopping-rule.md` returns ≥ 3 — so that every criterion names its intent. Class: hard invariant.
-- [ ] SC2: `grep -c 'Class:' topic-target-no-stopping-rule.md` returns ≥ 3 — so that every criterion declares its acceptance class. Class: hard invariant.
+- [ ] SC1: `grep -c 'so that' topic-target-no-stopping-rule.md` returns ≥ 3 — so that the criteria name their intent. Class: hard invariant.
+- [ ] SC2: `grep -c 'Class:' topic-target-no-stopping-rule.md` returns ≥ 3 — so that the criteria declare their acceptance class. Class: hard invariant.
 
 # Completion Gate
 

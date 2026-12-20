@@ -25,12 +25,12 @@ The sample topic page is the template new topics are copied from; a criterion wi
 
 # Success Criteria
 
-- [ ] SC1: `grep -c 'so that' topic-no-class.md` returns ≥ 3 — so that every criterion names its intent. Class: hard invariant.
-- [ ] SC2: `grep -c 'Class:' topic-no-class.md` returns ≥ 3 — so that every criterion declares its acceptance class. Class: hard invariant.
+- [ ] SC1: `grep -c 'so that' topic-no-class.md` returns ≥ 3 — so that the criteria name their intent. Class: hard invariant.
+- [ ] SC2: `grep -c 'Class:' topic-no-class.md` returns ≥ 3 — so that the criteria declare their acceptance class. Class: hard invariant.
 
 # Completion Gate
 
-- [ ] G1: `grep -c 'so that' topic-no-class.md` returns ≥ 3 — so that every Completion Gate item names its intent.
+- [ ] G1: `grep -c 'so that' topic-no-class.md` returns ≥ 3 — so that the Completion Gate item names its intent.
 
 ## Goals
 

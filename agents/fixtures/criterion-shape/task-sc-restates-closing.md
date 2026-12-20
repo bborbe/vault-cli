@@ -27,7 +27,7 @@ The sample page is the template every new checklist is copied from; an entry wit
 
 # Success Criteria
 
-- [ ] SC1: `grep -n '^- ' sample-page.md` lists every checklist entry with an `owner:` field — so that a reader routes a missing entry without asking the author. Class: hard invariant.
+- [ ] SC1: `grep -n '^- ' sample-page.md` lists the checklist entries with an `owner:` field — so that a reader routes a missing entry without asking the author. Class: hard invariant.
 - [ ] SC2: All Success Criteria checked — so that the task closes. Class: hard invariant.
 
 # Out of Scope

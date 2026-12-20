@@ -12,14 +12,14 @@ Tags: [[Goal]] [[Tooling]]
 ---
 <!-- FIXTURE — not a real goal. Constructed input for the criterion-shape check
      (agents/goal-auditor.md § 7a, docs/goal-writing.md § Criterion Shape).
-     Every Success Criterion carries an intent clause, an acceptance class, and —
+     Success Criteria carry an intent clause, an acceptance class, and —
      where the class is an optimization target — a stopping rule; no SC or DoD
      box manufactures closure.
 
      EXPECTED AUDIT OUTPUT: MAJOR: 0 — no criterion-shape finding. Any other
      non-MAJOR finding is incidental and out of scope for the check under test. -->
 
-Every criterion on the sample goal page carries its intent clause and acceptance class, so a reader judges each criterion against the outcome it serves.
+The criteria on the sample goal page carry its intent clause and acceptance class, so a reader judges each criterion against the outcome it serves.
 
 # Impact
 
@@ -34,14 +34,14 @@ The sample goal page is the template new goals are copied from; a criterion with
 
 # Success Criteria
 
-- [ ] SC1: `grep -c 'so that' goal-compliant.md` returns ≥ 3 — so that every criterion names its intent. Class: hard invariant.
+- [ ] SC1: `grep -c 'so that' goal-compliant.md` returns ≥ 3 — so that the criteria name their intent. Class: hard invariant.
 - [ ] SC2: `time ./check.sh` reports at most 60 seconds on three consecutive runs — so that the check fits the planning window. Class: optimization target. Stopping rule: the operator approves "≤ 60 s on 3 consecutive runs" up front.
-- [ ] SC3: `grep -c 'Class:' goal-compliant.md` returns ≥ 3 — so that every criterion declares its acceptance class. Class: hard invariant.
+- [ ] SC3: `grep -c 'Class:' goal-compliant.md` returns ≥ 3 — so that the criteria declare their acceptance class. Class: hard invariant.
 
 # Definition of Done
 
 - [ ] DoD1: `gh -R bborbe/vault-cli release list` shows the release tag for the merged change.
-- [ ] DoD2: `ls -dt ~/.claude/plugins/cache/vault-cli/vault-cli/*/.in_use/* | head -1` resolves the release version directory.
+- [ ] DoD2: `ls -dt plugins/cache/vault-cli/vault-cli/*/.in_use/* | head -1` resolves the release version directory.
 
 # Non-goals
 

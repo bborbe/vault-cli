@@ -20,7 +20,7 @@ Tags: [[Goal]] [[Tooling]]
      other non-MAJOR finding is incidental and out of scope for the check under
      test. -->
 
-Every criterion on the sample goal page carries its intent clause and acceptance class, so a reader judges each criterion against the outcome it serves.
+The criteria on the sample goal page carry its intent clause and acceptance class, so a reader judges each criterion against the outcome it serves.
 
 # Impact
 
@@ -35,20 +35,20 @@ The sample goal page is the template new goals are copied from; a criterion with
 
 # Success Criteria
 
-- [ ] SC1: `grep -c 'so that' goal-nine-criteria-compliant.md` returns ≥ 9 — so that every criterion names its intent. Class: hard invariant.
-- [ ] SC2: `grep -c 'Class:' goal-nine-criteria-compliant.md` returns ≥ 9 — so that every criterion declares its acceptance class. Class: hard invariant.
+- [ ] SC1: `grep -c 'so that' goal-nine-criteria-compliant.md` returns ≥ 9 — so that the criteria name their intent. Class: hard invariant.
+- [ ] SC2: `grep -c 'Class:' goal-nine-criteria-compliant.md` returns ≥ 9 — so that the criteria declare their acceptance class. Class: hard invariant.
 - [ ] SC3: `ls goal-nine-criteria-compliant.md` exits 0 — so that the fixture page exists for the check. Class: hard invariant.
 - [ ] SC4: `grep -c '^- \[ \] SC' goal-nine-criteria-compliant.md` returns 9 — so that the fixture carries its nine criteria. Class: hard invariant.
-- [ ] SC5: `grep -c 'Stopping rule:' goal-nine-criteria-compliant.md` returns ≥ 1 — so that every optimization target names its stopping rule. Class: hard invariant.
+- [ ] SC5: `grep -c 'Stopping rule:' goal-nine-criteria-compliant.md` returns ≥ 1 — so that the optimization target names its stopping rule. Class: hard invariant.
 - [ ] SC6: `time ./check.sh` reports at most 60 seconds on three consecutive runs — so that the check fits the planning window. Class: optimization target. Stopping rule: the operator approves "≤ 60 s on 3 consecutive runs" up front.
-- [ ] SC7: `grep -c 'Inflow stop:' goal-nine-criteria-compliant.md` returns ≥ 1 — so that every zero/every criterion names its mechanical inflow stop. Class: hard invariant.
-- [ ] SC8: `grep -c '^# ' goal-nine-criteria-compliant.md` returns ≥ 6 — so that every required goal section is present. Class: hard invariant.
+- [ ] SC7: `grep -c 'Inflow stop:' goal-nine-criteria-compliant.md` returns ≥ 1 — so that a count criterion names its mechanical inflow stop. Class: hard invariant.
+- [ ] SC8: `grep -c '^# ' goal-nine-criteria-compliant.md` returns ≥ 6 — so that the required goal sections are present. Class: hard invariant.
 - [ ] SC9: `grep -c 'closes SC' goal-nine-criteria-compliant.md` returns ≥ 1 — so that the task entry names the criterion it closes. Class: hard invariant.
 
 # Definition of Done
 
 - [ ] DoD1: `gh -R bborbe/vault-cli release list` shows the release tag for the merged change.
-- [ ] DoD2: `ls -dt ~/.claude/plugins/cache/vault-cli/vault-cli/*/.in_use/* | head -1` resolves the release version directory.
+- [ ] DoD2: `ls -dt plugins/cache/vault-cli/vault-cli/*/.in_use/* | head -1` resolves the release version directory.
 
 # Non-goals
 

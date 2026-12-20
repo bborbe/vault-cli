@@ -19,6 +19,13 @@ line so the refusal is diagnosable):
      `wezterm cli list --format json` must equal the controlling tty of the
      registry entry's `pid`. A headless worker has no controlling tty, so it
      never matches. This is the guard that makes the exit safe.
+     A dtach-wrapped tab session runs on the pty dtach allocated, not on the
+     pane's tty, so the tty equality alone cannot hold there: when the pid's own
+     tty differs from the pane's, walk the pid's ancestors and accept only when
+     a `dtach` client process in that chain carries the pane's tty. That client
+     is the process attached to the pane, so the ownership proof is still the
+     tty match — just against the dtach client rather than the pid. A headless
+     worker has no controlling tty and no dtach client, so it still refuses.
   3. The session's anchor task exists — resolved by `claude_session_id`, or, when
      that id has moved to another session, by the session appearing in the task's
      `metrics_sessions` (a recorded handover).
@@ -72,7 +79,7 @@ slot nobody is using, it does not open the limit.
 
 Testability: every input is an env var (`SESSION_ID`, `SESSIONS_DIR`,
 `TASKS_ROOTS`, `GOALS_ROOTS`, `TOPICS_ROOTS`, `WEZTERM_PANE`, `WEZTERM_PANES_FILE`,
-`PID_TTY_FILE`, `ATTENTION_STORE_URL`, `ATTENTION_STATE_DIR`) so
+`PID_TTY_FILE`, `PROC_TREE_FILE`, `ATTENTION_STORE_URL`, `ATTENTION_STATE_DIR`) so
 `scripts/session-self-exit-test.sh` can drive each branch against fixtures
 without a live fleet.
 """
@@ -197,14 +204,88 @@ def pid_tty(pid: int) -> str:
     return _norm_tty(out)
 
 
+def proc_info(pid: int) -> tuple[int, str, str]:
+    """`(ppid, tty, comm)` for `pid`, or `(0, "", "")` when it cannot be read.
+
+    Source: `$PROC_TREE_FILE` (a JSON map pid → `{"ppid", "tty", "comm"}`) when
+    set, else `ps -o ppid=,tty=,comm=`.
+    """
+    try:
+        tree_file = os.environ.get("PROC_TREE_FILE")
+        if tree_file:
+            with open(tree_file, encoding="utf-8") as fh:
+                row = json.load(fh).get(str(pid))
+            if not isinstance(row, dict):
+                return 0, "", ""
+            ppid = row.get("ppid")
+            if not isinstance(ppid, int) or isinstance(ppid, bool):
+                ppid = 0
+            return ppid, _norm_tty(str(row.get("tty") or "")), str(row.get("comm") or "")
+        out = subprocess.run(
+            ["ps", "-o", "ppid=,tty=,comm=", "-p", str(pid)],
+            capture_output=True, text=True, timeout=10,
+        ).stdout
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return 0, "", ""
+    parts = out.strip().split(None, 2)
+    if len(parts) < 3:
+        return 0, "", ""
+    try:
+        ppid = int(parts[0])
+    except ValueError:
+        return 0, "", ""
+    return ppid, _norm_tty(parts[1]), parts[2]
+
+
+def dtach_client(pid: int) -> tuple[int, str]:
+    """The dtach client holding `pid`: `(client_pid, client_tty)`, or `(0, "")`.
+
+    A dtach-wrapped tab session's `claude` runs on the pty dtach allocated, so its
+    controlling tty is never the WezTerm pane's. The dtach client attached to the
+    pane sits in the pid's ancestry and does carry the pane's tty — the client is
+    the process shown in that pane. Only an ancestor whose command is `dtach` and
+    that has a controlling tty counts; a detached session (no client attached) and
+    a headless worker (no dtach ancestor) return nothing. The walk is bounded and
+    cycle-safe, and every unreadable input refuses.
+    """
+    seen = {pid}
+    cur = pid
+    for _ in range(32):
+        ppid, _tty, _comm = proc_info(cur)
+        if ppid <= 0 or ppid in seen:
+            return 0, ""
+        seen.add(ppid)
+        cur = ppid
+        _parent, tty, comm = proc_info(cur)
+        if os.path.basename(comm) == "dtach" and tty:
+            return cur, tty
+    return 0, ""
+
+
+def pane_for_pid(pid: int) -> str:
+    """The pane whose tty identifies `pid`'s terminal, or `` when none.
+
+    The pid's own controlling tty first (an ordinary tab session); when that tty
+    is not a pane (a dtach-wrapped session runs on dtach's pty), the dtach
+    client's tty instead. Used when `$WEZTERM_PANE` is unset.
+    """
+    pane = pane_for_tty(pid_tty(pid))
+    if pane:
+        return pane
+    _client, tty = dtach_client(pid)
+    return pane_for_tty(tty)
+
+
 def owns_pane(sid: str, pane: str) -> tuple[bool, str]:
-    """True only when `pane`'s tty is the controlling tty of this session's process.
+    """True only when `pane`'s tty is this session's controlling tty or its dtach client's.
 
     A registry entry alone proves nothing: a headless SDK-CLI worker has a pid and
     an entry too, and it inherits its spawner's `$WEZTERM_PANE`. Ownership is the
     tty match — the pane's `tty_name` from `wezterm cli list` against the tty of
-    the registry `pid`. A headless worker has no controlling tty, so it never
-    matches. Every unreadable input refuses.
+    the registry `pid`, or, for a dtach-wrapped session whose pid runs on dtach's
+    own pty, against the tty of the `dtach` client ancestor attached to that pane.
+    A headless worker has no controlling tty, so it never matches. Every
+    unreadable input refuses.
     """
     record = registry_record(sid)
     if record is None:
@@ -221,9 +302,17 @@ def owns_pane(sid: str, pane: str) -> tuple[bool, str]:
             f"pane {pane} is not owned by this session — pid {pid} has no controlling tty "
             "(a headless worker inherits its spawner's $WEZTERM_PANE; killing it would close that tab)"
         )
-    if own != ptty:
-        return False, f"pane {pane} is not owned by this session — pane tty {ptty}, pid {pid} tty {own}"
-    return True, f"pane {pane} on {ptty}"
+    if own == ptty:
+        return True, f"pane {pane} on {ptty}"
+    client_pid, client_tty = dtach_client(pid)
+    if client_pid and client_tty == ptty:
+        return True, f"pane {pane} on {ptty} via dtach client pid {client_pid}"
+    if client_pid:
+        return False, (
+            f"pane {pane} is not owned by this session — pane tty {ptty}, "
+            f"pid {pid} tty {own}, dtach client pid {client_pid} tty {client_tty}"
+        )
+    return False, f"pane {pane} is not owned by this session — pane tty {ptty}, pid {pid} tty {own}"
 
 
 def entrypoint_of(sid: str) -> str:
@@ -790,7 +879,7 @@ def main() -> int:
         record = registry_record(sid)
         pid = record.get("pid") if isinstance(record, dict) else None
         if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0:
-            pane = pane_for_tty(pid_tty(pid))
+            pane = pane_for_pid(pid)
         if not pane:
             return refuse(
                 "$WEZTERM_PANE is unset and no pane carries this session's controlling tty"

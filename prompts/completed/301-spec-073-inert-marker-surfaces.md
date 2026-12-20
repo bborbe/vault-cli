@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [073-closure-gate-own-criteria]
+summary: Deleted the unused GoalCloseExempt reader, added an inert-marker real-storage fixture test, and updated complete-goal/complete-task commands, goal complete help text and CHANGELOG to describe the criteria-only closure gate.
+execution_id: vault-cli-closure-gate-own-criteria-exec-301-spec-073-inert-marker-surfaces
+dark-factory-version: v0.201.4
 created: "2026-12-20T15:10:00Z"
 queued: "2026-12-20T15:30:06Z"
+started: "2026-12-20T15:35:11Z"
+completed: "2026-12-20T15:38:32Z"
 task: 4c6a4ea1-033a-463b-900d-29e3d307f7c5
 ---
 

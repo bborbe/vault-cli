@@ -6,6 +6,8 @@ package ops_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/bborbe/vault-cli/mocks"
 	"github.com/bborbe/vault-cli/pkg/domain"
 	"github.com/bborbe/vault-cli/pkg/ops"
+	"github.com/bborbe/vault-cli/pkg/storage"
 )
 
 var _ = Describe("CompleteOperation", func() {
@@ -1563,5 +1566,61 @@ var _ = Describe("Closure gate: task completion reads its own criteria", func() 
 			Expect(result.Pending).To(Equal(1))
 			Expect(result.Total).To(Equal(1))
 		})
+	})
+})
+
+var _ = Describe("Closure gate: goal_close_exempt is inert", func() {
+	var (
+		ctx                       context.Context
+		completeOp                ops.CompleteOperation
+		mockDailyNoteStorage      *mocks.DailyNoteStorage
+		mockInteractionCounter    *mocks.InteractionCounter
+		mockGoalCompleteOperation *mocks.GoalCompleteOperation
+		vaultPath                 string
+		taskPath                  string
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		var err error
+		vaultPath, err = os.MkdirTemp("", "vault-complete-exempt-*")
+		Expect(err).To(BeNil())
+		DeferCleanup(func() { _ = os.RemoveAll(vaultPath) })
+		Expect(os.MkdirAll(filepath.Join(vaultPath, "Tasks"), 0750)).To(Succeed())
+
+		taskPath = filepath.Join(vaultPath, "Tasks", "Exempt Task.md")
+		content := "---\n" +
+			"status: next\n" +
+			"goal_close_exempt: true\n" +
+			"---\n" +
+			"# Success Criteria\n- [x] sc done\n" +
+			"# Definition of Done\n- [x] dod done\n" +
+			"# Tasks\n- [ ] open row\n"
+		Expect(os.WriteFile(taskPath, []byte(content), 0600)).To(Succeed())
+
+		mockDailyNoteStorage = &mocks.DailyNoteStorage{}
+		mockInteractionCounter = &mocks.InteractionCounter{}
+		mockGoalCompleteOperation = &mocks.GoalCompleteOperation{}
+		mockGoalCompleteOperation.ExecuteReturns(ops.MutationResult{Success: true}, nil)
+		currentDateTime := libtime.NewCurrentDateTime()
+		currentDateTime.SetNow(libtimetest.ParseDateTime("2026-03-03T12:00:00Z"))
+		completeOp = ops.NewCompleteOperation(
+			storage.NewTaskStorage(&storage.Config{TasksDir: "Tasks"}),
+			mockDailyNoteStorage,
+			currentDateTime,
+			mockInteractionCounter,
+			mockGoalCompleteOperation,
+		)
+	})
+
+	It("completes the task and keeps the goal_close_exempt key in frontmatter", func() {
+		result, err := completeOp.Execute(ctx, vaultPath, "Exempt Task", "test-vault", false, "", "")
+		Expect(err).To(BeNil())
+		Expect(result.Success).To(BeTrue())
+
+		written, err := os.ReadFile(taskPath) //#nosec G304 -- test file
+		Expect(err).To(BeNil())
+		Expect(string(written)).To(ContainSubstring("status: completed"))
+		Expect(string(written)).To(ContainSubstring("goal_close_exempt: true"))
 	})
 })

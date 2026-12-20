@@ -1714,15 +1714,10 @@ func createGoalCommands(
 // so the command builder stays within the function-length budget.
 const goalCompleteLong = `Mark a goal as complete.
 
-The closure gate refuses while the goal's # Success Criteria or # Definition of
-Done carries an open box, or while any task linked to the goal by frontmatter
-` + "`goals:`" + ` is still open (status next/todo/in_progress).
-
-A linked task that carries ` + "`goal_close_exempt: true`" + ` in its frontmatter is
-outside the goal's closure population — it keeps its ` + "`goals:`" + ` link so an
-instrument can find it, but it never blocks the close. Use it only for rows a
-goal's own record excludes from its Definition of Done; an unmarked open task
-still refuses.`
+The closure gate reads only the goal's # Success Criteria and # Definition of Done
+boxes: it refuses while either section carries an open box; children keep running —
+closing a goal never changes its child task or member goal files, and no open child
+blocks the close.`
 
 func createGoalCompleteCommand(
 	ctx context.Context,
@@ -1790,7 +1785,7 @@ func createGoalCompleteCommand(
 	}
 
 	cmd.Flags().
-		BoolVar(&force, "force", false, "Complete even if open tasks are linked to this goal")
+		BoolVar(&force, "force", false, "Accepted for compatibility; the closure gate reads only # Success Criteria and # Definition of Done")
 	cmd.Flags().StringVar(&reason, "reason", "", "Close-out reason (aborted_reason); required for aborted, optional for completed")
 	cmd.Flags().StringVar(&gateSuccessor, "gate-successor", "", "Where any risk gate moves, or 'none' (gate_successor); required for aborted, optional for completed")
 	return cmd

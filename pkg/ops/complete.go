@@ -129,18 +129,19 @@ func (c *completeOperation) Execute(
 		return c.handleRecurringTask(ctx, task, vaultPath, vaultName, warnings)
 	}
 
+	// Open-pull-request gate: a task cannot complete while an open bborbe/*
+	// pull request names it in its `Task:` line. It runs before the
+	// incomplete-subtask check so the external blocker is named first, and
+	// --force does not bypass it — --force is scoped to the subtask guard.
+	if result, shouldBlock, blockErr := c.checkOpenPullRequests(ctx, task); shouldBlock {
+		return result, blockErr
+	}
+
 	// Check subtask completion for non-recurring tasks, unless forced
 	if !force {
 		if result, shouldBlock, blockErr := c.checkSubtaskCompletion(ctx, task); shouldBlock {
 			return result, blockErr
 		}
-	}
-
-	// Open-pull-request gate: a task cannot complete while an open bborbe/*
-	// pull request names it in its `Task:` line. --force does not bypass this
-	// gate — it is scoped to the incomplete-subtask guard.
-	if result, shouldBlock, blockErr := c.checkOpenPullRequests(ctx, task); shouldBlock {
-		return result, blockErr
 	}
 
 	// One-step close-out: persist reason and successor before the status

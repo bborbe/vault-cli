@@ -175,6 +175,30 @@ var _ = Describe("CompleteOperation", func() {
 			})
 		})
 
+		Context("an open pull request names the task and a gating box is open", func() {
+			BeforeEach(func() {
+				task = domain.NewTask(
+					map[string]any{"status": "in_progress", "task_identifier": taskID},
+					domain.FileMetadata{Name: taskName},
+					domain.Content("# Success Criteria\n- [ ] open\n"),
+				)
+				mockTaskStorage.FindTaskByNameReturns(task, nil)
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("refuses naming the pull request rather than the incomplete subtask", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(result.Reason).To(Equal("open_pull_requests"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
 		Context("the pull request was merged or closed", func() {
 			BeforeEach(func() {
 				mockOpenPullRequestLister.ListOpenPullRequestsReturns(nil, nil)

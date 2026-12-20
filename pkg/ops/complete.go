@@ -129,6 +129,16 @@ func (c *completeOperation) Execute(
 		return c.handleRecurringTask(ctx, task, vaultPath, vaultName, warnings)
 	}
 
+	// A terminal task is a no-op: report success and still run the parent
+	// cascade so a parent goal that did not close on an earlier run can close
+	// on a later tick, but leave the task file byte-identical. This mirrors
+	// the terminal early return in goal_complete.go.
+	if task.Status() == domain.TaskStatusCompleted || task.Status() == domain.TaskStatusAborted {
+		result := MutationResult{Success: true, Name: task.Name, Vault: vaultName}
+		c.applyParentCascade(ctx, vaultPath, task, vaultName, &result)
+		return result, nil
+	}
+
 	// Open-pull-request gate: a task cannot complete while an open bborbe/*
 	// pull request names it in its `Task:` line. It runs before the
 	// incomplete-subtask check so the external blocker is named first, and

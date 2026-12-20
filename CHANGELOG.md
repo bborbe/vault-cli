@@ -10,6 +10,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+- fix: **`vault-cli task complete` on an already-`completed` or `aborted` task is now a no-op that leaves the task file byte-identical.** The terminal-status early return in `completeOperation.Execute` runs after the recurring-task branch and before the subtask check and any write, so `completed_date`, `metrics_completed_at`, `metrics_interaction_count`, `phase` and every other frontmatter field stay as found while the command still reports success and runs the parent-goal cascade (mirroring `goal complete`'s terminal early return). `--force` keeps bypassing only the incomplete-checkbox guard for non-terminal tasks.
 - feat: **`task complete` and the abort path refuse while an open `bborbe/*` pull request names the task in its `Task:` line.** The gate lives in `pkg/ops` — the `complete` operation and the task `status` write for `completed`/`aborted` — and lists open `bborbe/*` pull requests with `gh search prs` (paginated to 1000); matching is case-insensitive, every blocking pull request is named as `owner/repo#N`, and an unreachable GitHub refuses with a plain `GitHub unreachable` message rather than passing silently. `--force` does not bypass the gate.
 
 ## v0.224.1

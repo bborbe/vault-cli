@@ -1815,3 +1815,166 @@ var _ = Describe("Closure gate: goal_close_exempt is inert", func() {
 		Expect(string(written)).To(ContainSubstring("goal_close_exempt: true"))
 	})
 })
+
+var _ = Describe("CompleteOperation: terminal task idempotency", func() {
+	var (
+		ctx                       context.Context
+		completeOp                ops.CompleteOperation
+		currentDateTime           libtime.CurrentDateTime
+		mockDailyNoteStorage      *mocks.DailyNoteStorage
+		mockInteractionCounter    *mocks.InteractionCounter
+		mockGoalCompleteOperation *mocks.GoalCompleteOperation
+		vaultPath                 string
+	)
+
+	writeFixture := func(name, content string) string {
+		path := filepath.Join(vaultPath, "Tasks", name+".md")
+		Expect(os.WriteFile(path, []byte(content), 0600)).To(Succeed())
+		return path
+	}
+
+	readFixture := func(path string) string {
+		content, err := os.ReadFile(path) //#nosec G304 -- test file
+		Expect(err).To(BeNil())
+		return string(content)
+	}
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		var err error
+		vaultPath, err = os.MkdirTemp("", "vault-complete-terminal-*")
+		Expect(err).To(BeNil())
+		DeferCleanup(func() { _ = os.RemoveAll(vaultPath) })
+		Expect(os.MkdirAll(filepath.Join(vaultPath, "Tasks"), 0750)).To(Succeed())
+
+		mockDailyNoteStorage = &mocks.DailyNoteStorage{}
+		mockInteractionCounter = &mocks.InteractionCounter{}
+		mockGoalCompleteOperation = &mocks.GoalCompleteOperation{}
+		mockGoalCompleteOperation.ExecuteReturns(
+			ops.MutationResult{Success: true, Name: "Test Goal"},
+			nil,
+		)
+		currentDateTime = libtime.NewCurrentDateTime()
+		currentDateTime.SetNow(libtimetest.ParseDateTime("2026-03-03T13:00:00Z"))
+		completeOp = ops.NewCompleteOperation(
+			storage.NewTaskStorage(&storage.Config{TasksDir: "Tasks"}),
+			mockDailyNoteStorage,
+			currentDateTime,
+			mockInteractionCounter,
+			mockGoalCompleteOperation,
+			&mocks.OpenPullRequestLister{},
+		)
+	})
+
+	Context("already-completed task", func() {
+		It("leaves the file byte-identical across two runs with an advancing clock", func() {
+			taskPath := writeFixture("Completed Task",
+				"---\n"+
+					"status: completed\n"+
+					"phase: done\n"+
+					"completed_date: 2026-01-15\n"+
+					"metrics_completed_at: 2026-01-15\n"+
+					"metrics_interaction_count: 7\n"+
+					"---\n"+
+					"# Success Criteria\n- [ ] open\n")
+			before := readFixture(taskPath)
+
+			first, err := completeOp.Execute(
+				ctx, vaultPath, "Completed Task", "test-vault", false, "", "",
+			)
+			Expect(err).To(BeNil())
+			Expect(first.Success).To(BeTrue())
+			Expect(first.Name).To(Equal("Completed Task"))
+			Expect(readFixture(taskPath)).To(Equal(before))
+
+			currentDateTime.SetNow(libtimetest.ParseDateTime("2026-03-04T09:00:00Z"))
+
+			second, err := completeOp.Execute(
+				ctx, vaultPath, "Completed Task", "test-vault", false, "", "",
+			)
+			Expect(err).To(BeNil())
+			Expect(second.Success).To(BeTrue())
+			Expect(second.Name).To(Equal(first.Name))
+
+			after := readFixture(taskPath)
+			Expect(after).To(Equal(before))
+			Expect(after).To(ContainSubstring("completed_date: 2026-01-15"))
+			Expect(after).To(ContainSubstring("metrics_completed_at: 2026-01-15"))
+			Expect(after).To(ContainSubstring("metrics_interaction_count: 7"))
+			Expect(after).To(ContainSubstring("status: completed"))
+			Expect(mockDailyNoteStorage.WriteDailyNoteCallCount()).To(Equal(0))
+		})
+
+		It("is a no-op with force set", func() {
+			taskPath := writeFixture("Forced Terminal Task",
+				"---\n"+
+					"status: completed\n"+
+					"phase: done\n"+
+					"completed_date: 2026-01-15\n"+
+					"metrics_completed_at: 2026-01-15\n"+
+					"metrics_interaction_count: 7\n"+
+					"---\n"+
+					"# Success Criteria\n- [ ] open\n")
+			before := readFixture(taskPath)
+
+			result, err := completeOp.Execute(
+				ctx, vaultPath, "Forced Terminal Task", "test-vault", true, "", "",
+			)
+			Expect(err).To(BeNil())
+			Expect(result.Success).To(BeTrue())
+			Expect(readFixture(taskPath)).To(Equal(before))
+			Expect(mockDailyNoteStorage.WriteDailyNoteCallCount()).To(Equal(0))
+		})
+
+		It("still runs the parent cascade", func() {
+			taskPath := writeFixture("Cascading Terminal Task",
+				"---\n"+
+					"status: completed\n"+
+					"goals:\n"+
+					"  - Test Goal\n"+
+					"---\n"+
+					"# Success Criteria\n- [x] done\n")
+			before := readFixture(taskPath)
+
+			result, err := completeOp.Execute(
+				ctx, vaultPath, "Cascading Terminal Task", "test-vault", false, "", "",
+			)
+			Expect(err).To(BeNil())
+			Expect(result.Success).To(BeTrue())
+			Expect(mockGoalCompleteOperation.ExecuteCallCount()).To(Equal(1))
+			Expect(result.Parents).To(HaveLen(1))
+			Expect(result.Parents[0].Name).To(Equal("Test Goal"))
+			Expect(result.Parents[0].Result).To(Equal(ops.ParentResultCompleted))
+			Expect(mockDailyNoteStorage.WriteDailyNoteCallCount()).To(Equal(0))
+			Expect(readFixture(taskPath)).To(Equal(before))
+		})
+	})
+
+	Context("already-aborted task", func() {
+		It("leaves the file byte-identical and stays aborted", func() {
+			taskPath := writeFixture("Aborted Task",
+				"---\n"+
+					"status: aborted\n"+
+					"phase: done\n"+
+					"completed_date: 2026-01-15\n"+
+					"metrics_completed_at: 2026-01-15\n"+
+					"metrics_interaction_count: 3\n"+
+					"---\n"+
+					"# Success Criteria\n- [ ] open\n")
+			before := readFixture(taskPath)
+
+			result, err := completeOp.Execute(
+				ctx, vaultPath, "Aborted Task", "test-vault", false, "", "",
+			)
+			Expect(err).To(BeNil())
+			Expect(result.Success).To(BeTrue())
+			Expect(result.Name).To(Equal("Aborted Task"))
+
+			after := readFixture(taskPath)
+			Expect(after).To(Equal(before))
+			Expect(after).To(ContainSubstring("status: aborted"))
+			Expect(after).NotTo(ContainSubstring("status: completed"))
+			Expect(mockDailyNoteStorage.WriteDailyNoteCallCount()).To(Equal(0))
+		})
+	})
+})

@@ -6,6 +6,8 @@ package ops_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -32,7 +34,6 @@ var _ = Describe("TopicCompleteOperation", func() {
 		result           ops.MutationResult
 		op               ops.TopicCompleteOperation
 		mockTopicStorage *mocks.TopicStorage
-		mockGoalStorage  *mocks.GoalStorage
 		vaultPath        string
 		topicName        string
 		vaultName        string
@@ -42,8 +43,7 @@ var _ = Describe("TopicCompleteOperation", func() {
 	BeforeEach(func() {
 		ctx = context.Background()
 		mockTopicStorage = &mocks.TopicStorage{}
-		mockGoalStorage = &mocks.GoalStorage{}
-		op = ops.NewTopicCompleteOperation(mockTopicStorage, mockGoalStorage)
+		op = ops.NewTopicCompleteOperation(mockTopicStorage)
 		vaultPath = "/path/to/vault"
 		topicName = "my-topic"
 		vaultName = "test-vault"
@@ -193,7 +193,7 @@ var _ = Describe("TopicCompleteOperation", func() {
 		})
 	})
 
-	Context("non-terminal member goal blocks completion", func() {
+	Context("in_progress member goal does not block completion", func() {
 		BeforeEach(func() {
 			topic = domain.NewTopic(
 				map[string]any{"status": "in_progress"},
@@ -204,25 +204,18 @@ var _ = Describe("TopicCompleteOperation", func() {
 				),
 			)
 			mockTopicStorage.FindTopicByNameReturns(topic, nil)
-			member := domain.NewGoal(
-				map[string]any{"status": "in_progress"},
-				domain.FileMetadata{Name: "my-member"},
-				domain.Content(""),
-			)
-			mockGoalStorage.FindGoalByNameReturns(member, nil)
 		})
 
-		It("returns an error naming the member", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("my-member"))
-		})
-
-		It("does not write the topic", func() {
-			Expect(mockTopicStorage.WriteTopicCallCount()).To(Equal(0))
+		It("completes the topic on its own ticked boxes", func() {
+			Expect(err).To(BeNil())
+			Expect(result.Success).To(BeTrue())
+			Expect(mockTopicStorage.WriteTopicCallCount()).To(Equal(1))
+			_, written := mockTopicStorage.WriteTopicArgsForCall(0)
+			Expect(written.GetField("status")).To(Equal(domain.TopicStatusCompleted))
 		})
 	})
 
-	Context("member goal missing from the vault blocks completion", func() {
+	Context("member goal missing from the vault is not an error", func() {
 		BeforeEach(func() {
 			topic = domain.NewTopic(
 				map[string]any{"status": "in_progress"},
@@ -233,16 +226,12 @@ var _ = Describe("TopicCompleteOperation", func() {
 				),
 			)
 			mockTopicStorage.FindTopicByNameReturns(topic, nil)
-			mockGoalStorage.FindGoalByNameReturns(nil, storage.ErrNotFound)
 		})
 
-		It("returns an error naming the missing member", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("missing-member"))
-		})
-
-		It("does not write the topic", func() {
-			Expect(mockTopicStorage.WriteTopicCallCount()).To(Equal(0))
+		It("completes the topic", func() {
+			Expect(err).To(BeNil())
+			Expect(result.Success).To(BeTrue())
+			Expect(mockTopicStorage.WriteTopicCallCount()).To(Equal(1))
 		})
 	})
 
@@ -278,5 +267,118 @@ var _ = Describe("TopicCompleteOperation", func() {
 		It("returns a failed result", func() {
 			Expect(result.Success).To(BeFalse())
 		})
+	})
+})
+
+var _ = Describe("Closure gate: topic closes on its own criteria", func() {
+	var (
+		ctx       context.Context
+		vaultPath string
+		op        ops.TopicCompleteOperation
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		var err error
+		vaultPath, err = os.MkdirTemp("", "vault-topic-closure-*")
+		Expect(err).To(BeNil())
+		DeferCleanup(func() { _ = os.RemoveAll(vaultPath) })
+
+		Expect(os.MkdirAll(filepath.Join(vaultPath, "Topics"), 0750)).To(Succeed())
+		Expect(os.MkdirAll(filepath.Join(vaultPath, "Goals"), 0750)).To(Succeed())
+
+		op = ops.NewTopicCompleteOperation(storage.NewTopicStorage(&storage.Config{
+			TopicsDir: "Topics",
+			GoalsDir:  "Goals",
+		}))
+	})
+
+	writeFile := func(rel, content string) string {
+		path := filepath.Join(vaultPath, rel)
+		Expect(os.WriteFile(path, []byte(content), 0600)).To(Succeed())
+		return path
+	}
+
+	readFile := func(path string) []byte {
+		data, err := os.ReadFile(path) //#nosec G304 -- test file
+		Expect(err).To(BeNil())
+		return data
+	}
+
+	It("closes the topic while its member goal stays byte-identical", func() {
+		topicPath := writeFile(
+			filepath.Join("Topics", "my-topic.md"),
+			"---\nstatus: in_progress\n---\n# Topic\n## Goals\n- [[Member Goal]]\n"+
+				"# Success Criteria\n- [x] done\n# Completion Gate\n- [x] gated\n",
+		)
+		memberPath := writeFile(
+			filepath.Join("Goals", "Member Goal.md"),
+			"---\nstatus: in_progress\n---\n# Member Goal\n",
+		)
+		memberBefore := readFile(memberPath)
+
+		result, err := op.Execute(ctx, vaultPath, "my-topic", "test-vault")
+
+		Expect(err).To(BeNil())
+		Expect(result.Success).To(BeTrue())
+		Expect(string(readFile(topicPath))).To(ContainSubstring("status: completed"))
+		Expect(readFile(memberPath)).To(Equal(memberBefore))
+	})
+
+	It("refuses an open Completion Gate box and leaves the topic and member goal untouched", func() {
+		topicPath := writeFile(
+			filepath.Join("Topics", "my-topic.md"),
+			"---\nstatus: in_progress\n---\n# Topic\n## Goals\n- [[Member Goal]]\n"+
+				"# Success Criteria\n- [x] done\n# Completion Gate\n- [ ] an open gate\n",
+		)
+		memberPath := writeFile(
+			filepath.Join("Goals", "Member Goal.md"),
+			"---\nstatus: in_progress\n---\n# Member Goal\n",
+		)
+		memberBefore := readFile(memberPath)
+
+		result, err := op.Execute(ctx, vaultPath, "my-topic", "test-vault")
+
+		Expect(err).NotTo(BeNil())
+		Expect(err.Error()).To(ContainSubstring("an open gate"))
+		Expect(result.Success).To(BeFalse())
+		Expect(string(readFile(topicPath))).To(ContainSubstring("status: in_progress"))
+		Expect(readFile(memberPath)).To(Equal(memberBefore))
+	})
+
+	It("refuses a non-checkbox list item in Completion Gate", func() {
+		topicPath := writeFile(
+			filepath.Join("Topics", "my-topic.md"),
+			"---\nstatus: in_progress\n---\n# Topic\n## Goals\n- [[Member Goal]]\n"+
+				"# Success Criteria\n- [x] done\n# Completion Gate\n- [x] gated\n"+
+				"- a plain list item\n",
+		)
+		memberPath := writeFile(
+			filepath.Join("Goals", "Member Goal.md"),
+			"---\nstatus: in_progress\n---\n# Member Goal\n",
+		)
+		memberBefore := readFile(memberPath)
+
+		result, err := op.Execute(ctx, vaultPath, "my-topic", "test-vault")
+
+		Expect(err).NotTo(BeNil())
+		Expect(err.Error()).To(ContainSubstring("a plain list item"))
+		Expect(result.Success).To(BeFalse())
+		Expect(string(readFile(topicPath))).To(ContainSubstring("status: in_progress"))
+		Expect(readFile(memberPath)).To(Equal(memberBefore))
+	})
+
+	It("treats a missing member goal file as not an error", func() {
+		topicPath := writeFile(
+			filepath.Join("Topics", "my-topic.md"),
+			"---\nstatus: in_progress\n---\n# Topic\n## Goals\n- [[Missing Goal]]\n"+
+				"# Success Criteria\n- [x] done\n# Completion Gate\n- [x] gated\n",
+		)
+
+		result, err := op.Execute(ctx, vaultPath, "my-topic", "test-vault")
+
+		Expect(err).To(BeNil())
+		Expect(result.Success).To(BeTrue())
+		Expect(string(readFile(topicPath))).To(ContainSubstring("status: completed"))
 	})
 })

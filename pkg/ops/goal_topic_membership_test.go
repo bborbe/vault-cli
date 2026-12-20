@@ -42,7 +42,6 @@ var _ = Describe("goal to topic cascade membership", func() {
 		op           ops.GoalCompleteOperation
 		mockTopics   *mocks.TopicStorage
 		mockGoals    *mocks.GoalStorage
-		mockTasks    *mocks.TaskStorage
 		goal         *domain.Goal
 		vaultPath    string
 		vaultName    string
@@ -54,15 +53,13 @@ var _ = Describe("goal to topic cascade membership", func() {
 		ctx = context.Background()
 		mockTopics = &mocks.TopicStorage{}
 		mockGoals = &mocks.GoalStorage{}
-		mockTasks = &mocks.TaskStorage{}
 
 		currentDateTime := libtime.NewCurrentDateTime()
 		currentDateTime.SetNow(libtimetest.ParseDateTime("2026-11-20T12:00:00Z"))
 
-		topicOp := ops.NewTopicCompleteOperation(mockTopics, mockGoals)
+		topicOp := ops.NewTopicCompleteOperation(mockTopics)
 		op = ops.NewGoalCompleteOperation(
 			mockGoals,
-			mockTasks,
 			currentDateTime,
 			topicOp,
 			mockTopics,
@@ -85,7 +82,6 @@ var _ = Describe("goal to topic cascade membership", func() {
 
 		mockGoals.FindGoalByNameReturns(goal, nil)
 		mockGoals.WriteGoalReturns(nil)
-		mockTasks.ListTasksReturns(nil, nil)
 		mockTopics.ListTopicsReturns(nil, nil)
 	})
 

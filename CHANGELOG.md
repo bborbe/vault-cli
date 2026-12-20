@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **`goal complete` and `topic complete` decide only on the page's own `# Success Criteria` plus `# Definition of Done` / `# Completion Gate`.** The member veto is removed from `checkClosureGate`: open linked tasks and open member goals no longer refuse a close, a missing member goal file is not an error, and closing a parent leaves every child file byte-identical. `NewGoalCompleteOperation` drops its task-storage dependency and `NewTopicCompleteOperation` drops its goal-storage dependency.
+
 ## v0.221.0
 
 - feat: **vault-cli auditors and plan gates enforce the criterion-shape rule.** Every Success Criterion and Completion Gate item must carry an intent clause ("so that …") and an acceptance class (hard invariant, or optimization target with an operator-approved stopping rule); a zero/every criterion needs a mechanical inflow stop; `# Success Criteria` carries no checkbox inventory; no SC or DoD box requires tasks or children to be completed or restates closing itself. `task-auditor` § 6a and `goal-auditor` § 7a report each violation as MAJOR (rule names `intent-clause`, `acceptance-class`, `stopping-rule`, `inflow-stop`, `no-inventory`, `child-required`, `self-closing`) and both output formats carry a `MAJOR: <n>` line; the ~7-criteria cap stays a note. `/vault-cli:plan-task` § 5 and `/vault-cli:plan-goal` § 5 add the criterion-shape hard non-negotiable (plan-goal also gains a `--non-interactive` NO-ASK contract mirroring plan-task's); `/vault-cli:execute-topic` adds it as the fifth structural check. Rules in `docs/task-writing.md` and `docs/goal-writing.md` § Criterion Shape, fixtures under `agents/fixtures/criterion-shape/`. Task: 118de27d-e4c4-4854-8ed9-f677c6eef5b8

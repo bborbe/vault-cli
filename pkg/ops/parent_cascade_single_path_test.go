@@ -40,10 +40,9 @@ var _ = Describe("parent cascade single close path", func() {
 		currentDateTime := libtime.NewCurrentDateTime()
 		currentDateTime.SetNow(libtimetest.ParseDateTime("2026-03-03T12:00:00Z"))
 
-		topicOp := ops.NewTopicCompleteOperation(mockTopicStorage, mockGoalStorage)
+		topicOp := ops.NewTopicCompleteOperation(mockTopicStorage)
 		goalOp = ops.NewGoalCompleteOperation(
 			mockGoalStorage,
-			mockTaskStorage,
 			currentDateTime,
 			topicOp,
 			mockTopicStorage,

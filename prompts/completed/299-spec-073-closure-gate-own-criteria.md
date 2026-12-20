@@ -1,8 +1,10 @@
 ---
-status: approved
+status: completed
 spec: [073-closure-gate-own-criteria]
+task: 4c6a4ea1-033a-463b-900d-29e3d307f7c5
 created: "2026-12-20T15:10:00Z"
 queued: "2026-12-20T14:17:54Z"
+completed: "2026-12-20T14:27:19Z"
 ---
 
 # Remove the member veto from the closure gate

@@ -305,9 +305,8 @@ func createCompleteCommand(
 					topicStore := storage.NewTopicStorage(storageConfig)
 					goalCompleteOp := ops.NewGoalCompleteOperation(
 						goalStore,
-						taskStore,
 						currentDateTime,
-						ops.NewTopicCompleteOperation(topicStore, goalStore),
+						ops.NewTopicCompleteOperation(topicStore),
 						topicStore,
 					)
 					completeOp := ops.NewCompleteOperation(
@@ -1758,13 +1757,11 @@ func createGoalCompleteCommand(
 				func(ctx context.Context, vault *config.Vault) (ops.MutationResult, error) {
 					storageConfig := storage.NewConfigFromVault(vault)
 					goalStore := storage.NewGoalStorage(storageConfig)
-					taskStore := storage.NewTaskStorage(storageConfig)
 					topicStore := storage.NewTopicStorage(storageConfig)
 					completeOp := ops.NewGoalCompleteOperation(
 						goalStore,
-						taskStore,
 						currentDateTime,
-						ops.NewTopicCompleteOperation(topicStore, goalStore),
+						ops.NewTopicCompleteOperation(topicStore),
 						topicStore,
 					)
 					result, err := completeOp.Execute(
@@ -2088,8 +2085,7 @@ func createTopicCompleteCommand(
 				func(ctx context.Context, vault *config.Vault) (ops.MutationResult, error) {
 					storageConfig := storage.NewConfigFromVault(vault)
 					topicStore := storage.NewTopicStorage(storageConfig)
-					goalStore := storage.NewGoalStorage(storageConfig)
-					completeOp := ops.NewTopicCompleteOperation(topicStore, goalStore)
+					completeOp := ops.NewTopicCompleteOperation(topicStore)
 					result, err := completeOp.Execute(ctx, vault.Path, topicName, vault.Name)
 					if err != nil {
 						if !OutputFormat(*outputFormat).IsJSON() {

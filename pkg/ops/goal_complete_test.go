@@ -6,6 +6,8 @@ package ops_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 
 	libtime "github.com/bborbe/time"
 	libtimetest "github.com/bborbe/time/test"
@@ -15,6 +17,7 @@ import (
 	"github.com/bborbe/vault-cli/mocks"
 	"github.com/bborbe/vault-cli/pkg/domain"
 	"github.com/bborbe/vault-cli/pkg/ops"
+	"github.com/bborbe/vault-cli/pkg/storage"
 )
 
 // completeGoalContent is a closure-complete goal body. The absent
@@ -40,7 +43,6 @@ var _ = Describe("GoalCompleteOperation", func() {
 		result                     ops.MutationResult
 		op                         ops.GoalCompleteOperation
 		mockGoalStorage            *mocks.GoalStorage
-		mockTaskStorage            *mocks.TaskStorage
 		mockTopicStorage           *mocks.TopicStorage
 		mockTopicCompleteOperation *mocks.TopicCompleteOperation
 		currentDateTime            libtime.CurrentDateTime
@@ -56,7 +58,6 @@ var _ = Describe("GoalCompleteOperation", func() {
 	BeforeEach(func() {
 		ctx = context.Background()
 		mockGoalStorage = &mocks.GoalStorage{}
-		mockTaskStorage = &mocks.TaskStorage{}
 		mockTopicStorage = &mocks.TopicStorage{}
 		mockTopicStorage.ListTopicsReturns(nil, nil)
 		mockTopicCompleteOperation = &mocks.TopicCompleteOperation{}
@@ -65,7 +66,6 @@ var _ = Describe("GoalCompleteOperation", func() {
 		currentDateTime.SetNow(libtimetest.ParseDateTime("2026-03-17T12:00:00Z"))
 		op = ops.NewGoalCompleteOperation(
 			mockGoalStorage,
-			mockTaskStorage,
 			currentDateTime,
 			mockTopicCompleteOperation,
 			mockTopicStorage,
@@ -82,7 +82,6 @@ var _ = Describe("GoalCompleteOperation", func() {
 		)
 		mockGoalStorage.FindGoalByNameReturns(goal, nil)
 		mockGoalStorage.WriteGoalReturns(nil)
-		mockTaskStorage.ListTasksReturns(nil, nil)
 		reason = ""
 		gateSuccessor = ""
 	})
@@ -203,347 +202,6 @@ var _ = Describe("GoalCompleteOperation", func() {
 
 		It("reports the open item", func() {
 			Expect(result.OpenItems).To(ContainElement(ContainSubstring("an open criterion")))
-		})
-	})
-
-	Context("bracketed goal link blocks completion", func() {
-		BeforeEach(func() {
-			task := domain.NewTask(
-				map[string]any{"status": "todo"},
-				domain.FileMetadata{Name: "linked-task"},
-				domain.Content(""),
-			)
-			task.SetGoals([]string{"[[" + goalName + "]]"})
-			mockTaskStorage.ListTasksReturns([]*domain.Task{task}, nil)
-		})
-
-		It("returns an error naming the task", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("linked-task"))
-		})
-
-		It("does not write goal", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(0))
-		})
-	})
-
-	Context("bare goal link blocks completion", func() {
-		BeforeEach(func() {
-			task := domain.NewTask(
-				map[string]any{"status": "todo"},
-				domain.FileMetadata{Name: "linked-task"},
-				domain.Content(""),
-			)
-			task.SetGoals([]string{goalName})
-			mockTaskStorage.ListTasksReturns([]*domain.Task{task}, nil)
-		})
-
-		It("returns an error naming the task", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("linked-task"))
-		})
-
-		It("does not write goal", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(0))
-		})
-	})
-
-	Context("aliased goal link blocks completion", func() {
-		BeforeEach(func() {
-			task := domain.NewTask(
-				map[string]any{"status": "todo"},
-				domain.FileMetadata{Name: "linked-task"},
-				domain.Content(""),
-			)
-			task.SetGoals([]string{"[[" + goalName + "|label]]"})
-			mockTaskStorage.ListTasksReturns([]*domain.Task{task}, nil)
-		})
-
-		It("returns an error naming the task", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("linked-task"))
-		})
-
-		It("does not write goal", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(0))
-		})
-	})
-
-	Context("heading-suffixed goal link blocks completion", func() {
-		BeforeEach(func() {
-			task := domain.NewTask(
-				map[string]any{"status": "todo"},
-				domain.FileMetadata{Name: "linked-task"},
-				domain.Content(""),
-			)
-			task.SetGoals([]string{"[[" + goalName + "#heading]]"})
-			mockTaskStorage.ListTasksReturns([]*domain.Task{task}, nil)
-		})
-
-		It("returns an error naming the task", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("linked-task"))
-		})
-
-		It("does not write goal", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(0))
-		})
-	})
-
-	Context("open todo task blocks completion", func() {
-		BeforeEach(func() {
-			tasks := []*domain.Task{
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "todo"},
-						domain.FileMetadata{Name: "open-task"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-			}
-			mockTaskStorage.ListTasksReturns(tasks, nil)
-		})
-
-		It("returns error", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("cannot complete goal"))
-			Expect(err.Error()).To(ContainSubstring("open-task"))
-		})
-
-		It("does not write goal", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(0))
-		})
-	})
-
-	Context("open in_progress task blocks completion", func() {
-		BeforeEach(func() {
-			tasks := []*domain.Task{
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "in_progress"},
-						domain.FileMetadata{Name: "active-task"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-			}
-			mockTaskStorage.ListTasksReturns(tasks, nil)
-		})
-
-		It("returns error", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("cannot complete goal"))
-			Expect(err.Error()).To(ContainSubstring("active-task"))
-		})
-	})
-
-	Context("exempt open task does not block completion", func() {
-		BeforeEach(func() {
-			tasks := []*domain.Task{
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "next", "goal_close_exempt": true},
-						domain.FileMetadata{Name: "repair-row"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-			}
-			mockTaskStorage.ListTasksReturns(tasks, nil)
-		})
-
-		It("returns no error", func() {
-			Expect(err).To(BeNil())
-		})
-
-		It("does not name the exempt task in a refusal", func() {
-			Expect(result.OpenItems).To(BeEmpty())
-		})
-
-		It("writes goal as completed", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(1))
-			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
-			Expect(writtenGoal.Status()).To(Equal(domain.GoalStatusCompleted))
-		})
-	})
-
-	Context("exempt rows do not mask a genuine open task", func() {
-		BeforeEach(func() {
-			tasks := []*domain.Task{
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "next", "goal_close_exempt": true},
-						domain.FileMetadata{Name: "repair-row"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "in_progress"},
-						domain.FileMetadata{Name: "re-check"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-			}
-			mockTaskStorage.ListTasksReturns(tasks, nil)
-		})
-
-		It("refuses and names only the genuine task", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("cannot complete goal"))
-			Expect(err.Error()).To(ContainSubstring("re-check"))
-			Expect(err.Error()).NotTo(ContainSubstring("repair-row"))
-			Expect(result.OpenItems).To(HaveLen(1))
-		})
-
-		It("does not write goal", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(0))
-		})
-	})
-
-	Context("marker on a task linked to another goal does not affect this goal", func() {
-		BeforeEach(func() {
-			tasks := []*domain.Task{
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "next", "goal_close_exempt": true},
-						domain.FileMetadata{Name: "other-exempt"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{"other-goal"})
-					return t
-				}(),
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "todo"},
-						domain.FileMetadata{Name: "own-task"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-			}
-			mockTaskStorage.ListTasksReturns(tasks, nil)
-		})
-
-		It("still refuses on the unmarked task of this goal", func() {
-			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("own-task"))
-			Expect(err.Error()).NotTo(ContainSubstring("other-exempt"))
-		})
-	})
-
-	Context("completed tasks do not block", func() {
-		BeforeEach(func() {
-			tasks := []*domain.Task{
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "completed"},
-						domain.FileMetadata{Name: "done-task"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "aborted"},
-						domain.FileMetadata{Name: "aborted-task"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "hold"},
-						domain.FileMetadata{Name: "hold-task"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-			}
-			mockTaskStorage.ListTasksReturns(tasks, nil)
-		})
-
-		It("returns no error", func() {
-			Expect(err).To(BeNil())
-		})
-
-		It("writes goal as completed", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(1))
-			_, writtenGoal := mockGoalStorage.WriteGoalArgsForCall(0)
-			Expect(writtenGoal.Status()).To(Equal(domain.GoalStatusCompleted))
-		})
-	})
-
-	Context("tasks linked to other goals do not block", func() {
-		BeforeEach(func() {
-			tasks := []*domain.Task{
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "todo"},
-						domain.FileMetadata{Name: "other-task"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{"other-goal"})
-					return t
-				}(),
-			}
-			mockTaskStorage.ListTasksReturns(tasks, nil)
-		})
-
-		It("returns no error", func() {
-			Expect(err).To(BeNil())
-		})
-	})
-
-	Context("zero linked tasks", func() {
-		BeforeEach(func() {
-			mockTaskStorage.ListTasksReturns(nil, nil)
-		})
-
-		It("returns no error", func() {
-			Expect(err).To(BeNil())
-		})
-	})
-
-	Context("force bypasses open task check", func() {
-		BeforeEach(func() {
-			force = true
-			tasks := []*domain.Task{
-				func() *domain.Task {
-					t := domain.NewTask(
-						map[string]any{"status": "todo"},
-						domain.FileMetadata{Name: "open-task"},
-						domain.Content(""),
-					)
-					t.SetGoals([]string{goalName})
-					return t
-				}(),
-			}
-			mockTaskStorage.ListTasksReturns(tasks, nil)
-		})
-
-		It("returns no error", func() {
-			Expect(err).To(BeNil())
-		})
-
-		It("does not call ListTasks", func() {
-			Expect(mockTaskStorage.ListTasksCallCount()).To(Equal(0))
-		})
-
-		It("writes goal as completed", func() {
-			Expect(mockGoalStorage.WriteGoalCallCount()).To(Equal(1))
 		})
 	})
 
@@ -788,5 +446,109 @@ var _ = Describe("GoalCompleteOperation", func() {
 				Expect(mockTopicCompleteOperation.ExecuteCallCount()).To(Equal(0))
 			})
 		})
+	})
+})
+
+var _ = Describe("Closure gate: goal closes on its own criteria", func() {
+	var (
+		ctx       context.Context
+		vaultPath string
+		op        ops.GoalCompleteOperation
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		var err error
+		vaultPath, err = os.MkdirTemp("", "vault-goal-closure-*")
+		Expect(err).To(BeNil())
+		DeferCleanup(func() { _ = os.RemoveAll(vaultPath) })
+
+		Expect(os.MkdirAll(filepath.Join(vaultPath, "Goals"), 0750)).To(Succeed())
+		Expect(os.MkdirAll(filepath.Join(vaultPath, "Tasks"), 0750)).To(Succeed())
+
+		config := &storage.Config{
+			TasksDir:  "Tasks",
+			GoalsDir:  "Goals",
+			TopicsDir: "Topics",
+		}
+		currentDateTime := libtime.NewCurrentDateTime()
+		currentDateTime.SetNow(libtimetest.ParseDateTime("2026-03-17T12:00:00Z"))
+		op = ops.NewGoalCompleteOperation(
+			storage.NewGoalStorage(config),
+			currentDateTime,
+			ops.NewTopicCompleteOperation(storage.NewTopicStorage(config)),
+			storage.NewTopicStorage(config),
+		)
+	})
+
+	writeFile := func(rel, content string) string {
+		path := filepath.Join(vaultPath, rel)
+		Expect(os.WriteFile(path, []byte(content), 0600)).To(Succeed())
+		return path
+	}
+
+	readFile := func(path string) []byte {
+		data, err := os.ReadFile(path) //#nosec G304 -- test file
+		Expect(err).To(BeNil())
+		return data
+	}
+
+	writeChildren := func() (string, string) {
+		first := writeFile(
+			filepath.Join("Tasks", "First Task.md"),
+			"---\nstatus: in_progress\nphase: execution\nclaude_session_id: sess-1\n"+
+				"goals:\n  - \"[[My Goal]]\"\n---\n# First Task\n",
+		)
+		second := writeFile(
+			filepath.Join("Tasks", "Second Task.md"),
+			"---\nstatus: next\nphase: planning\nclaude_session_id: sess-2\n"+
+				"goals:\n  - \"[[My Goal]]\"\n---\n# Second Task\n",
+		)
+		return first, second
+	}
+
+	It("closes the goal while both linked task files stay byte-identical", func() {
+		goalPath := writeFile(
+			filepath.Join("Goals", "My Goal.md"),
+			"---\nstatus: in_progress\n---\n# Success Criteria\n- [x] done\n"+
+				"# Definition of Done\n- [x] done\n",
+		)
+		firstPath, secondPath := writeChildren()
+		firstBefore := readFile(firstPath)
+		secondBefore := readFile(secondPath)
+
+		result, err := op.Execute(ctx, vaultPath, "My Goal", "test-vault", false, "", "")
+
+		Expect(err).To(BeNil())
+		Expect(result.Success).To(BeTrue())
+		Expect(string(readFile(goalPath))).To(ContainSubstring("status: completed"))
+		Expect(readFile(firstPath)).To(Equal(firstBefore))
+		Expect(readFile(secondPath)).To(Equal(secondBefore))
+		Expect(string(readFile(firstPath))).To(ContainSubstring("status: in_progress"))
+		Expect(string(readFile(firstPath))).To(ContainSubstring("phase: execution"))
+		Expect(string(readFile(firstPath))).To(ContainSubstring("claude_session_id: sess-1"))
+		Expect(string(readFile(secondPath))).To(ContainSubstring("status: next"))
+		Expect(string(readFile(secondPath))).To(ContainSubstring("phase: planning"))
+		Expect(string(readFile(secondPath))).To(ContainSubstring("claude_session_id: sess-2"))
+	})
+
+	It("refuses an open Success Criteria box and leaves the goal and linked tasks untouched", func() {
+		goalPath := writeFile(
+			filepath.Join("Goals", "My Goal.md"),
+			"---\nstatus: in_progress\n---\n# Success Criteria\n- [ ] an open criterion\n"+
+				"# Definition of Done\n- [x] done\n",
+		)
+		firstPath, secondPath := writeChildren()
+		firstBefore := readFile(firstPath)
+		secondBefore := readFile(secondPath)
+
+		result, err := op.Execute(ctx, vaultPath, "My Goal", "test-vault", false, "", "")
+
+		Expect(err).NotTo(BeNil())
+		Expect(err.Error()).To(ContainSubstring("an open criterion"))
+		Expect(result.Success).To(BeFalse())
+		Expect(string(readFile(goalPath))).To(ContainSubstring("status: in_progress"))
+		Expect(readFile(firstPath)).To(Equal(firstBefore))
+		Expect(readFile(secondPath)).To(Equal(secondBefore))
 	})
 })

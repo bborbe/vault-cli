@@ -52,9 +52,7 @@ type ClosureKind = closureKind
 
 type ClosureOutcome = closureOutcome
 
-// ClosureMember and ClosureVerdict expose the gate's value types to ops_test.
-type ClosureMember = closureMember
-
+// ClosureVerdict exposes the gate's verdict type to ops_test.
 type ClosureVerdict = closureVerdict
 
 // CascadeParents exposes cascadeParents for the external ops_test package.

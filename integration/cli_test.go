@@ -2462,7 +2462,7 @@ This is my task.
 			Expect(string(content)).To(ContainSubstring("status: completed"))
 		})
 
-		It("goal complete refuses an open task linked as a wikilink", func() {
+		It("goal complete closes a goal with an open task linked as a wikilink", func() {
 			vaultPath, configPath, cleanup := createTempVaultWithGoals(
 				map[string]string{
 					"linked-task": "---\nstatus: todo\ngoals:\n    - '[[my-goal]]'\n---\n# Linked\n",
@@ -2475,6 +2475,12 @@ This is my task.
 			defer cleanup()
 
 			goalPath := filepath.Join(vaultPath, "Goals", "my-goal.md")
+			taskPath := filepath.Join(vaultPath, "Tasks", "linked-task.md")
+			readFile := func() string {
+				content, err := os.ReadFile(taskPath) //#nosec G304 -- test file
+				Expect(err).NotTo(HaveOccurred())
+				return string(content)
+			}
 			runCommand := func(args ...string) *gexec.Session {
 				fullArgs := append([]string{"--config", configPath, "--vault", "test"}, args...)
 				session, err := gexec.Start(
@@ -2486,15 +2492,15 @@ This is my task.
 				return session
 			}
 
-			session := runCommand("goal", "complete", "my-goal")
-			Eventually(session).Should(gexec.Exit(1))
-			Expect(string(session.Out.Contents())).To(ContainSubstring("linked-task"))
+			taskBefore := readFile()
+			Eventually(runCommand("goal", "complete", "my-goal")).Should(gexec.Exit(0))
 			content, err := os.ReadFile(goalPath) //#nosec G304 -- test file
 			Expect(err).NotTo(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("status: in_progress"))
+			Expect(string(content)).To(ContainSubstring("status: completed"))
+			Expect(readFile()).To(Equal(taskBefore))
 		})
 
-		It("goal complete refuses an open task linked as a bare name", func() {
+		It("goal complete closes a goal with an open task linked as a bare name", func() {
 			vaultPath, configPath, cleanup := createTempVaultWithGoals(
 				map[string]string{
 					"linked-task": "---\nstatus: todo\ngoals:\n    - my-goal\n---\n# Linked\n",
@@ -2506,7 +2512,13 @@ This is my task.
 			)
 			defer cleanup()
 
-			_ = vaultPath
+			goalPath := filepath.Join(vaultPath, "Goals", "my-goal.md")
+			taskPath := filepath.Join(vaultPath, "Tasks", "linked-task.md")
+			readFile := func() string {
+				content, err := os.ReadFile(taskPath) //#nosec G304 -- test file
+				Expect(err).NotTo(HaveOccurred())
+				return string(content)
+			}
 			runCommand := func(args ...string) *gexec.Session {
 				fullArgs := append([]string{"--config", configPath, "--vault", "test"}, args...)
 				session, err := gexec.Start(
@@ -2518,9 +2530,12 @@ This is my task.
 				return session
 			}
 
-			session := runCommand("goal", "complete", "my-goal")
-			Eventually(session).Should(gexec.Exit(1))
-			Expect(string(session.Out.Contents())).To(ContainSubstring("linked-task"))
+			taskBefore := readFile()
+			Eventually(runCommand("goal", "complete", "my-goal")).Should(gexec.Exit(0))
+			content, err := os.ReadFile(goalPath) //#nosec G304 -- test file
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(content)).To(ContainSubstring("status: completed"))
+			Expect(readFile()).To(Equal(taskBefore))
 		})
 
 		It("goal complete closes a pre-cutoff goal with no Definition of Done", func() {
@@ -2636,7 +2651,7 @@ This is my task.
 			Expect(string(content)).To(ContainSubstring("status: in_progress"))
 		})
 
-		It("topic complete refuses a non-terminal member goal", func() {
+		It("topic complete closes a topic with an in_progress member goal", func() {
 			vaultPath, configPath, cleanup := createTempVaultWithTopicPages(
 				"Topics",
 				map[string]string{
@@ -2650,7 +2665,13 @@ This is my task.
 			)
 			defer cleanup()
 
-			_ = vaultPath
+			topicPath := filepath.Join(vaultPath, "Topics", "my-topic.md")
+			memberPath := filepath.Join(vaultPath, "Goals", "Member Goal.md")
+			readFile := func(path string) string {
+				content, err := os.ReadFile(path) //#nosec G304 -- test file
+				Expect(err).NotTo(HaveOccurred())
+				return string(content)
+			}
 			runCommand := func(args ...string) *gexec.Session {
 				fullArgs := append([]string{"--config", configPath, "--vault", "test"}, args...)
 				session, err := gexec.Start(
@@ -2662,12 +2683,13 @@ This is my task.
 				return session
 			}
 
-			session := runCommand("topic", "complete", "my-topic")
-			Eventually(session).Should(gexec.Exit(1))
-			Expect(string(session.Out.Contents())).To(ContainSubstring("Member Goal"))
+			memberBefore := readFile(memberPath)
+			Eventually(runCommand("topic", "complete", "my-topic")).Should(gexec.Exit(0))
+			Expect(readFile(topicPath)).To(ContainSubstring("status: completed"))
+			Expect(readFile(memberPath)).To(Equal(memberBefore))
 		})
 
-		It("topic complete reads a member under a ### sub-heading inside ## Goals", func() {
+		It("topic complete closes a topic whose member sits under a ### sub-heading inside ## Goals", func() {
 			vaultPath, configPath, cleanup := createTempVaultWithTopicPages(
 				"Topics",
 				map[string]string{
@@ -2681,7 +2703,13 @@ This is my task.
 			)
 			defer cleanup()
 
-			_ = vaultPath
+			topicPath := filepath.Join(vaultPath, "Topics", "my-topic.md")
+			memberPath := filepath.Join(vaultPath, "Goals", "Member Goal.md")
+			readFile := func(path string) string {
+				content, err := os.ReadFile(path) //#nosec G304 -- test file
+				Expect(err).NotTo(HaveOccurred())
+				return string(content)
+			}
 			runCommand := func(args ...string) *gexec.Session {
 				fullArgs := append([]string{"--config", configPath, "--vault", "test"}, args...)
 				session, err := gexec.Start(
@@ -2693,12 +2721,13 @@ This is my task.
 				return session
 			}
 
-			session := runCommand("topic", "complete", "my-topic")
-			Eventually(session).Should(gexec.Exit(1))
-			Expect(string(session.Out.Contents())).To(ContainSubstring("Member Goal"))
+			memberBefore := readFile(memberPath)
+			Eventually(runCommand("topic", "complete", "my-topic")).Should(gexec.Exit(0))
+			Expect(readFile(topicPath)).To(ContainSubstring("status: completed"))
+			Expect(readFile(memberPath)).To(Equal(memberBefore))
 		})
 
-		It("topic complete reads a member under ## inside # Goals", func() {
+		It("topic complete closes a topic whose member sits under ## inside # Goals", func() {
 			vaultPath, configPath, cleanup := createTempVaultWithTopicPages(
 				"Topics",
 				map[string]string{
@@ -2712,7 +2741,13 @@ This is my task.
 			)
 			defer cleanup()
 
-			_ = vaultPath
+			topicPath := filepath.Join(vaultPath, "Topics", "my-topic.md")
+			memberPath := filepath.Join(vaultPath, "Goals", "Member Goal.md")
+			readFile := func(path string) string {
+				content, err := os.ReadFile(path) //#nosec G304 -- test file
+				Expect(err).NotTo(HaveOccurred())
+				return string(content)
+			}
 			runCommand := func(args ...string) *gexec.Session {
 				fullArgs := append([]string{"--config", configPath, "--vault", "test"}, args...)
 				session, err := gexec.Start(
@@ -2724,9 +2759,10 @@ This is my task.
 				return session
 			}
 
-			session := runCommand("topic", "complete", "my-topic")
-			Eventually(session).Should(gexec.Exit(1))
-			Expect(string(session.Out.Contents())).To(ContainSubstring("Member Goal"))
+			memberBefore := readFile(memberPath)
+			Eventually(runCommand("topic", "complete", "my-topic")).Should(gexec.Exit(0))
+			Expect(readFile(topicPath)).To(ContainSubstring("status: completed"))
+			Expect(readFile(memberPath)).To(Equal(memberBefore))
 		})
 
 		It("topic complete closes a fully ticked topic with terminal member goals", func() {

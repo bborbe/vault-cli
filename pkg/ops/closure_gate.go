@@ -31,29 +31,15 @@ const (
 type closureOutcome string
 
 const (
-	// closureOutcomeOpen means the page is measurable and at least one box or member is open.
+	// closureOutcomeOpen means the page is measurable and at least one box is open.
 	closureOutcomeOpen closureOutcome = "OPEN"
 	// closureOutcomeUnmeasurable means the page's evidence cannot be read at all.
 	closureOutcomeUnmeasurable closureOutcome = "UNMEASURABLE"
-	// closureOutcomeClose means every box is ticked and every member is terminal.
+	// closureOutcomeClose means every box is ticked.
 	closureOutcomeClose closureOutcome = "CLOSE"
 	// closureOutcomeTerminal means the page is already completed or aborted.
 	closureOutcomeTerminal closureOutcome = "TERMINAL"
 )
-
-// closureMember is a linked task (goal kind) or a member goal (topic kind).
-// Fields are exported so the external ops_test package can build values.
-type closureMember struct {
-	Name   string
-	Status string
-	// Exempt marks a member the goal's own record places outside its closure
-	// population — a task that carries the `goals:` link only so an instrument
-	// (e.g. a regression sweep) can find it, not as a deliverable. An exempt
-	// member never blocks a close whatever its status; the marker is read from
-	// task frontmatter (`goal_close_exempt: true`) by linkedTaskMembers, so the
-	// exemption narrows the population and never disables the gate.
-	Exempt bool
-}
 
 // closureVerdict is the result of checkClosureGate.
 type closureVerdict struct {
@@ -94,12 +80,11 @@ var (
 //
 // The check is read-only. A page already at completed/aborted returns TERMINAL
 // with no items. On any refusal OpenItems holds one human-readable string per
-// blocking item, in document order (sections first, then members).
+// blocking box, in document order (sections only).
 func checkClosureGate(
 	ctx context.Context,
 	kind closureKind,
 	content string,
-	members []closureMember,
 ) (closureVerdict, error) {
 	doc := normaliseDocument(content)
 	fields, err := storage.ParseFrontmatterMap(ctx, []byte(doc))
@@ -124,7 +109,6 @@ func checkClosureGate(
 	}
 
 	items, unmeasurable := closureSectionItems(kind, body, createdField(fields))
-	items = append(items, closureMemberItems(kind, members)...)
 
 	outcome := closureOutcomeClose
 	switch {
@@ -227,45 +211,6 @@ func grandfatherDefinitionOfDone(created string, body string) (bool, string) {
 		created,
 		dodRequiredAsOf,
 	)
-}
-
-// closureMemberItems returns the refusal items for non-terminal members.
-// An exempt member is skipped before its status is consulted: it is outside the
-// goal's closure population, so it neither blocks nor appears in the refusal.
-func closureMemberItems(kind closureKind, members []closureMember) []string {
-	var items []string
-	for _, member := range members {
-		if member.Exempt {
-			continue
-		}
-		if !closureMemberOpen(kind, member.Status) {
-			continue
-		}
-		if member.Status == "" {
-			items = append(items, member.Name)
-			continue
-		}
-		items = append(items, fmt.Sprintf("%s (%s)", member.Name, member.Status))
-	}
-	return items
-}
-
-// closureMemberOpen reports whether a member status blocks a close for the kind.
-func closureMemberOpen(kind closureKind, status string) bool {
-	if status == "" {
-		return true
-	}
-	if kind == closureKindGoal {
-		switch status {
-		case string(domain.TaskStatusNext),
-			string(domain.TaskStatusTodo),
-			string(domain.TaskStatusInProgress):
-			return true
-		default:
-			return false
-		}
-	}
-	return status != domain.TopicStatusCompleted && status != "aborted"
 }
 
 // isTerminalStatus reports whether a page status is completed or aborted.

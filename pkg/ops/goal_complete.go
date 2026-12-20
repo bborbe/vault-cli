@@ -35,14 +35,12 @@ type GoalCompleteOperation interface {
 // topic itself.
 func NewGoalCompleteOperation(
 	goalStorage storage.GoalStorage,
-	taskStorage storage.TaskStorage,
 	currentDateTime libtime.CurrentDateTime,
 	topicCompleteOperation TopicCompleteOperation,
 	topicStorage storage.TopicStorage,
 ) GoalCompleteOperation {
 	return &goalCompleteOperation{
 		goalStorage:            goalStorage,
-		taskStorage:            taskStorage,
 		currentDateTime:        currentDateTime,
 		topicCompleteOperation: topicCompleteOperation,
 		topicStorage:           topicStorage,
@@ -51,13 +49,14 @@ func NewGoalCompleteOperation(
 
 type goalCompleteOperation struct {
 	goalStorage            storage.GoalStorage
-	taskStorage            storage.TaskStorage
 	currentDateTime        libtime.CurrentDateTime
 	topicCompleteOperation TopicCompleteOperation
 	topicStorage           storage.TopicStorage
 }
 
-// Execute marks a goal as completed, optionally blocking if open tasks exist.
+// Execute marks a goal as completed. The closure gate reads only the page's own
+// `# Success Criteria` and `# Definition of Done`; an open linked task never
+// refuses a close.
 func (g *goalCompleteOperation) Execute(
 	ctx context.Context,
 	vaultPath string,
@@ -67,6 +66,7 @@ func (g *goalCompleteOperation) Execute(
 	reason string,
 	gateSuccessor string,
 ) (MutationResult, error) {
+	_ = force
 	goal, err := g.goalStorage.FindGoalByName(ctx, vaultPath, goalName)
 	if err != nil {
 		return MutationResult{
@@ -85,15 +85,7 @@ func (g *goalCompleteOperation) Execute(
 		return result, nil
 	}
 
-	var members []closureMember
-	if !force {
-		members, err = g.linkedTaskMembers(ctx, vaultPath, goalName)
-		if err != nil {
-			return MutationResult{Success: false, Error: err.Error()}, err
-		}
-	}
-
-	verdict, err := checkClosureGate(ctx, closureKindGoal, string(goal.Content), members)
+	verdict, err := checkClosureGate(ctx, closureKindGoal, string(goal.Content))
 	if err != nil {
 		return MutationResult{Success: false, Error: err.Error()}, err
 	}
@@ -139,10 +131,11 @@ func (g *goalCompleteOperation) Execute(
 // cascadeTopics attempts every topic that names the goal, either through the
 // goal's declared `topics:` list or through the topic page's `## Goals` section.
 // Declared topics run first in document order, then discovered topics sorted by
-// name, with duplicates removed. It runs only once the goal is terminal: a
-// topic's gate requires its member goals terminal, so an open goal could only
-// refuse. The topics of an already-terminal goal are still attempted, which is
-// how a topic closes on a later run after its goal closed earlier.
+// name, with duplicates removed. It runs only once the goal is terminal: the
+// topic gate reads only the topic's own sections, and the cascade still runs
+// once the goal is terminal. The topics of an already-terminal goal are still
+// attempted, which is how a topic closes on a later run after its goal closed
+// earlier.
 //
 // A failure to scan the topics directory never fails the goal close: the
 // declared names are still attempted and the scan failure is appended as a
@@ -251,38 +244,6 @@ func (g *goalCompleteOperation) setCompletedStatus(
 		return MutationResult{Success: false, Error: err.Error()}, errors.Wrap(ctx, err, "set status")
 	}
 	return MutationResult{}, nil
-}
-
-// linkedTaskMembers returns every task linked to the goal, as closure members.
-// It is the only reader of the task relation; the gate decides which statuses
-// are open.
-//
-// A task carrying `goal_close_exempt: true` is still returned as a member, with
-// Exempt set, so the gate — not this reader — owns the population rule. Reading
-// one more key from the already-parsed TaskFrontmatter adds no I/O: ListTasks
-// parses every task's frontmatter regardless.
-func (g *goalCompleteOperation) linkedTaskMembers(
-	ctx context.Context,
-	vaultPath string,
-	goalName string,
-) ([]closureMember, error) {
-	tasks, err := g.taskStorage.ListTasks(ctx, vaultPath)
-	if err != nil {
-		return nil, errors.Wrap(ctx, err, "list tasks")
-	}
-
-	members := make([]closureMember, 0, len(tasks))
-	for _, task := range tasks {
-		if !taskLinkedToGoal(task, goalName) {
-			continue
-		}
-		members = append(members, closureMember{
-			Name:   task.Name,
-			Status: string(task.Status()),
-			Exempt: task.GoalCloseExempt(),
-		})
-	}
-	return members, nil
 }
 
 func taskLinkedToGoal(task *domain.Task, goalName string) bool {

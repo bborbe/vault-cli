@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.223.0
 
 - feat: **`task complete` gates only on the task's own `# Success Criteria` and `# Definition of Done` sections.** Open checkboxes in `# Tasks`, `# Out of Scope` and `# Progress` no longer refuse a close; the gate reuses the section walk and checkbox regex from `pkg/ops/closure_gate.go` (`sectionCheckboxStates`, `findSection`, `stripFencedBlocks`), and the `incomplete subtasks:` refusal message and `incomplete_items` reason are unchanged.
 

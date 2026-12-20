@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.224.1
 
 - fix: **`session-self-exit.py` proves pane ownership through the dtach client for dtach-wrapped tab sessions.** `owns_pane()` still requires a tty match, but when the registry pid runs on dtach's own pty it walks the pid's ancestors and accepts only a `dtach` client whose tty equals the pane's tty; a mismatched client tty, a detached session and a headless worker still refuse. `PROC_TREE_FILE` is a new test seam for the ancestor walk, and pane derivation with `$WEZTERM_PANE` unset follows the dtach client's tty.
 

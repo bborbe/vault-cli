@@ -275,7 +275,7 @@ In this order — a convention, not an enforced one:
 1. `Tags: [[Task]]` (after frontmatter, before content separator)
 2. **Summary** — first paragraph after the `---` separator. Action-verb-led. 1-2 sentences.
 3. `# Impact` — why this matters; reference parent goal's success criteria explicitly when possible
-4. `# Success Criteria` — binary checkbox outcomes (done or not done) — *what we want when done*. **Count guidance**: 2-4 is typical for focused tasks; shipping checklists naturally run 5-8 (PR → merge → release → deploy → verify per env). The cap isn't strict — what matters is that each item is binary-verifiable. Items can be marked `(optional)` when conditional (e.g. "set env IF non-default desired"); optional items don't block completion.
+4. `# Success Criteria` — binary checkbox outcomes (done or not done) — *what we want when done*. Every criterion carries an intent clause and an acceptance class — see [Criterion Shape](#criterion-shape--intent-class-stopping-rule). **Count guidance**: 2-4 is typical for focused tasks; shipping checklists naturally run 5-8 (PR → merge → release → deploy → verify per env). The ~7-criteria guidance is advisory — a note, never a MAJOR. The cap isn't strict — what matters is that each item is binary-verifiable. Items can be marked `(optional)` when conditional (e.g. "set env IF non-default desired"); optional items don't block completion.
 5. `# Definition of Done` — required for shipping-class tasks and any task whose SC items are aspirational ("Code is clean", "Performance improved") — *how we verify we're done* (closure). See [Definition of Done](#definition-of-done). When every SC item already encodes its own verification command (e.g. `kubectl get … -o jsonpath=…`) AND the task is not shipping-class, the SC line IS the DoD line and a separate per-criterion DoD section is redundant.
 6. `# Out of Scope` — recommended; explicit deferrals (parallels `# Non-goals` on goals)
 7. `# Tasks` — actionable subtask checkboxes (work-tracking; not parent-goal links). **Granularity rule:** session-sized work blocks, not CLI steps. Aim for 3-6 items. Collapse "write spec / audit / approve / generate prompts / precommit / open PR / merge" into one "ship the change through the pipeline" block. Each subtask should represent a meaningful unit a human can pick up, work on, and report back about — not a single command.
@@ -383,6 +383,8 @@ Tasks authored before this section was required sometimes embed closure steps IN
 - The actual work (lives in `# Tasks`)
 - Outcome statements (lives in `# Success Criteria`)
 - Implementation choices (lives in linked specs / commits)
+- A box that restates closing itself ("all Success Criteria checked", "page synced") — closing is the gate's job, not a criterion (rule: `self-closing`)
+- A box that requires tasks or children to be completed — a task closes on its own criteria, never on its children's boxes (rule: `child-required`)
 
 DoD is the gate, not the plan.
 
@@ -482,6 +484,24 @@ A criterion's evidence takes one of these shapes. Any one is sufficient; combina
 `agents/task-auditor.md` § 14 asks this question per criterion; § 15 covers the claim's shape. Both cite this section — do not define a competing list elsewhere.
 
 **What does not count as evidence:** "unit test covers this" (that is the test plan, not the observation) · "it works" · "functionality verified" · "tests pass" without naming the behaviour asserted.
+
+## Criterion Shape — intent, class, stopping rule
+
+Every Success Criterion — and every `# Completion Gate` item on a topic page — carries an **intent clause**, an **acceptance class**, and, when its class is an optimization target, a **stopping rule**. This is the canonical vocabulary: `agents/task-auditor.md` § 6a and `agents/goal-auditor.md` § 7a report a missing part as **MAJOR**; `/vault-cli:plan-task` § 5 and `/vault-cli:plan-goal` § 5 enforce it as a hard non-negotiable; `/vault-cli:execute-topic` § 5 carries it as the fifth structural check. Cite this section — do not define a competing list elsewhere.
+
+| Rule | What the criterion must carry | Rule name |
+|---|---|---|
+| **Intent clause** | A "so that …" clause naming the outcome the criterion serves — so a criterion is judged against the outcome it serves, not its wording | `intent-clause` |
+| **Acceptance class** | One of: **hard invariant** — it holds or it does not, no tolerance; or **optimization target** — a target plus a stopping rule | `acceptance-class` |
+| **Stopping rule** | For an optimization target only: the rule the operator approves up front that says when the target counts as met — so a near miss is decidable without an ad-hoc operator ruling | `stopping-rule` |
+| **Zero/every inflow stop** | For a zero/every criterion: a frozen scope definition, a mechanical guard that stops the inflow, and the inventory kept outside the gating sections as progress evidence | `inflow-stop` |
+| **No checkbox inventory** | `# Success Criteria` holds criteria only — never a checklist of tasks, children or items to tick off | `no-inventory` |
+| **No child-required box** | No SC or DoD box requires tasks or children to be completed — a task, goal or topic closes on its own criteria, never on its children's boxes | `child-required` |
+| **No self-closing box** | No SC or DoD box restates closing itself ("all Success Criteria checked", "goal page synced", "goal page synced (`vault-cli goal complete`)") — closing is the gate's job, not a criterion | `self-closing` |
+
+**The ~7-criteria guidance is advisory.** "Aim for about seven criteria per item. More usually means two items." ([[How Topics, Goals and Tasks Finish]] § How a criterion is written.) More than seven well-formed criteria gets a **note** citing this guidance and never a MAJOR finding — the cap manufactures no findings.
+
+**How it is written.** Put the intent clause in the criterion as a `so that …` clause and its class inline as `Class: hard invariant`, or `Class: optimization target` with `Stopping rule: <rule>`; a zero/every criterion names its `Inflow stop: <guard>`.
 
 ## Scope Check
 

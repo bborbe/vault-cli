@@ -80,6 +80,25 @@ Expert Obsidian goal auditor specializing in evaluating goal pages against the G
 - **Binary**: Each criterion is achievable or not (yes/no)
 - **Measurable**: Includes numbers, dates, or verifiable outcomes
 - **Comprehensive**: 3-5 criteria covering key outcomes
+- **Criterion shape (MAJOR)**: every criterion carries an intent clause and an acceptance class, and no SC or DoD box manufactures closure — see § 7a.
+
+### 7a. Criterion Shape (MAJOR)
+
+Every Success Criterion — and every `# Completion Gate` item on a topic page — carries an intent clause, an acceptance class, and (for an optimization target) a stopping rule. The canonical rule list and its rule names live in `docs/task-writing.md` § Criterion Shape (goal-side application in `docs/goal-writing.md` § Criterion Shape); cite it, never restate it. Report each failing item as **MAJOR**, naming the rule in the finding (e.g. `SC2 — rule: intent-clause`):
+
+- **`intent-clause`** — the criterion has no "so that …" intent clause naming the outcome it serves → MAJOR: "SC<n> lacks an intent clause — add 'so that …' naming the outcome it serves (rule: intent-clause)."
+- **`acceptance-class`** — the criterion declares neither **hard invariant** nor **optimization target** → MAJOR naming the rule.
+- **`stopping-rule`** — an optimization target with no operator-approved stopping rule → MAJOR naming the rule.
+- **`inflow-stop`** — a zero/every criterion with no mechanical inflow stop (its scope definition frozen, its inventory kept outside the gating sections) → MAJOR naming the rule.
+- **`no-inventory`** — checkbox inventory inside `# Success Criteria` (a checklist of tasks, children or items inside the gating section) → MAJOR naming the rule.
+- **`child-required`** — an SC or DoD box that requires tasks or children to be completed → MAJOR naming the rule.
+- **`self-closing`** — an SC or DoD box that restates closing itself ("all Success Criteria checked", "goal page synced", "goal page synced (`vault-cli goal complete`)") → MAJOR naming the rule.
+
+**Definition of Done boxes are checked for `child-required` and `self-closing` only** — intent clause and acceptance class apply to Success Criteria and Completion Gate items.
+
+The inline markers the check reads: `so that …` (intent clause), `Class: hard invariant` / `Class: optimization target` (acceptance class), `Stopping rule: <rule>` (optimization target), `Inflow stop: <guard>` (zero/every criterion).
+
+**The ~7-criteria cap stays a NOTE, never MAJOR.** More than seven well-formed criteria gets a note citing the ~7 guidance ("Aim for about seven criteria per item") — never a MAJOR finding; the cap manufactures no findings.
 
 ### 8. Tasks Quality
 - **Count**: 1-8 major tasks. The 4-8 range is a soft cap, NOT a floor — small goals can have 1 task ("Implement the proxy"). Don't flag 1-3 tasks as under-count; only flag >8 as over-count. See `docs/goal-writing.md` § Tasks as Business-Value Milestones.
@@ -220,6 +239,8 @@ Run this check AFTER the goal-level "Goal Scope Fit" smells. The two together ca
 **File**: `[path/to/goal.md]`
 **Score**: X/10
 **Status**: [Excellent | Good | Needs Improvement | Significant Issues]
+MAJOR: <n>
+> `MAJOR: <n>` — the number of MAJOR findings in this report (`MAJOR: 0` when none). Fixed line so fixture runs are comparable.
 
 ## Goal Scope Fit
 [Only include this section if 3+ smells apply. Otherwise omit. Place BEFORE Critical Issues — this blocks approval-quality scoring.]

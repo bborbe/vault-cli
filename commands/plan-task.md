@@ -18,7 +18,7 @@ Under NO-ASK, every point that would ask instead **reports and stops**:
 - **Step 6 gaps** → do not enter the fix loop, do not `Edit` the task from assumed answers. Skip to step 7 and exit on the `⚠` branch, listing each unresolved gap as a bullet phrased as the question you would have asked, so the operator can answer it on resume.
 - **Step 5 soft KISS warning** → print it as a note; it never blocks exit on its own.
 
-Everything else is unchanged: entry-contract flips (step 3), the auditor run (step 4), and the nine gate checks (step 5) all behave identically. A task whose gates pass clean produces the same `✅ Plan ready` in both modes — NO-ASK only changes what happens to a task that has real gaps.
+Everything else is unchanged: entry-contract flips (step 3), the auditor run (step 4), and the ten gate checks (step 5) all behave identically. A task whose gates pass clean produces the same `✅ Plan ready` in both modes — NO-ASK only changes what happens to a task that has real gaps.
 
 ## When to use
 
@@ -83,11 +83,12 @@ Task tool with:
 
 ### 5. Check the non-negotiables
 
-Ten checks beyond the auditor's general scoring — nine hard (any failure → a step 6 gap, classified there as apply-or-ask; can't exit on auditor score alone), plus the KISS ceiling as the one soft warning. This list is the source of truth for the count; if you add or remove a check, update every "nine" below in the same pass.
+Eleven checks beyond the auditor's general scoring — ten hard (any failure → a step 6 gap, classified there as apply-or-ask; can't exit on auditor score alone), plus the KISS ceiling as the one soft warning. This list is the source of truth for the count; if you add or remove a check, update every "nine"/"ten" count below in the same pass.
 
 **Hard:**
 
 - **Success Criteria defined** — `# Success Criteria` section exists with ≥ 2 binary checkboxes.
+- **Criterion shape** — every `# Success Criteria` item carries an intent clause ("so that …") and an acceptance class (hard invariant, or optimization target with an operator-approved stopping rule); a zero/every criterion carries a mechanical inflow stop (scope definition frozen, inventory outside `# Success Criteria`); and no SC or DoD box requires tasks or children to be completed or restates closing itself. Report each failing item by number and rule name — `intent-clause`, `acceptance-class`, `stopping-rule`, `inflow-stop`, `no-inventory`, `child-required`, `self-closing` (canonical list: `docs/task-writing.md` § Criterion Shape). The ~7-criteria cap is advisory — a note, never a gap.
 - **Subtasks reach the goal** — `# Tasks` section (or equivalent) lists concrete steps that, if completed, produce the SC outcomes. If subtasks are missing or vague ("Implement feature" alone), flag.
 - **E2E verify subtask present** — for shipping-class tasks (PR / release / plugin update / agent / deploy / library publish; or subtasks reference a git repo / marketplace / registry — see `task-writing.md` "Shipping Checklist"), `# Tasks` must include a subtask that runs the shipped artifact in its real environment. Four sub-checks on that subtask:
 
@@ -206,7 +207,7 @@ Only findings the auditor labelled `[template-level]` are verdict-coverable. An 
 
 **Report; never silently rewrite.** The classification removes the *question*, never the *record*. Print every applied fix, and when one changed a criterion's claim, record it in the task's `# Progress` — the operator must be able to see what plan-task decided on their behalf and reverse it. A silent rewrite is the failure mode this trades against; do not reintroduce it for brevity.
 
-**Applied fixes re-enter the loop.** They take the same `Score: X → Y` cycle as an answered question — re-run the auditor after each batch, and keep looping until score ≥ 8 AND all nine hard non-negotiables pass. The gate does not relax because nobody was asked.
+**Applied fixes re-enter the loop.** They take the same `Score: X → Y` cycle as an answered question — re-run the auditor after each batch, and keep looping until score ≥ 8 AND all ten hard non-negotiables pass. The gate does not relax because nobody was asked.
 
 **Three gaps always ask, whatever they look like.** An **unevidenced premise** the plan rests on — the fix is a *read*, and only the operator can say whether it was taken. A **misread operator quote**, where `# Impact` quotes the operator and the plan's reading is one of two plausible ones — those are the operator's own words, so only they can settle it. And a **scope** change, where "apply the obvious fix" and "this task should not do that at all" are both live. For a premise, do the read first when it is cheap and in-scope, then report the result rather than asking; ask only when the read is not yours to run.
 
@@ -218,9 +219,9 @@ Translate the remaining findings (auditor + non-negotiable checks) into question
 - Quote the offending line/section so owner sees what triggered the question
 - Use `AskUserQuestion` for the actual ask
 
-Apply each answer via `Edit` — re-running the step 2 ownership gate first (see there). Re-run auditor after each batch. Print delta `Score: X → Y`. Loop until score ≥ 8 AND all nine hard non-negotiables pass OR owner says "good enough." A current template verdict (see the template-verdict check above) satisfies the score gate for the findings it covers.
+Apply each answer via `Edit` — re-running the step 2 ownership gate first (see there). Re-run auditor after each batch. Print delta `Score: X → Y`. Loop until score ≥ 8 AND all ten hard non-negotiables pass OR owner says "good enough." A current template verdict (see the template-verdict check above) satisfies the score gate for the findings it covers.
 
-The auditor's *Critical Issues* section does not by itself extend the loop: it blocks only where a finding also fails one of the nine hard non-negotiables. Once the score is ≥ 8 with every hard gate green, record the remaining findings and exit — looping to clear them costs a full audit round each and is not what the gate asks for.
+The auditor's *Critical Issues* section does not by itself extend the loop: it blocks only where a finding also fails one of the ten hard non-negotiables. Once the score is ≥ 8 with every hard gate green, record the remaining findings and exit — looping to clear them costs a full audit round each and is not what the gate asks for.
 
 **Propagate, don't just patch.** A reworded criterion is usually restated verbatim in `# Tasks` and `# Definition of Done`, and sometimes in the Summary and `# Out of Scope`. Edit every section that restates it in the same pass — a fix applied to the criterion alone leaves the plan still carrying the claim you just removed, and the next audit reports it as a *fresh* defect rather than the same one. That reads as a new problem, so the loop repairs the restatement instead of noticing the half-application, and burns a round per section. When an answer changes a criterion's claim, grep the task file for the old wording before re-running the auditor.
 
@@ -252,7 +253,7 @@ Under NO-ASK the score is whatever the auditor returned (nothing was fixed, so t
 
 ## Notes
 
-- **Scope is focused on what blocks safe execution.** Plan-task enforces nine hard planning-gate checks — SC defined, subtasks reach goal, e2e verify subtask, subtask-goal alignment, blast radius named, resolution steps resolvable, premise matches the ask, empirical premises evidenced, steps runnable by the owning actor — plus the KISS ceiling as a soft tenth, because each one prevents a specific failure mode: missing outcomes, missing path, dishonest-tick verification, scope creep, an unnamed blast radius, an unsatisfiable-by-construction premise, a misread operator quote, an unevidenced system claim, a step the owning tier may not run, and oversize task. Other heuristics (MVP framing, Out-of-Scope capture quality) stay in `task-auditor` and `task-writing.md` as canonical rules — surfaced via the auditor in step 4, not promoted to dedicated gates. Letting the auditor enforce general structure while plan-task enforces the nine named gates keeps the gates legible.
+- **Scope is focused on what blocks safe execution.** Plan-task enforces ten hard planning-gate checks — SC defined, criterion shape, subtasks reach goal, e2e verify subtask, subtask-goal alignment, blast radius named, resolution steps resolvable, premise matches the ask, empirical premises evidenced, steps runnable by the owning actor — plus the KISS ceiling as a soft eleventh, because each one prevents a specific failure mode: missing outcomes, a malformed criterion (no intent clause, no class, no stopping rule, no inflow stop, or manufactured closure), missing path, dishonest-tick verification, scope creep, an unnamed blast radius, an unsatisfiable-by-construction premise, a misread operator quote, an unevidenced system claim, a step the owning tier may not run, and oversize task. Other heuristics (MVP framing, Out-of-Scope capture quality) stay in `task-auditor` and `task-writing.md` as canonical rules — surfaced via the auditor in step 4, not promoted to dedicated gates. Letting the auditor enforce general structure while plan-task enforces the ten named gates keeps the gates legible.
 - **Questions stay tight, with consequence visible.** 2-3 lines of setup → short options. "Tight" doesn't mean stripping context — owner must see what each answer *changes*. Quote the offending line, name the trade-off, then options.
 - **Subtask granularity = session-sized.** When proposing or sharpening `# Tasks` items, target *work-block size* (a session's worth of work), not CLI-step size. Aim for 3-6 items per task. Reject auditor-suggested over-decomposition like "run precommit / open PR / merge PR" as separate subtasks — those collapse into one "ship the change" block.
 - **Reads `~/.claude/plugins/marketplaces/vault-cli/docs/task-writing.md` as the canonical rule source** — same rules `task-auditor` enforces.
@@ -267,7 +268,7 @@ Task lifecycle:
 
 1. `/vault-cli:create-task` — capture (lenient)
 2. `/vault-cli:work-on-task` — orient (status + guides + daily note), then auto-chain into this command (both modes; headless callers pass `--non-interactive` through)
-3. **`/vault-cli:plan-task`** — sharpen (9 hard gates); never flips `planning → execution` — this command
+3. **`/vault-cli:plan-task`** — sharpen (10 hard gates); never flips `planning → execution` — this command
 4. `/vault-cli:execute-task` — gate planning → execution; flips phase + prints first subtask + DoD reminder
 5. Start work — while working, use any of:
    - `/vault-cli:update-task` — log completed work, sync to daily note / parent goal

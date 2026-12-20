@@ -170,6 +170,25 @@ survives, it has drifted from every sibling the same producer writes.
 - **Count**: 2-4 typical for focused tasks; 5-8 normal for shipping checklists (PR / merge / release / deploy / verify per env). Don't penalize high count on its own — judge per-item verifiability instead.
 - **Optional items**: `(optional)` markers are allowed for conditional steps (e.g. "set env IF non-default desired"). Optional items don't block completion and shouldn't be flagged as "noise".
 - **Weak signals**: Vague outcomes ("works", "better"), process steps instead of end states
+- **Criterion shape (MAJOR)**: every criterion carries an intent clause and an acceptance class, and no SC or DoD box manufactures closure — see § 6a.
+
+### 6a. Criterion Shape (MAJOR)
+
+Every Success Criterion — and every `# Completion Gate` item — carries an intent clause, an acceptance class, and (for an optimization target) a stopping rule. The canonical rule list and its rule names live in `docs/task-writing.md` § Criterion Shape; cite it, never restate it. Report each failing item as **MAJOR**, naming the rule in the finding (e.g. `SC2 — rule: intent-clause`):
+
+- **`intent-clause`** — the criterion has no "so that …" intent clause naming the outcome it serves → MAJOR: "SC<n> lacks an intent clause — add 'so that …' naming the outcome it serves (rule: intent-clause)."
+- **`acceptance-class`** — the criterion declares neither **hard invariant** nor **optimization target** → MAJOR naming the rule.
+- **`stopping-rule`** — an optimization target with no operator-approved stopping rule → MAJOR naming the rule.
+- **`inflow-stop`** — a zero/every criterion with no mechanical inflow stop (its scope definition frozen, its inventory kept outside the gating sections) → MAJOR naming the rule.
+- **`no-inventory`** — checkbox inventory inside `# Success Criteria` (a checklist of tasks, children or items inside the gating section) → MAJOR naming the rule.
+- **`child-required`** — an SC or DoD box that requires tasks or children to be completed → MAJOR naming the rule.
+- **`self-closing`** — an SC or DoD box that restates closing itself ("all Success Criteria checked", "goal page synced", "goal page synced (`vault-cli goal complete`)") → MAJOR naming the rule.
+
+**Definition of Done boxes are checked for `child-required` and `self-closing` only** — intent clause and acceptance class apply to Success Criteria and Completion Gate items.
+
+The inline markers the check reads: `so that …` (intent clause), `Class: hard invariant` / `Class: optimization target` (acceptance class), `Stopping rule: <rule>` (optimization target), `Inflow stop: <guard>` (zero/every criterion).
+
+**The ~7-criteria cap stays a NOTE, never MAJOR.** More than seven well-formed criteria gets a note citing the ~7 guidance ("Aim for about seven criteria per item") — never a MAJOR finding; the cap manufactures no findings.
 
 ### 7. Subtasks Quality
 - **Concrete**: Each step is specific and actionable
@@ -606,8 +625,11 @@ If the task carries no `# Source` footer it is not CR-materialized: audit it as 
 **File**: `[path/to/task.md]`
 **Score**: X/10 (<derivation>)
 **Status**: [Excellent | Good | Needs Improvement | Significant Issues]
+MAJOR: <n>
 **Template**: `[slug]` — CR-materialized
 > Emit the `**Template**` line only when the task carries a `# Source` footer, and prefix every `## Critical Issues` and `## Recommendations` item with its classification, e.g. `- [template-level] SC1 reads a folder removed in the 2026-09 renumbering.` Omit the line and the labels entirely on a task with no `# Source` footer.
+>
+> `MAJOR: <n>` — the number of MAJOR findings in this report (`MAJOR: 0` when none). Fixed line so fixture runs are comparable.
 
 ## Task Scope Fit
 [Include this section if 3+ smells apply, OR if smell 8 applies on its own. Otherwise omit. Place BEFORE Critical Issues — this blocks approval-quality scoring.]

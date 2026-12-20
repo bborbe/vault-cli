@@ -1,7 +1,8 @@
 ---
-spec: ["073-closure-gate-own-criteria"]
-status: draft
+status: approved
+spec: [073-closure-gate-own-criteria]
 created: "2026-12-20T15:10:00Z"
+queued: "2026-12-20T14:17:54Z"
 ---
 
 # Remove the member veto from the closure gate

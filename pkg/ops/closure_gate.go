@@ -407,6 +407,26 @@ func sectionCheckboxItems(lines []string) ([]string, int) {
 	return open, total
 }
 
+// sectionCheckboxStates counts checkbox markers in a section's lines:
+// `x`/`X` completed, `/` in-progress, every other marker pending.
+func sectionCheckboxStates(lines []string) (completed, inProgress, pending int) {
+	for _, line := range lines {
+		matches := closureCheckboxRegex.FindStringSubmatch(line)
+		if matches == nil {
+			continue
+		}
+		switch matches[1] {
+		case "x", "X":
+			completed++
+		case "/":
+			inProgress++
+		default:
+			pending++
+		}
+	}
+	return completed, inProgress, pending
+}
+
 // nonCheckboxListItems returns every list item in lines that is not a checkbox.
 func nonCheckboxListItems(lines []string) []string {
 	var violations []string

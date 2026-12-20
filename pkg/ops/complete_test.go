@@ -157,7 +157,7 @@ var _ = Describe("CompleteOperation", func() {
 			task = domain.NewTask(
 				map[string]any{"status": "todo"},
 				domain.FileMetadata{Name: taskName},
-				domain.Content("# Tasks\n\n- [x] done\n- [/] one\n- [/] two\n- [/] three\n"),
+				domain.Content("# Success Criteria\n\n- [x] done\n- [/] one\n- [/] two\n- [/] three\n"),
 			)
 			mockTaskStorage.FindTaskByNameReturns(task, nil)
 			force = false
@@ -185,7 +185,7 @@ var _ = Describe("CompleteOperation", func() {
 					"gate_successor": "none",
 				},
 				domain.FileMetadata{Name: taskName},
-				domain.Content("# Tasks\n\n- [x] done\n- [ ] still open\n"),
+				domain.Content("# Success Criteria\n\n- [x] done\n- [ ] still open\n"),
 			)
 			mockTaskStorage.FindTaskByNameReturns(task, nil)
 		})
@@ -433,6 +433,8 @@ No checkboxes here.
 status: todo
 ---
 # My Task
+
+# Success Criteria
 
 - [ ] still open
 `
@@ -919,7 +921,7 @@ status: todo
 ---
 # My Task
 
-## Subtasks
+# Success Criteria
 - [ ] Unchecked item 1
 - [x] Checked item 1
 - [/] In-progress item 1
@@ -1311,6 +1313,255 @@ recurring: daily
 			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
 			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
 			Expect(*writtenTask.MetricsInteractionCount()).To(Equal(0))
+		})
+	})
+})
+
+var _ = Describe("Closure gate: task completion reads its own criteria", func() {
+	var (
+		ctx                       context.Context
+		err                       error
+		result                    ops.MutationResult
+		completeOp                ops.CompleteOperation
+		mockTaskStorage           *mocks.TaskStorage
+		mockDailyNoteStorage      *mocks.DailyNoteStorage
+		mockInteractionCounter    *mocks.InteractionCounter
+		mockGoalCompleteOperation *mocks.GoalCompleteOperation
+		taskName                  string
+		task                      *domain.Task
+		force                     bool
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		mockTaskStorage = &mocks.TaskStorage{}
+		mockDailyNoteStorage = &mocks.DailyNoteStorage{}
+		mockInteractionCounter = &mocks.InteractionCounter{}
+		mockGoalCompleteOperation = &mocks.GoalCompleteOperation{}
+		mockGoalCompleteOperation.ExecuteReturns(
+			ops.MutationResult{Success: true, Name: "Test Goal"},
+			nil,
+		)
+		currentDateTime := libtime.NewCurrentDateTime()
+		currentDateTime.SetNow(libtimetest.ParseDateTime("2026-03-03T12:00:00Z"))
+		completeOp = ops.NewCompleteOperation(
+			mockTaskStorage,
+			mockDailyNoteStorage,
+			currentDateTime,
+			mockInteractionCounter,
+			mockGoalCompleteOperation,
+		)
+		taskName = "my-task"
+		mockTaskStorage.WriteTaskReturns(nil)
+		force = false
+	})
+
+	JustBeforeEach(func() {
+		result, err = completeOp.Execute(
+			ctx,
+			"/path/to/vault",
+			taskName,
+			"test-vault",
+			force,
+			"",
+			"",
+		)
+	})
+
+	Context("ticked gating sections with an open # Tasks row", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(
+					"# Success Criteria\n- [x] sc done\n"+
+						"# Definition of Done\n- [X] dod done\n"+
+						"# Tasks\n- [ ] open work row\n",
+				),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		It("completes the task and writes status completed", func() {
+			Expect(err).To(BeNil())
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusCompleted))
+		})
+	})
+
+	Context("open box in # Success Criteria", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(
+					"# Success Criteria\n- [x] done\n- [ ] open\n"+
+						"# Definition of Done\n- [x] dod\n",
+				),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		It("refuses with the gating counts", func() {
+			Expect(err).NotTo(BeNil())
+			Expect(result.Reason).To(Equal("incomplete_items"))
+			Expect(err.Error()).To(ContainSubstring("incomplete subtasks: 1 pending, 0 in-progress"))
+			Expect(result.Pending).To(Equal(1))
+			Expect(result.InProgress).To(Equal(0))
+			Expect(result.Completed).To(Equal(2))
+			Expect(result.Total).To(Equal(3))
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+		})
+
+		Context("with force", func() {
+			BeforeEach(func() {
+				force = true
+			})
+
+			It("bypasses the refusal and completes", func() {
+				Expect(err).To(BeNil())
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+				_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+				Expect(writtenTask.Status()).To(Equal(domain.TaskStatusCompleted))
+			})
+		})
+	})
+
+	Context("open box in # Definition of Done", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(
+					"# Success Criteria\n- [x] done\n"+
+						"# Definition of Done\n- [x] dod done\n- [ ] dod open\n",
+				),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		It("refuses with the gating counts", func() {
+			Expect(err).NotTo(BeNil())
+			Expect(result.Reason).To(Equal("incomplete_items"))
+			Expect(err.Error()).To(ContainSubstring("incomplete subtasks: 1 pending, 0 in-progress"))
+			Expect(result.Pending).To(Equal(1))
+			Expect(result.InProgress).To(Equal(0))
+			Expect(result.Completed).To(Equal(2))
+			Expect(result.Total).To(Equal(3))
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+		})
+	})
+
+	Context("open boxes under # Out of Scope and # Progress", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(
+					"# Success Criteria\n- [x] done\n"+
+						"# Out of Scope\n- [ ] deferred\n"+
+						"# Progress\n- [ ] progress note\n",
+				),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		It("completes", func() {
+			Expect(err).To(BeNil())
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusCompleted))
+		})
+	})
+
+	Context("marker mapping and fenced code blocks", func() {
+		BeforeEach(func() {
+			content := "# Success Criteria\n" +
+				"- [x] done lowercase\n" +
+				"- [X] done uppercase\n" +
+				"- [/] in progress\n" +
+				"- [ ] open\n" +
+				"- [-] dash\n" +
+				"* [ ] star\n" +
+				"+ [ ] plus\n" +
+				"# Definition of Done\n" +
+				"```\n" +
+				"- [ ] backtick fenced\n" +
+				"```\n" +
+				"~~~\n" +
+				"- [ ] tilde fenced\n" +
+				"~~~\n"
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(content),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		It("maps markers and ignores fenced boxes", func() {
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("incomplete subtasks: 4 pending, 1 in-progress"))
+			Expect(result.Reason).To(Equal("incomplete_items"))
+			Expect(result.Completed).To(Equal(2))
+			Expect(result.InProgress).To(Equal(1))
+			Expect(result.Pending).To(Equal(4))
+			Expect(result.Total).To(Equal(7))
+		})
+	})
+
+	Context("level 2 Success Criteria heading", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content("# My Task\n## Success Criteria\n- [ ] open\n"),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		It("contributes zero boxes and completes", func() {
+			Expect(err).To(BeNil())
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+			Expect(writtenTask.Status()).To(Equal(domain.TaskStatusCompleted))
+		})
+	})
+
+	Context("no gating sections at all", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content("# My Task\n\n- [ ] open\n"),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		It("completes with total 0", func() {
+			Expect(err).To(BeNil())
+			Expect(result.Total).To(Equal(0))
+			Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+		})
+	})
+
+	Context("BOM-prefixed CRLF document", func() {
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "todo"},
+				domain.FileMetadata{Name: taskName},
+				domain.Content("\ufeff---\r\nstatus: todo\r\n---\r\n# Success Criteria\r\n- [ ] open\r\n"),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		It("counts the gating box", func() {
+			Expect(err).NotTo(BeNil())
+			Expect(result.Reason).To(Equal("incomplete_items"))
+			Expect(err.Error()).To(ContainSubstring("incomplete subtasks: 1 pending, 0 in-progress"))
+			Expect(result.Pending).To(Equal(1))
+			Expect(result.Total).To(Equal(1))
 		})
 	})
 })

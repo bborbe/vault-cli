@@ -283,7 +283,7 @@ func (c *completeOperation) checkSubtaskCompletion(
 	ctx context.Context,
 	task *domain.Task,
 ) (MutationResult, bool, error) {
-	completed, inProgress, pending := countCheckboxStates(string(task.Content))
+	completed, inProgress, pending := countGatingCheckboxStates(string(task.Content))
 	total := completed + inProgress + pending
 
 	// If no checkboxes or all complete, proceed normally
@@ -436,24 +436,26 @@ func resetCheckboxes(content string) string {
 	return strings.ReplaceAll(content, "- [x]", "- [ ]")
 }
 
-// countCheckboxStates counts checkbox states in content.
-func countCheckboxStates(content string) (completed, inProgress, pending int) {
-	lines := strings.Split(content, "\n")
-
-	for _, line := range lines {
-		if matches := storage.CheckboxRegex.FindStringSubmatch(line); len(matches) == 4 {
-			state := matches[2]
-			switch state {
-			case "x":
-				completed++
-			case "/":
-				inProgress++
-			case " ":
-				pending++
-			}
-		}
+// countGatingCheckboxStates counts checkbox states in a task's own gating
+// sections (`# Success Criteria` and `# Definition of Done`). Boxes outside
+// those sections — work-tracking rows, progress notes — never block close.
+func countGatingCheckboxStates(content string) (completed, inProgress, pending int) {
+	doc := normaliseDocument(content)
+	body, ok := frontmatterBody(doc)
+	if !ok {
+		body = doc
 	}
-
+	body, _ = stripFencedBlocks(body)
+	for _, heading := range []string{"# Success Criteria", "# Definition of Done"} {
+		lines, found := findSection(body, heading)
+		if !found {
+			continue
+		}
+		c, ip, p := sectionCheckboxStates(lines)
+		completed += c
+		inProgress += ip
+		pending += p
+	}
 	return completed, inProgress, pending
 }
 

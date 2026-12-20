@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **`task complete` gates only on the task's own `# Success Criteria` and `# Definition of Done` sections.** Open checkboxes in `# Tasks`, `# Out of Scope` and `# Progress` no longer refuse a close; the gate reuses the section walk and checkbox regex from `pkg/ops/closure_gate.go` (`sectionCheckboxStates`, `findSection`, `stripFencedBlocks`), and the `incomplete subtasks:` refusal message and `incomplete_items` reason are unchanged.
+
 ## v0.222.0
 
 - feat: **`goal complete` and `topic complete` decide only on the page's own `# Success Criteria` plus `# Definition of Done` / `# Completion Gate`.** The member veto is removed from `checkClosureGate`: open linked tasks and open member goals no longer refuse a close, a missing member goal file is not an error, and closing a parent leaves every child file byte-identical. `NewGoalCompleteOperation` drops its task-storage dependency and `NewTopicCompleteOperation` drops its goal-storage dependency.

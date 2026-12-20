@@ -22,15 +22,48 @@ Mark task as complete using vault-cli. Handles normal and recurring tasks approp
 
    a. Read task file to check completion state:
       - Find task: `vault-cli task get "{task_name}" status --output json`
-      - Parse checkboxes (count `[x]`, `[/]`, `[ ]`) with
-        `grep -cE '^\s*-\s+\[[ x/]\]' "<task-file>"`
+      - Count boxes in the two gating sections (`# Success Criteria` and
+        `# Definition of Done`) only. The command strips fenced code blocks
+        (` ``` ` / `~~~`) before walking headings, so a `# ` line inside a fence
+        neither counts nor terminates a section, and counts the same markers as
+        the CLI gate: any bullet (`-`, `*`, `+`), `[x]`/`[X]` complete, `[/]`
+        in-progress, any other marker pending:
+        ```bash
+        awk '
+          {
+            trimmed = $0
+            sub(/^[[:space:]]+/, "", trimmed)
+            if (fence == "") {
+              if (trimmed ~ /^```/) { fence = "`"; next }
+              if (trimmed ~ /^~~~/) { fence = "~"; next }
+            } else {
+              if (index(trimmed, fence fence fence) == 1) { fence = "" }
+              next
+            }
+            if ($0 ~ /^# /) {
+              gating = ($0 == "# Success Criteria" || $0 == "# Definition of Done")
+              next
+            }
+            if (gating && $0 ~ /^[[:space:]]*[-*+][[:space:]]+\[.\]/) {
+              marker = substr($0, index($0, "[") + 1, 1)
+              if (marker == "x" || marker == "X") complete++
+              else if (marker == "/") inprogress++
+              else pending++
+            }
+          }
+          END { printf "complete=%d in-progress=%d pending=%d\n", complete, inprogress, pending }
+        ' "<task-file>"
+        ```
+      - Boxes in `# Tasks`, `# Out of Scope`, `# Progress` or any other section
+        are not counted. Open `# Tasks` rows never block a close; children keep running.
       - Never use `vault-cli task show` here: it returns the whole body, and a task
         with a long `# Progress` log makes that a large read for one field. Step 4.5
         of `session-close.md` already uses the cheap form.
 
-   b. If incomplete items (pending > 0 or in-progress > 0) AND FORCE=false:
-      - Print completion status (`X/Y checkboxes, N%`)
-      - List specific incomplete items
+   b. If incomplete items (pending > 0 or in-progress > 0 in `# Success Criteria` or
+      `# Definition of Done`) AND FORCE=false:
+      - Print completion status (`X/Y boxes in # Success Criteria and # Definition of Done, N%`)
+      - List the specific open boxes in those two gating sections
       - Print: `❌ Task has incomplete items. Finish them first, or re-run with --force to complete anyway.`
       - STOP. Do NOT call `vault-cli task complete`. No interactive prompt.
 

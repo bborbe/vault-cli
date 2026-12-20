@@ -1,8 +1,10 @@
 ---
-spec: ["073-closure-gate-own-criteria"]
-task: 4c6a4ea1-033a-463b-900d-29e3d307f7c5
-status: draft
+status: completed
+spec: [073-closure-gate-own-criteria]
 created: "2026-12-20T15:10:00Z"
+queued: "2026-12-20T15:30:06Z"
+completed: "2026-12-20T15:38:33Z"
+task: 4c6a4ea1-033a-463b-900d-29e3d307f7c5
 ---
 
 # Make goal_close_exempt inert and state the new closure rule

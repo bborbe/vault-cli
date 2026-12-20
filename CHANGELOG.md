@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.224.2
 
 - fix: **`vault-cli task complete` on an already-`completed` or `aborted` task is now a no-op that leaves the task file byte-identical.** The terminal-status early return in `completeOperation.Execute` runs after the recurring-task branch and before the subtask check and any write, so `completed_date`, `metrics_completed_at`, `metrics_interaction_count`, `phase` and every other frontmatter field stay as found while the command still reports success and runs the parent-goal cascade (mirroring `goal complete`'s terminal early return). `--force` keeps bypassing only the incomplete-checkbox guard for non-terminal tasks.
 

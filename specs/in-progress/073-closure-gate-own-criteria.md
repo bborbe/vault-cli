@@ -1,6 +1,7 @@
 ---
-status: draft
-created: "2026-12-20T13:48:38Z"
+status: approved
+approved: "2026-12-20T13:54:04Z"
+branch: dark-factory/closure-gate-own-criteria
 ---
 
 ## Summary

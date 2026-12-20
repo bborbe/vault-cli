@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: **`vault-cli task complete` on an already-`completed` or `aborted` task is now a no-op that leaves the task file byte-identical.** The terminal-status early return in `completeOperation.Execute` runs after the recurring-task branch and before the subtask check and any write, so `completed_date`, `metrics_completed_at`, `metrics_interaction_count`, `phase` and every other frontmatter field stay as found while the command still reports success and runs the parent-goal cascade (mirroring `goal complete`'s terminal early return). `--force` keeps bypassing only the incomplete-checkbox guard for non-terminal tasks.
+
 ## v0.224.1
 
 - fix: **`session-self-exit.py` proves pane ownership through the dtach client for dtach-wrapped tab sessions.** `owns_pane()` still requires a tty match, but when the registry pid runs on dtach's own pty it walks the pid's ancestors and accepts only a `dtach` client whose tty equals the pane's tty; a mismatched client tty, a detached session and a headless worker still refuse. `PROC_TREE_FILE` is a new test seam for the ancestor walk, and pane derivation with `$WEZTERM_PANE` unset follows the dtach client's tty.

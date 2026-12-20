@@ -1,7 +1,12 @@
 ---
-status: approved
+status: completed
+summary: Made `vault-cli task complete` a no-op on already-completed or aborted tasks (byte-identical file, success result, parent cascade still runs), added regression tests, and recorded the fix under `## Unreleased` in CHANGELOG.md
+execution_id: vault-cli-task-complete-idempotent-exec-302-task-complete-idempotent
+dark-factory-version: v0.201.4
 created: "2026-12-20T22:17:53Z"
 queued: "2026-12-20T22:17:53Z"
+started: "2026-12-20T22:45:43Z"
+completed: "2026-12-20T22:53:29Z"
 task: 600db46d-1d94-4ce4-aae7-d60d2e14bc46
 ---
 

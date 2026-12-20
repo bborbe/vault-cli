@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [073-closure-gate-own-criteria]
+summary: Removed the member veto from the closure gate so goal and topic completion decide only on the page's own criteria, dropping task/goal storage dependencies and updating all call sites and tests.
+execution_id: vault-cli-closure-gate-own-criteria-exec-299-spec-073-closure-gate-own-criteria
+dark-factory-version: v0.201.4
 created: "2026-12-20T15:10:00Z"
 queued: "2026-12-20T14:17:54Z"
+started: "2026-12-20T14:20:38Z"
+completed: "2026-12-20T14:27:18Z"
 ---
 
 # Remove the member veto from the closure gate

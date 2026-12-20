@@ -655,6 +655,50 @@ else
 fi
 printf '{"pid": 4242, "sessionId": "%s", "kind": "interactive"}\n' "$SID" > "$SESSIONS/4242.json"
 
+# --- dtach-wrapped tab session. The pid runs on dtach's pty (ttys040); the
+# dtach client ancestor carries the pane's tty (ttys777). Ownership is proven
+# against that client's tty — the pid's own tty differs, which is the regression.
+task completed done 0
+echo '{"4242": "ttys040"}' > "$PIDTTY"
+cat > "$TMP/dtach-chain.json" <<'EOF'
+{"4242": {"ppid": 5000, "tty": "ttys040", "comm": "claude"},
+ "5000": {"ppid": 5001, "tty": "??", "comm": "dtach"},
+ "5001": {"ppid": 5002, "tty": "ttys777", "comm": "dtach"},
+ "5002": {"ppid": 1, "tty": "ttys777", "comm": "-zsh"}}
+EOF
+run_msg 0 "a dtach-wrapped tab session exits via its dtach client's tty" "SELF-EXIT: exit" PROC_TREE_FILE="$TMP/dtach-chain.json"
+
+# A dtach client attached to another pane must refuse — an over-broad "any dtach
+# ancestor" accept would kill the wrong tab.
+cat > "$TMP/dtach-other-pane.json" <<'EOF'
+{"4242": {"ppid": 5000, "tty": "ttys040", "comm": "claude"},
+ "5000": {"ppid": 5001, "tty": "??", "comm": "dtach"},
+ "5001": {"ppid": 5002, "tty": "ttys300", "comm": "dtach"},
+ "5002": {"ppid": 1, "tty": "ttys300", "comm": "-zsh"}}
+EOF
+run_msg 10 "a dtach client attached to another pane refuses" "dtach client pid 5001 tty /dev/ttys300" PROC_TREE_FILE="$TMP/dtach-other-pane.json"
+
+# A detached dtach session (server with no attached client tty) refuses.
+cat > "$TMP/dtach-detached.json" <<'EOF'
+{"4242": {"ppid": 5000, "tty": "ttys040", "comm": "claude"},
+ "5000": {"ppid": 1, "tty": "??", "comm": "dtach"}}
+EOF
+run_msg 10 "a detached dtach session refuses" "pane tty /dev/ttys777, pid 4242 tty /dev/ttys040" PROC_TREE_FILE="$TMP/dtach-detached.json"
+
+# A non-dtach ancestor on the pane's tty is not an ownership proof: the pane tty
+# must belong to a dtach client process itself.
+cat > "$TMP/not-dtach-chain.json" <<'EOF'
+{"4242": {"ppid": 5000, "tty": "ttys040", "comm": "claude"},
+ "5000": {"ppid": 5001, "tty": "??", "comm": "claude-wrapper"},
+ "5001": {"ppid": 5002, "tty": "ttys777", "comm": "-zsh"},
+ "5002": {"ppid": 1, "tty": "ttys777", "comm": "-zsh"}}
+EOF
+run_msg 10 "an ancestor on the pane tty that is not dtach refuses" "pane tty /dev/ttys777, pid 4242 tty /dev/ttys040" PROC_TREE_FILE="$TMP/not-dtach-chain.json"
+
+# Pane derivation with $WEZTERM_PANE unset follows the dtach client's tty too.
+run_msg 0 "a dtach session with WEZTERM_PANE unset derives its pane from the client tty" "SELF-EXIT: exit" WEZTERM_PANE= PROC_TREE_FILE="$TMP/dtach-chain.json"
+echo '{"4242": "ttys777"}' > "$PIDTTY"
+
 # --- negative path: no anchor task
 rm -f "$TASKS/Anchor.md"
 run_msg 10 "no task, goal or topic carrying the session id refuses" "no task, goal or topic carries claude_session_id $SID"

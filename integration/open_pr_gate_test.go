@@ -112,6 +112,16 @@ var _ = Describe("vault-cli task close open-pull-request gate", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(string(content)).To(ContainSubstring("status: in_progress"))
 		})
+
+		It("refuses task set status completed and names the pull request", func() {
+			session := run(openPR, "", "task", "set", "my-task", "status", "completed")
+			Eventually(session, 10*time.Second).Should(gexec.Exit(1))
+			Expect(string(session.Err.Contents())).To(ContainSubstring("bborbe/vault-cli#12"))
+
+			content, err := os.ReadFile(filepath.Join(vaultPath, "Tasks", "my-task.md"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(content)).To(ContainSubstring("status: in_progress"))
+		})
 	})
 
 	Context("the pull request was merged or closed", func() {

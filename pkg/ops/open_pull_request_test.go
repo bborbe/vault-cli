@@ -106,4 +106,17 @@ var _ = Describe("OpenPullRequestLister", func() {
 			Expect(prs).To(BeEmpty())
 		})
 	})
+
+	Context("a pull request with a malformed nameWithOwner", func() {
+		BeforeEach(func() {
+			runnerOut = []byte(
+				`[{"number":4,"repository":{"nameWithOwner":"no-slash"},"body":"Task: x"}]`,
+			)
+		})
+
+		It("is skipped", func() {
+			Expect(err).To(BeNil())
+			Expect(prs).To(BeEmpty())
+		})
+	})
 })

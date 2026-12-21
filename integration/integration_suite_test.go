@@ -25,6 +25,10 @@ var binPath string
 // (it is neither on CI). The stub answers "no open pull requests".
 var defaultGHStubDir string
 
+// originalPATH is the PATH before BeforeSuite prepended defaultGHStubDir, so
+// AfterSuite can restore it.
+var originalPATH string
+
 // defaultGHStubScript prints an empty pull-request list.
 const defaultGHStubScript = `#!/bin/sh
 printf '[]'
@@ -46,10 +50,12 @@ var _ = BeforeSuite(func() {
 	Expect(
 		os.WriteFile(filepath.Join(defaultGHStubDir, "gh"), []byte(defaultGHStubScript), 0755),
 	).To(Succeed())
-	Expect(os.Setenv("PATH", defaultGHStubDir+":"+os.Getenv("PATH"))).To(Succeed())
+	originalPATH = os.Getenv("PATH")
+	Expect(os.Setenv("PATH", defaultGHStubDir+":"+originalPATH)).To(Succeed())
 })
 
 var _ = AfterSuite(func() {
 	gexec.CleanupBuildArtifacts()
+	Expect(os.Setenv("PATH", originalPATH)).To(Succeed())
 	_ = os.RemoveAll(defaultGHStubDir)
 })

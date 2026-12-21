@@ -158,8 +158,10 @@ func splitNameWithOwner(nameWithOwner string) (owner, repo string, ok bool) {
 
 // openPullRequestsNamingTask returns the open pull requests whose body names
 // taskIdentifier in a `Task: <task_identifier>` line, matched
-// case-insensitively. A blank identifier names nothing, so no GitHub query is
-// made for it.
+// case-insensitively. The leading `\b` keeps a substring such as `MyTask: <id>`
+// from matching, and the trailing `\b` keeps a longer identifier that starts
+// with the same prefix from matching. A blank identifier names nothing, so no
+// GitHub query is made for it.
 func openPullRequestsNamingTask(
 	ctx context.Context,
 	lister OpenPullRequestLister,
@@ -173,7 +175,7 @@ func openPullRequestsNamingTask(
 	if err != nil {
 		return nil, err
 	}
-	pattern := regexp.MustCompile(`(?i)Task:\s*` + regexp.QuoteMeta(identifier) + `\b`)
+	pattern := regexp.MustCompile(`(?i)\bTask:\s*` + regexp.QuoteMeta(identifier) + `\b`)
 	blocking := make([]OpenPullRequest, 0, len(prs))
 	for _, pr := range prs {
 		if pattern.MatchString(pr.Body) {

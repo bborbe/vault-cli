@@ -199,6 +199,30 @@ var _ = Describe("CompleteOperation", func() {
 			})
 		})
 
+		Context("the pull request body has a prefixed or longer Task token", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{
+					{
+						Owner:  "bborbe",
+						Repo:   "vault-cli",
+						Number: 449,
+						Body:   "MyTask: " + taskID,
+					},
+					{
+						Owner:  "bborbe",
+						Repo:   "vault-cli",
+						Number: 450,
+						Body:   "Task: " + taskID + "x",
+					},
+				}, nil)
+			})
+
+			It("does not match a substring or a longer identifier and completes", func() {
+				Expect(err).To(BeNil())
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			})
+		})
+
 		Context("the pull request was merged or closed", func() {
 			BeforeEach(func() {
 				mockOpenPullRequestLister.ListOpenPullRequestsReturns(nil, nil)

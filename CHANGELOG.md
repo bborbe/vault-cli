@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.225.0
 
 - feat: **`task complete`, the task abort path (`task set <task> status aborted`) and `task update` refuse while an open `bborbe/*` pull request names the task in its `Task:` line.** The gate lives in `pkg/ops` — the `complete` operation, the task `status` write for `completed`/`aborted`, and the checkbox-progress completion — and lists open `bborbe/*` pull requests with `gh search prs` (paginated to 1000); matching is case-insensitive, every blocking pull request is named as `owner/repo#N`, and an unreachable GitHub refuses with a plain `GitHub unreachable` message rather than passing silently. `--force` does not bypass the gate.
 

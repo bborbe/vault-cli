@@ -17,21 +17,27 @@ import (
 
 var _ = Describe("UpdateOperation", func() {
 	var (
-		ctx             context.Context
-		err             error
-		updateOp        ops.UpdateOperation
-		mockTaskStorage *mocks.TaskStorage
-		mockGoalStorage *mocks.GoalStorage
-		vaultPath       string
-		taskName        string
-		task            *domain.Task
+		ctx                       context.Context
+		err                       error
+		updateOp                  ops.UpdateOperation
+		mockTaskStorage           *mocks.TaskStorage
+		mockGoalStorage           *mocks.GoalStorage
+		mockOpenPullRequestLister *mocks.OpenPullRequestLister
+		vaultPath                 string
+		taskName                  string
+		task                      *domain.Task
 	)
 
 	BeforeEach(func() {
 		ctx = context.Background()
 		mockTaskStorage = &mocks.TaskStorage{}
 		mockGoalStorage = &mocks.GoalStorage{}
-		updateOp = ops.NewUpdateOperation(mockTaskStorage, mockGoalStorage)
+		mockOpenPullRequestLister = &mocks.OpenPullRequestLister{}
+		updateOp = ops.NewUpdateOperation(
+			mockTaskStorage,
+			mockGoalStorage,
+			mockOpenPullRequestLister,
+		)
 		vaultPath = "/path/to/vault"
 		taskName = "my-task"
 
@@ -56,6 +62,69 @@ status: todo
 
 	JustBeforeEach(func() {
 		_, err = updateOp.Execute(ctx, vaultPath, taskName, "test-vault")
+	})
+
+	Context("open pull request gate", func() {
+		const taskID = "6f989ef4-9254-49b0-aeec-4d105a13c9e3"
+
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "in_progress", "task_identifier": taskID},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(`---
+status: in_progress
+---
+
+# My Task
+
+- [x] First item
+- [x] Second item
+`),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		Context("an open pull request names the task", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("refuses naming the pull request and writes nothing", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+				Expect(task.Status()).To(Equal(domain.TaskStatusInProgress))
+			})
+		})
+
+		Context("the pull request was merged or closed", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns(nil, nil)
+			})
+
+			It("completes the task", func() {
+				Expect(err).To(BeNil())
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+				Expect(task.Status()).To(Equal(domain.TaskStatusCompleted))
+			})
+		})
+
+		Context("GitHub is unreachable", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns(nil, ErrTest)
+			})
+
+			It("refuses with a plain GitHub-unreachable message and writes nothing", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("GitHub unreachable"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
 	})
 
 	Context("success", func() {

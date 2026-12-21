@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/bborbe/errors"
+
+	"github.com/bborbe/vault-cli/pkg/domain"
 )
 
 const (
@@ -220,4 +222,35 @@ func openPullRequestKeys(blocking []OpenPullRequest) []string {
 		keys = append(keys, pr.Key())
 	}
 	return keys
+}
+
+// openPullRequestBlock returns the refusal result for a task close, or
+// (MutationResult{}, false, nil) when the close may proceed. action is the
+// refusal verb phrase, e.g. "refusing to complete". GitHub being unreachable is
+// also a refusal — the gate never silently passes.
+func openPullRequestBlock(
+	ctx context.Context,
+	lister OpenPullRequestLister,
+	task *domain.Task,
+	action string,
+) (MutationResult, bool, error) {
+	blocking, err := openPullRequestsNamingTask(ctx, lister, task.TaskIdentifier())
+	if err != nil {
+		lookupErr := openPullRequestLookupError(ctx, task.Name, err)
+		return MutationResult{
+			Success: false,
+			Reason:  "github_unreachable",
+			Error:   lookupErr.Error(),
+		}, true, lookupErr
+	}
+	if len(blocking) == 0 {
+		return MutationResult{}, false, nil
+	}
+	refusalErr := openPullRequestRefusalError(ctx, action, task.Name, blocking)
+	return MutationResult{
+		Success:              false,
+		Reason:               "open_pull_requests",
+		Error:                refusalErr.Error(),
+		BlockingPullRequests: openPullRequestKeys(blocking),
+	}, true, refusalErr
 }

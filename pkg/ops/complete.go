@@ -341,29 +341,7 @@ func (c *completeOperation) checkOpenPullRequests(
 	ctx context.Context,
 	task *domain.Task,
 ) (MutationResult, bool, error) {
-	blocking, err := openPullRequestsNamingTask(
-		ctx,
-		c.openPullRequestLister,
-		task.TaskIdentifier(),
-	)
-	if err != nil {
-		lookupErr := openPullRequestLookupError(ctx, task.Name, err)
-		return MutationResult{
-			Success: false,
-			Reason:  "github_unreachable",
-			Error:   lookupErr.Error(),
-		}, true, lookupErr
-	}
-	if len(blocking) == 0 {
-		return MutationResult{}, false, nil
-	}
-	refusalErr := openPullRequestRefusalError(ctx, "refusing to complete", task.Name, blocking)
-	return MutationResult{
-		Success:              false,
-		Reason:               "open_pull_requests",
-		Error:                refusalErr.Error(),
-		BlockingPullRequests: openPullRequestKeys(blocking),
-	}, true, refusalErr
+	return openPullRequestBlock(ctx, c.openPullRequestLister, task, "refusing to complete")
 }
 
 // handleRecurringTask handles completion of a recurring task.

@@ -30,16 +30,19 @@ type UpdateOperation interface {
 func NewUpdateOperation(
 	taskStorage storage.TaskStorage,
 	goalStorage storage.GoalStorage,
+	openPullRequestLister OpenPullRequestLister,
 ) UpdateOperation {
 	return &updateOperation{
-		taskStorage: taskStorage,
-		goalStorage: goalStorage,
+		taskStorage:           taskStorage,
+		goalStorage:           goalStorage,
+		openPullRequestLister: openPullRequestLister,
 	}
 }
 
 type updateOperation struct {
-	taskStorage storage.TaskStorage
-	goalStorage storage.GoalStorage
+	taskStorage           storage.TaskStorage
+	goalStorage           storage.GoalStorage
+	openPullRequestLister OpenPullRequestLister
 }
 
 // Execute syncs checkbox progress from the task content.
@@ -76,6 +79,16 @@ func (u *updateOperation) Execute(
 
 	completed, total := u.countCompleted(checkboxes)
 	target, keepStatus := flagAdjustedTarget(task, u.statusFromProgress(completed, total))
+	// Open-pull-request gate: a task cannot close while an open bborbe/*
+	// pull request names it in its `Task:` line. Nothing is written on a
+	// refusal, so the task file stays byte-identical.
+	if !keepStatus && target == domain.TaskStatusCompleted {
+		if result, shouldBlock, blockErr := openPullRequestBlock(
+			ctx, u.openPullRequestLister, task, "refusing to update",
+		); shouldBlock {
+			return result, blockErr
+		}
+	}
 	if !keepStatus {
 		if err := task.SetStatus(target); err != nil {
 			return MutationResult{

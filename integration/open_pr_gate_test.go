@@ -179,6 +179,35 @@ var _ = Describe("vault-cli task close open-pull-request gate", func() {
 		})
 	})
 
+	Context("task update would complete the task", func() {
+		BeforeEach(func() {
+			cleanup()
+			vaultPath, configPath, cleanup = createTempVault(map[string]string{
+				"my-task": "---\nstatus: in_progress\ntask_identifier: " + taskID +
+					"\n---\n# My Task\n\n- [x] done\n",
+			})
+		})
+
+		It("refuses while an open pull request names the task", func() {
+			session := run(openPR, "", "task", "update", "my-task")
+			Eventually(session, 10*time.Second).Should(gexec.Exit(1))
+			Expect(string(session.Err.Contents())).To(ContainSubstring("bborbe/vault-cli#12"))
+
+			content, err := os.ReadFile(filepath.Join(vaultPath, "Tasks", "my-task.md"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(content)).To(ContainSubstring("status: in_progress"))
+		})
+
+		It("completes once the pull request is merged or closed", func() {
+			session := run("[]", "", "task", "update", "my-task")
+			Eventually(session, 10*time.Second).Should(gexec.Exit(0))
+
+			content, err := os.ReadFile(filepath.Join(vaultPath, "Tasks", "my-task.md"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(content)).To(ContainSubstring("status: completed"))
+		})
+	})
+
 	Context("the task has no task_identifier", func() {
 		BeforeEach(func() {
 			cleanup()

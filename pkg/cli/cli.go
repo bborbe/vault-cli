@@ -443,7 +443,11 @@ func createUpdateCommand(
 					storageConfig := storage.NewConfigFromVault(vault)
 					taskStore := storage.NewTaskStorage(storageConfig)
 					goalStore := storage.NewGoalStorage(storageConfig)
-					updateOp := ops.NewUpdateOperation(taskStore, goalStore)
+					updateOp := ops.NewUpdateOperation(
+						taskStore,
+						goalStore,
+						ops.NewOpenPullRequestLister(),
+					)
 					result, err := updateOp.Execute(ctx, vault.Path, taskName, vault.Name)
 					if err != nil {
 						return result, err

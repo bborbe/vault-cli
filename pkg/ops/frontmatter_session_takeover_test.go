@@ -53,6 +53,7 @@ var _ = Describe("FrontmatterSetOperation session take-over", func() {
 			ops.NewEscalationPublisher("", "", &mocks.NotificationSenderFactory{}),
 			"personal",
 			"25 Tasks",
+			&mocks.OpenPullRequestLister{},
 		)
 
 		seedTask(map[string]any{"status": "in_progress"})

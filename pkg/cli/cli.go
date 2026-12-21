@@ -315,6 +315,7 @@ func createCompleteCommand(
 						currentDateTime,
 						interactionCounter,
 						goalCompleteOp,
+						ops.NewOpenPullRequestLister(),
 					)
 					result, err := completeOp.Execute(ctx, vault.Path, taskName, vault.Name, force, reason, gateSuccessor)
 					if err != nil {
@@ -442,7 +443,11 @@ func createUpdateCommand(
 					storageConfig := storage.NewConfigFromVault(vault)
 					taskStore := storage.NewTaskStorage(storageConfig)
 					goalStore := storage.NewGoalStorage(storageConfig)
-					updateOp := ops.NewUpdateOperation(taskStore, goalStore)
+					updateOp := ops.NewUpdateOperation(
+						taskStore,
+						goalStore,
+						ops.NewOpenPullRequestLister(),
+					)
 					result, err := updateOp.Execute(ctx, vault.Path, taskName, vault.Name)
 					if err != nil {
 						return result, err
@@ -2986,6 +2991,7 @@ func createTaskSetCommand(
 					publisher,
 					vault.Name,
 					vault.GetTasksDir(),
+					ops.NewOpenPullRequestLister(),
 				)
 				if err := setOp.Execute(ctx, vault.Path, taskName, key, value, reason, gateSuccessor, by, force); err != nil {
 					return err

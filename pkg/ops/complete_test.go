@@ -33,6 +33,7 @@ var _ = Describe("CompleteOperation", func() {
 		mockDailyNoteStorage      *mocks.DailyNoteStorage
 		mockInteractionCounter    *mocks.InteractionCounter
 		mockGoalCompleteOperation *mocks.GoalCompleteOperation
+		mockOpenPullRequestLister *mocks.OpenPullRequestLister
 		vaultPath                 string
 		taskName                  string
 		task                      *domain.Task
@@ -52,6 +53,7 @@ var _ = Describe("CompleteOperation", func() {
 			ops.MutationResult{Success: true, Name: "Test Goal"},
 			nil,
 		)
+		mockOpenPullRequestLister = &mocks.OpenPullRequestLister{}
 		currentDateTime := libtime.NewCurrentDateTime()
 		currentDateTime.SetNow(libtimetest.ParseDateTime("2026-03-03T12:00:00Z"))
 		completeOp = ops.NewCompleteOperation(
@@ -60,6 +62,7 @@ var _ = Describe("CompleteOperation", func() {
 			currentDateTime,
 			mockInteractionCounter,
 			mockGoalCompleteOperation,
+			mockOpenPullRequestLister,
 		)
 		vaultPath = "/path/to/vault"
 		taskName = "my-task"
@@ -115,6 +118,216 @@ var _ = Describe("CompleteOperation", func() {
 			actualCtx, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
 			Expect(actualCtx).To(Equal(ctx))
 			Expect(writtenTask.Name).To(Equal(taskName))
+		})
+	})
+
+	Context("open pull request gate", func() {
+		const taskID = "6f989ef4-9254-49b0-aeec-4d105a13c9e3"
+
+		BeforeEach(func() {
+			task = domain.NewTask(
+				map[string]any{"status": "in_progress", "task_identifier": taskID},
+				domain.FileMetadata{Name: taskName},
+				domain.Content(""),
+			)
+			mockTaskStorage.FindTaskByNameReturns(task, nil)
+		})
+
+		Context("an open pull request names the task", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("refuses completion naming the pull request", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(result.Success).To(BeFalse())
+				Expect(result.Reason).To(Equal("open_pull_requests"))
+				Expect(result.BlockingPullRequests).To(Equal([]string{"bborbe/vault-cli#449"}))
+			})
+
+			It("does not write the task", func() {
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+				Expect(task.Status()).To(Equal(domain.TaskStatusInProgress))
+			})
+		})
+
+		Context("an open pull request names the task and force is set", func() {
+			BeforeEach(func() {
+				force = true
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("still refuses completion", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
+		Context("an open pull request names the task and a gating box is open", func() {
+			BeforeEach(func() {
+				task = domain.NewTask(
+					map[string]any{"status": "in_progress", "task_identifier": taskID},
+					domain.FileMetadata{Name: taskName},
+					domain.Content("# Success Criteria\n- [ ] open\n"),
+				)
+				mockTaskStorage.FindTaskByNameReturns(task, nil)
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("refuses naming the pull request rather than the incomplete subtask", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(result.Reason).To(Equal("open_pull_requests"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
+		Context("the pull request body has a prefixed or longer Task token", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{
+					{
+						Owner:  "bborbe",
+						Repo:   "vault-cli",
+						Number: 449,
+						Body:   "MyTask: " + taskID,
+					},
+					{
+						Owner:  "bborbe",
+						Repo:   "vault-cli",
+						Number: 450,
+						Body:   "Task: " + taskID + "x",
+					},
+				}, nil)
+			})
+
+			It("does not match a substring or a longer identifier and completes", func() {
+				Expect(err).To(BeNil())
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			})
+		})
+
+		Context("the pull request was merged or closed", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns(nil, nil)
+			})
+
+			It("completes the task", func() {
+				Expect(err).To(BeNil())
+				Expect(result.Success).To(BeTrue())
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+				Expect(task.Status()).To(Equal(domain.TaskStatusCompleted))
+			})
+		})
+
+		Context("an open pull request names another task", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: 11111111-1111-4111-8111-111111111111",
+				}}, nil)
+			})
+
+			It("completes the task", func() {
+				Expect(err).To(BeNil())
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			})
+		})
+
+		Context("the pull request names the task in uppercase", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + strings.ToUpper(taskID),
+				}}, nil)
+			})
+
+			It("matches case-insensitively and refuses naming the pull request", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
+		Context("the task identifier is uppercase and the pull request is lowercase", func() {
+			BeforeEach(func() {
+				task = domain.NewTask(
+					map[string]any{
+						"status":          "in_progress",
+						"task_identifier": strings.ToUpper(taskID),
+					},
+					domain.FileMetadata{Name: taskName},
+					domain.Content(""),
+				)
+				mockTaskStorage.FindTaskByNameReturns(task, nil)
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns([]ops.OpenPullRequest{{
+					Owner:  "bborbe",
+					Repo:   "vault-cli",
+					Number: 449,
+					Body:   "Task: " + taskID,
+				}}, nil)
+			})
+
+			It("matches case-insensitively and refuses naming the pull request", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("bborbe/vault-cli#449"))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+			})
+		})
+
+		Context("GitHub is unreachable", func() {
+			BeforeEach(func() {
+				mockOpenPullRequestLister.ListOpenPullRequestsReturns(nil, ErrTest)
+			})
+
+			It("refuses with a plain GitHub-unreachable message", func() {
+				Expect(err).NotTo(BeNil())
+				Expect(err.Error()).To(ContainSubstring("GitHub unreachable"))
+				Expect(result.Success).To(BeFalse())
+				Expect(result.Reason).To(Equal("github_unreachable"))
+			})
+
+			It("does not write the task", func() {
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(0))
+				Expect(task.Status()).To(Equal(domain.TaskStatusInProgress))
+			})
+		})
+
+		Context("the task has no task_identifier", func() {
+			BeforeEach(func() {
+				task = domain.NewTask(
+					map[string]any{"status": "in_progress"},
+					domain.FileMetadata{Name: taskName},
+					domain.Content(""),
+				)
+				mockTaskStorage.FindTaskByNameReturns(task, nil)
+			})
+
+			It("skips the GitHub lookup and completes the task", func() {
+				Expect(err).To(BeNil())
+				Expect(mockOpenPullRequestLister.ListOpenPullRequestsCallCount()).To(Equal(0))
+				Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
+			})
 		})
 	})
 
@@ -1353,6 +1566,7 @@ var _ = Describe("Closure gate: task completion reads its own criteria", func() 
 			currentDateTime,
 			mockInteractionCounter,
 			mockGoalCompleteOperation,
+			&mocks.OpenPullRequestLister{},
 		)
 		taskName = "my-task"
 		mockTaskStorage.WriteTaskReturns(nil)
@@ -1610,6 +1824,7 @@ var _ = Describe("Closure gate: goal_close_exempt is inert", func() {
 			currentDateTime,
 			mockInteractionCounter,
 			mockGoalCompleteOperation,
+			&mocks.OpenPullRequestLister{},
 		)
 	})
 
@@ -1671,6 +1886,7 @@ var _ = Describe("CompleteOperation: terminal task idempotency", func() {
 			currentDateTime,
 			mockInteractionCounter,
 			mockGoalCompleteOperation,
+			&mocks.OpenPullRequestLister{},
 		)
 	})
 

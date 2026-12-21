@@ -53,6 +53,7 @@ var _ = Describe("parent cascade single close path", func() {
 			currentDateTime,
 			mockInteractionCounter,
 			goalOp,
+			&mocks.OpenPullRequestLister{},
 		)
 
 		mockTaskStorage.WriteTaskReturns(nil)

@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.225.1
 
 - fix: commands, agents and scenario helpers name `~/code` and `~/vaults`, where the repos and vaults now live
 

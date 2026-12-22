@@ -277,7 +277,11 @@ func writeTaskCloseOutFieldsIfCloseOut(
 //
 // Three outcomes, mirroring the field contract:
 //   - truthy: flag_set_by is the actor and flag_set_at is the injected instant,
-//     written as a bare time.Time so yaml.v3 renders it unquoted. A blank actor
+//     written as a bare time.Time so yaml.v3 renders it unquoted. An operator
+//     actor (see operatorFlagAdmits) also gets running: true, because the
+//     operator's flag says the row should run; no other actor touches running,
+//     and neither does removing the flag. A completed or aborted page never gets
+//     running (see isFinishedStatus); a hold page does. A blank actor
 //     is refused here, before any mutation, because flag_set_by: "" is worse
 //     than no record at all.
 //   - falsy: flag_set_by and flag_set_at are deleted. The flag key itself is
@@ -305,11 +309,22 @@ func writeFlagProvenance(
 		}
 		frontmatter.Set("flag_set_by", actor)
 		frontmatter.Set("flag_set_at", currentDateTime.Now().Time())
+		if operatorFlagAdmits(true, actor) && !isFinishedStatus(frontmatter.GetString("status")) {
+			frontmatter.Set("running", true)
+		}
 	case "false", "no":
 		frontmatter.Delete("flag_set_by")
 		frontmatter.Delete("flag_set_at")
 	}
 	return nil
+}
+
+// isFinishedStatus reports whether a page's status is completed or aborted,
+// legacy aliases included. Such a page never carries running: it has no live
+// session, so the fleet would reopen it forever.
+func isFinishedStatus(raw string) bool {
+	status, ok := domain.NormalizeTaskStatus(strings.ToLower(strings.TrimSpace(raw)))
+	return ok && (status == domain.TaskStatusCompleted || status == domain.TaskStatusAborted)
 }
 
 // promoteStatusOnFlag promotes a task or goal parked at next, backlog or the

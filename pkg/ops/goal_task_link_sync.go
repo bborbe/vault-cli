@@ -164,6 +164,9 @@ func (o *goalTaskLinkSyncOperation) Execute(
 	result.Scope = scope
 	allChanges := []string{}
 	for _, taskFile := range targets {
+		if err := gtlCheckCancelled(ctx); err != nil {
+			return result, err
+		}
 		changes, err := gtlSyncTask(ctx, taskFile, vaultPath, goalsDir, known, options.DryRun)
 		if err != nil {
 			return result, err
@@ -247,6 +250,9 @@ func gtlGoalTargets(
 	sort.Strings(names)
 	targets := make([]string, 0)
 	for _, stem := range names {
+		if err := gtlCheckCancelled(ctx); err != nil {
+			return nil, "", err
+		}
 		p := filepath.Join(tasksPath, stem+".md")
 		fm, ok, err := gtlReadFrontmatter(ctx, p)
 		if err != nil {
@@ -257,6 +263,15 @@ func gtlGoalTargets(
 		}
 	}
 	return targets, "--goal " + goal, nil
+}
+
+func gtlCheckCancelled(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return errors.Wrap(ctx, ctx.Err(), "context cancelled")
+	default:
+		return nil
+	}
 }
 
 func gtlKnownStems(ctx context.Context, tasksPath string) (map[string]struct{}, error) {
@@ -284,10 +299,15 @@ func gtlExpandUser(raw string) string {
 	return raw
 }
 
-func gtlSplitLines(s string) []string {
+// gtlNormaliseNewlines converts CRLF and bare CR to LF, mirroring the
+// universal-newline read Python's Path.read_text applied before any write.
+func gtlNormaliseNewlines(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
-	s = strings.ReplaceAll(s, "\r", "\n")
-	return strings.Split(s, "\n")
+	return strings.ReplaceAll(s, "\r", "\n")
+}
+
+func gtlSplitLines(s string) []string {
+	return strings.Split(gtlNormaliseNewlines(s), "\n")
 }
 
 func gtlStripQuotes(s string) string {
@@ -628,7 +648,7 @@ func gtlSyncTaskGoal(
 	if err != nil {
 		return nil, errors.Wrapf(ctx, err, "read goal %s", goalFile)
 	}
-	goalText := string(goalBytes)
+	goalText := gtlNormaliseNewlines(string(goalBytes))
 	changes := make([]string, 0, 1)
 	if status == "completed" {
 		tickedText, tickChanges, err := gtlTickTaskGoal(
@@ -685,13 +705,9 @@ func gtlSyncAllBoxes(
 	known map[string]struct{},
 	dryRun bool,
 ) ([]string, error) {
-	statusByStem := make(map[string]string, len(known))
-	for stem := range known {
-		fm, ok, err := gtlReadFrontmatter(ctx, filepath.Join(tasksPath, stem+".md"))
-		if err != nil {
-			return nil, err
-		}
-		statusByStem[stem] = gtlTaskStatus(fm, ok)
+	statusByStem, err := gtlStatusByStem(ctx, tasksPath, known)
+	if err != nil {
+		return nil, err
 	}
 	goalsPath := filepath.Join(vaultPath, goalsDir)
 	entries, err := os.ReadDir(goalsPath)
@@ -702,37 +718,72 @@ func gtlSyncAllBoxes(
 	}
 	changes := make([]string, 0)
 	for _, entry := range entries {
+		if err := gtlCheckCancelled(ctx); err != nil {
+			return nil, err
+		}
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
 			continue
 		}
-		goalFile := filepath.Join(vaultPath, goalsDir, entry.Name())
-		goalBytes, err := os.ReadFile(goalFile)
+		change, err := gtlSyncGoalBoxes(ctx, vaultPath, goalsDir, entry.Name(), statusByStem, known, dryRun)
 		if err != nil {
-			return nil, errors.Wrapf(ctx, err, "read goal %s", goalFile)
+			return nil, err
 		}
-		newText, ticked := gtlTickRows(
-			string(goalBytes),
-			func(s string) bool { return statusByStem[s] == "completed" },
-			known,
-		)
-		if ticked == 0 {
-			continue
-		}
-		suffix := "s"
-		if ticked == 1 {
-			suffix = ""
-		}
-		changes = append(changes, fmt.Sprintf(
-			"  x %s  (%d row%s)",
-			strings.TrimSuffix(entry.Name(), ".md"),
-			ticked,
-			suffix,
-		))
-		if !dryRun {
-			if err := gtlWriteFile(ctx, goalFile, newText); err != nil {
-				return nil, err
-			}
+		if change != "" {
+			changes = append(changes, change)
 		}
 	}
 	return changes, nil
+}
+
+func gtlStatusByStem(
+	ctx context.Context,
+	tasksPath string,
+	known map[string]struct{},
+) (map[string]string, error) {
+	statusByStem := make(map[string]string, len(known))
+	for stem := range known {
+		if err := gtlCheckCancelled(ctx); err != nil {
+			return nil, err
+		}
+		fm, ok, err := gtlReadFrontmatter(ctx, filepath.Join(tasksPath, stem+".md"))
+		if err != nil {
+			return nil, err
+		}
+		statusByStem[stem] = gtlTaskStatus(fm, ok)
+	}
+	return statusByStem, nil
+}
+
+func gtlSyncGoalBoxes(
+	ctx context.Context,
+	vaultPath string,
+	goalsDir string,
+	entryName string,
+	statusByStem map[string]string,
+	known map[string]struct{},
+	dryRun bool,
+) (string, error) {
+	goalFile := filepath.Join(vaultPath, goalsDir, entryName)
+	goalBytes, err := os.ReadFile(goalFile)
+	if err != nil {
+		return "", errors.Wrapf(ctx, err, "read goal %s", goalFile)
+	}
+	newText, ticked := gtlTickRows(
+		gtlNormaliseNewlines(string(goalBytes)),
+		func(s string) bool { return statusByStem[s] == "completed" },
+		known,
+	)
+	if ticked == 0 {
+		return "", nil
+	}
+	if !dryRun {
+		if err := gtlWriteFile(ctx, goalFile, newText); err != nil {
+			return "", err
+		}
+	}
+	suffix := "s"
+	if ticked == 1 {
+		suffix = ""
+	}
+	return fmt.Sprintf("  x %s  (%d row%s)", strings.TrimSuffix(entryName, ".md"), ticked, suffix), nil
 }

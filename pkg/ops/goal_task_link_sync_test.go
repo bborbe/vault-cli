@@ -298,6 +298,39 @@ var _ = Describe("GoalTaskLinkSyncOperation", func() {
 		})
 	})
 
+	Describe("CRLF goal pages", func() {
+		It("ticks a completed row on a CRLF goal page and writes LF, as Python did", func() {
+			vault := newGTLScratchVault("- [ ] [[Done Task]]")
+			crlf := "---\r\nstatus: in_progress\r\n---\r\nTags: [[Goal]]\r\n\r\n---\r\n\r\n# Tasks\r\n\r\n- [ ] [[Done Task]]\r\n"
+			Expect(os.WriteFile(vault.goalFile, []byte(crlf), 0o600)).To(Succeed())
+			_ = vault.addTask("Done Task", "completed")
+			result, err := newGTLTestOperation().Execute(
+				context.Background(),
+				vault.root,
+				ops.GoalTaskLinkSyncOptions{SyncBoxes: true},
+			)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Changes).To(Equal([]string{"  x Repro Goal  (1 row)"}))
+			written, err := os.ReadFile(vault.goalFile)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(written)).NotTo(ContainSubstring("\r"))
+			Expect(string(written)).To(ContainSubstring("- [x] [[Done Task]]"))
+		})
+
+		It("appends a missing row inside the existing # Tasks section on a CRLF goal page", func() {
+			vault := newGTLScratchVault("")
+			crlf := "---\r\nstatus: in_progress\r\n---\r\nTags: [[Goal]]\r\n\r\n---\r\n\r\n# Tasks\r\n\r\n- [ ] [[Existing Task]]\r\n\r\n# Related\r\n\r\n- [[Other]]\r\n"
+			Expect(os.WriteFile(vault.goalFile, []byte(crlf), 0o600)).To(Succeed())
+			_, err := runGTLTask(vault, vault.addTask("New Task", "in_progress"))
+			Expect(err).NotTo(HaveOccurred())
+			written, err := os.ReadFile(vault.goalFile)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(written)).To(Equal(
+				"---\nstatus: in_progress\n---\nTags: [[Goal]]\n\n---\n\n# Tasks\n\n- [ ] [[Existing Task]]\n- [ ] [[New Task]]\n\n# Related\n\n- [[Other]]\n",
+			))
+		})
+	})
+
 	Describe("modes and errors", func() {
 		It("dry-run reports the change and writes nothing", func() {
 			vault := newGTLScratchVault("- [ ] [[Existing Task]]")

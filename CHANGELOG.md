@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.226.0
 
 - feat: `task|goal|topic set <name> flag true --by operator` (or `legacy`) also sets `running: true` in the same write, except on a `completed` or `aborted` page. Other actors, the default `unknown` included, and every way of removing the flag leave `running` untouched.
 - fix: `topic set <name> flag true` works and accepts `--by`; it was refused with a blank actor because the topic command had no `--by` flag.

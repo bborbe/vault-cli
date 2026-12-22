@@ -6396,6 +6396,29 @@ body line
 			Expect(strings.TrimSpace(string(atSession.Out.Contents()))).NotTo(BeEmpty())
 		})
 
+		It("topic set flag --by operator sets the flag and running", func() {
+			_, _, topicFile := createTopicVault(todoFrontmatter)
+
+			session := runEntityCommand("topic", "set", "Alpha", "flag", "true", "--by", "operator")
+			Eventually(session).Should(gexec.Exit(0))
+
+			after := readFile(topicFile)
+			Expect(valueOf(after, "flag")).To(Equal("true"))
+			Expect(valueOf(after, "flag_set_by")).To(Equal("operator"))
+			Expect(valueOf(after, "running")).To(Equal("true"))
+		})
+
+		It("topic set flag without --by records unknown and leaves running unset", func() {
+			_, _, topicFile := createTopicVault(todoFrontmatter)
+
+			session := runEntityCommand("topic", "set", "Alpha", "flag", "true")
+			Eventually(session).Should(gexec.Exit(0))
+
+			after := readFile(topicFile)
+			Expect(valueOf(after, "flag_set_by")).To(Equal("unknown"))
+			Expect(string(after)).NotTo(ContainSubstring("running:"))
+		})
+
 		It("AC1: topic approve --by records the named approver", func() {
 			_, _, topicFile := createTopicVault(todoFrontmatter)
 

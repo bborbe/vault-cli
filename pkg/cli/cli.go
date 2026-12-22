@@ -1172,7 +1172,9 @@ func createEntitySetCommand(
 	if entityType == "goal" {
 		cmd.Flags().StringVar(&reason, "reason", "", "Close-out reason (aborted_reason); required for aborted, optional for completed")
 		cmd.Flags().StringVar(&gateSuccessor, "gate-successor", "", "Where any risk gate moves, or 'none' (gate_successor); required for aborted, optional for completed")
-		cmd.Flags().StringVar(&by, "by", "unknown", "Who is setting the flag; recorded as flag_set_by. Accepted only for the flag key")
+	}
+	if entityType == "goal" || entityType == "topic" {
+		cmd.Flags().StringVar(&by, "by", "unknown", "Who is setting the flag; recorded as flag_set_by. operator or legacy with flag true also sets running: true unless the page is completed or aborted. Accepted only for the flag key")
 	}
 	return cmd
 }
@@ -3023,7 +3025,7 @@ func createTaskSetCommand(
 	}
 	cmd.Flags().StringVar(&reason, "reason", "", "Close-out reason (aborted_reason); required for aborted, optional for completed")
 	cmd.Flags().StringVar(&gateSuccessor, "gate-successor", "", "Where any risk gate moves, or 'none' (gate_successor); required for aborted, optional for completed")
-	cmd.Flags().StringVar(&by, "by", "unknown", "Who is setting the flag; recorded as flag_set_by. Accepted only for the flag key")
+	cmd.Flags().StringVar(&by, "by", "unknown", "Who is setting the flag; recorded as flag_set_by. operator or legacy with flag true also sets running: true unless the page is completed or aborted. Accepted only for the flag key")
 	cmd.Flags().BoolVar(&force, "force", false, "Allow a phase regression (e.g. execution -> todo) on an in-progress task for a deliberate reset")
 	return cmd
 }

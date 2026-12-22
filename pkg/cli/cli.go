@@ -7,6 +7,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -227,6 +228,7 @@ func NewRootCommand(ctx context.Context) *cobra.Command {
 	rootCmd.AddCommand(createWatchCommand(ctx, &configLoader, &vaultName))
 	rootCmd.AddCommand(createRollupCommands(ctx, &configLoader, &vaultName, &outputFormat))
 	rootCmd.AddCommand(createFilenameCommands(ctx, &outputFormat))
+	rootCmd.AddCommand(createSyncTaskLinksCommand(ctx, &configLoader, &vaultName, &outputFormat))
 
 	configCmd := &cobra.Command{
 		Use:   "config",
@@ -3643,6 +3645,10 @@ func Execute() {
 	ctx := context.Background()
 	if err := Run(ctx, os.Args[1:]); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		var coder interface{ ExitCode() int }
+		if stderrors.As(err, &coder) {
+			os.Exit(coder.ExitCode())
+		}
 		os.Exit(1)
 	}
 }

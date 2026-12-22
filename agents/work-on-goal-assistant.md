@@ -55,7 +55,7 @@ Read paths from `vault-cli config list --output json` — each `(default: …)` 
 - `themes_dir`  (default: `21 Themes`)
 - `daily_dir`   (default: `Daily Notes`)
 
-For cross-vault discovery: iterate each entry under `~/Documents/Obsidian/` to find sibling vaults that may contain the goal or related tasks.
+For cross-vault discovery: iterate each entry under `~/vaults/` to find sibling vaults that may contain the goal or related tasks.
 </vault_layout>
 
 <workflow>
@@ -76,7 +76,7 @@ Read goal file:
 - Extract frontmatter: status, themes, tasks (if listed)
 - Extract summary: first paragraph
 - Extract sections: Impact, Success Criteria, Active Tasks
-- Determine "domain" from path or themes (e.g., a goal under `~/Documents/Obsidian/Trading/` is a Trading domain goal)
+- Determine "domain" from path or themes (e.g., a goal under `~/vaults/private-trading/` is a Trading domain goal)
 
 If not found: emit the structured `not_found:` verdict block (literal `not_found:` header on its own line — see `<output_format>` for the exact form) with the searched-source evidence (Jira: hit/miss/skipped, Glob: paths tried, semantic-search: top-3 misses with scores) and a `Suggested goal name:` line derived from the input (or, if input is a Jira key and the Jira lookup returned a summary, from the issue summary; fall back to the raw input string if neither is available). Then STOP — do NOT propose a fix, do NOT call AskUserQuestion, do NOT invoke `Skill: vault-cli:create-goal`. The `not_found` verdict is parsed by the calling slash command (`vault-cli:work-on-goal`) which owns goal creation.
 

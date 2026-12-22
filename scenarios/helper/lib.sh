@@ -36,7 +36,7 @@ PASS_COUNT=0
 FAIL_COUNT=0
 
 build_binary() {
-  local src_dir=${1:-${VAULT_CLI_SRC:-$HOME/Documents/workspaces/vault-cli}}
+  local src_dir=${1:-${VAULT_CLI_SRC:-$HOME/code/vault-cli}}
   echo "→ building $BIN from $src_dir"
   go build -C "$src_dir" -o "$BIN" .
 }
@@ -44,7 +44,7 @@ build_binary() {
 # Populate WORK_DIR with the example vault + a config.yaml whose __VAULT_PATH__
 # placeholder is replaced with the live tempdir. Cleans up at script exit.
 setup_example_vault() {
-  local example_dir=${VAULT_CLI_EXAMPLE:-$HOME/Documents/workspaces/vault-cli/example}
+  local example_dir=${VAULT_CLI_EXAMPLE:-$HOME/code/vault-cli/example}
   WORK_DIR=$(mktemp -d)
   trap 'rm -rf "$WORK_DIR"' EXIT
   # /. trailing-dot copies contents portably across BSD + GNU cp.

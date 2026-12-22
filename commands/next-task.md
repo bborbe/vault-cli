@@ -20,7 +20,7 @@ Two modes:
 vault-cli config list --output json
 ```
 
-Match cwd to a vault entry, then use `tasks_dir`, `goals_dir`, `themes_dir`, `daily_dir` from that entry. For cross-vault discovery, iterate every entry under `~/Documents/Obsidian/`.
+Match cwd to a vault entry, then use `tasks_dir`, `goals_dir`, `themes_dir`, `daily_dir` from that entry. For cross-vault discovery, iterate every entry under `~/vaults/`.
 
 Date anchor:
 ```bash

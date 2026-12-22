@@ -29,12 +29,12 @@ Obsidian vault task management CLI — fast CRUD for markdown files (tasks, goal
 
 ### Choosing a Flow
 
-**Canonical guide: `~/Documents/workspaces/dark-factory/docs/choosing-a-flow.md`** — read it, don't second-guess from memory. It carries the boundary cases, anti-patterns, and "what gets committed" table; this section is a pointer, not a copy.
+**Canonical guide: `~/code/dark-factory/docs/choosing-a-flow.md`** — read it, don't second-guess from memory. It carries the boundary cases, anti-patterns, and "what gets committed" table; this section is a pointer, not a copy.
 
 30-second decision:
 
 1. Is this code that runs in a build / production / CI pipeline? No → **Direct** (edit by hand, no dark-factory). Markdown, config, yaml, agent definitions, operator scripts land here.
-   **Direct still means a feature worktree, never the shared checkout.** This repo has concurrent writers — the maintainer bot, dark-factory, and sibling Claude sessions. Branching in `~/Documents/workspaces/vault-cli` lets another agent's checkout switch HEAD out from under you and discard your uncommitted edits. Observed 2026-08-20: a docs branch cut there collided with an active `fix/session-close-tag-line-links` session and lost local changes. Create the worktree per [[Git Development Guide]] § Worktrees:
+   **Direct still means a feature worktree, never the shared checkout.** This repo has concurrent writers — the maintainer bot, dark-factory, and sibling Claude sessions. Branching in `~/code/vault-cli` lets another agent's checkout switch HEAD out from under you and discard your uncommitted edits. Observed 2026-08-20: a docs branch cut there collided with an active `fix/session-close-tag-line-links` session and lost local changes. Create the worktree per [[Git Development Guide]] § Worktrees:
    ```bash
    git fetch
    git worktree add --no-track ../vault-cli-<name> -b fix/<name> origin/master

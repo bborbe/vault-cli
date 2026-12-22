@@ -9,7 +9,7 @@ Read all vault-cli docs and vault writing guides to build full context. Use this
 
 Use Bash to list docs (Glob does NOT expand `~`):
 ```
-ls ~/Documents/workspaces/vault-cli/docs/*.md
+ls ~/code/vault-cli/docs/*.md
 ```
 
 Read every file listed. These include:
@@ -18,11 +18,11 @@ Read every file listed. These include:
 - `task-writing.md` — canonical task structure, Out-of-Scope convention, scope-check smells
 - `development-patterns.md`, `dod.md`, `releasing-vault-cli.md` — tooling internals
 
-Also Read `~/Documents/workspaces/vault-cli/CLAUDE.md` if present — project-specific instructions.
+Also Read `~/code/vault-cli/CLAUDE.md` if present — project-specific instructions.
 
 ## Step 2: Read vault hierarchy writing guides
 
-Read these from the Personal vault (`~/Documents/Obsidian/Personal/50 Knowledge Base/`) for vault-specific examples:
+Read these from the Personal vault (`~/vaults/private-personal/50 Knowledge Base/`) for vault-specific examples:
 
 - `Vision Writing Guide.md`
 - `Theme Writing Guide.md`
@@ -37,7 +37,7 @@ These provide example-rich context; the vault-cli docs in step 1 are the canonic
 
 Use Bash to list commands (Glob does NOT expand `~`):
 ```
-ls ~/Documents/workspaces/vault-cli/commands/*.md
+ls ~/code/vault-cli/commands/*.md
 ```
 
 These are the available slash commands (audit-goal, verify-task, defer-task, etc.).

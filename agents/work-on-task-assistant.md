@@ -69,7 +69,7 @@ Identify active vault by matching cwd against each `path`. Use these fields — 
 - `objectives_dir`(default: `22 Objectives`)
 - `daily_dir`     (default: `Daily Notes`)
 
-For cross-vault discovery, iterate every entry under `~/Documents/Obsidian/` to find sibling vaults.
+For cross-vault discovery, iterate every entry under `~/vaults/` to find sibling vaults.
 </vault_layout>
 
 <workflow>

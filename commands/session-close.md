@@ -234,7 +234,7 @@ Removal loses nothing and is reversible: the branch's commits are merged and rea
 The Phase 9 line, for a worktree you did **not** remove:
 
 ```
-N. Orphan worktree: ~/Documents/workspaces/<name> (branch <feat>, deleted from remote) — `git worktree remove ~/Documents/workspaces/<name>`
+N. Orphan worktree: ~/code/<name> (branch <feat>, deleted from remote) — `git worktree remove ~/code/<name>`
 ```
 
 ⚠️ **The ordering above is the fix, not a style choice.** Observed 2026-10-18 on `claude-supervisor-receipt`: a session created the worktree itself, merged its branch 36 minutes earlier (`ed056aae`), read `merged, clean` in its own session-close output — and still emitted `approve: git worktree remove`, because the unconditional *"Surface in Phase 9 as outstanding"* instruction stood **above** the removal conditions and was executed first. A rule that permits removal while instructing the listing first produces the ask anyway.
@@ -677,7 +677,7 @@ Always start with a **Session summary** block (from Phase 1 scope), then the ver
 Session worked on:
 - Goals: [Goal Title](obsidian://open?vault=V&file=PATH), [Other Goal](...)
 - Tasks: [Task Title](obsidian://open?vault=V&file=PATH)
-- Repos: ~/Documents/workspaces/sm-octopus, ~/Documents/workspaces/run
+- Repos: ~/code/sm-octopus, ~/code/run
 - Carried forward: [Title](obsidian://open?vault=V&file=PATH) still in_progress — left open by your earlier decision, unchanged
 ```
 
@@ -738,7 +738,7 @@ Phase 8.5's runbook-improvement item is an **advisory entry in this list, never 
 
 1. <repo>: N uncommitted file(s) — <first path>
 2. ~/.claude: untracked <file>
-3. Orphan worktree: ~/Documents/workspaces/<name> (branch <feat>, deleted from remote) — `git worktree remove ~/Documents/workspaces/<name>`
+3. Orphan worktree: ~/code/<name> (branch <feat>, deleted from remote) — `git worktree remove ~/code/<name>`
 4. dark-factory daemon (pid X) — spawned by THIS session, still running in <project>
 5. Link hygiene: [[<new page>]] orphaned — add backlink from [[<hub>]]
 6. Consider /vault-cli:reflect — N knowledge file(s) created, org-level decisions captured

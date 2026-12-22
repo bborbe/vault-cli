@@ -41,7 +41,7 @@ default_vault: personal
 vaults:
   personal:
     name: personal
-    path: ~/Documents/Obsidian/Personal
+    path: ~/vaults/private-personal
     claude_script: ~/bin/cc-private
     worker_launcher: ~/bin/cc-private-deepseek
     manager_launcher: ~/bin/cc-private-claude
@@ -54,7 +54,7 @@ vaults:
       - ".obsidian"
   brogrammers:
     name: brogrammers
-    path: ~/Documents/Obsidian/Brogrammers
+    path: ~/vaults/seibert-brogrammers
     tasks_dir: "40 Tasks"
     daily_dir: "60 Periodic Notes/Daily"
 ```

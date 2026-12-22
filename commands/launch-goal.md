@@ -12,7 +12,7 @@ Frame a goal through interview-driven discovery before drafting the file. Uses f
 - `docs/goal-writing.md` — generic contract (Title sniff test, Summary sniff test, Tasks as business-value milestones, Soak-time DoD anti-pattern, Evidence shape per SC, Adversarial Laziness Test, Scope Check, required sections)
 - `docs/task-writing.md` — subtask hierarchy (linked Tasks → inline Subtasks)
 - Per-vault writing-guide extension (if present in the vault's `knowledge_dir`) — vault-specific examples and conventions
-- `~/Documents/workspaces/dark-factory/docs/rules/spec-writing.md` — source of evidence-shape vocab + Adversarial Laziness Test (borrowed concepts, not the whole framework)
+- `~/code/dark-factory/docs/rules/spec-writing.md` — source of evidence-shape vocab + Adversarial Laziness Test (borrowed concepts, not the whole framework)
 - `[[Goal Closure Checklist]]`, `[[Closure Patterns]]` — referenced from the Definition of Done section
 - `$ARGUMENTS` — optional rough idea; if empty, start Phase 1 from scratch
 </references>

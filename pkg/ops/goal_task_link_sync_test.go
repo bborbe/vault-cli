@@ -298,6 +298,47 @@ var _ = Describe("GoalTaskLinkSyncOperation", func() {
 		})
 	})
 
+	Describe("--goal ticks completed rows and EOF frontmatter", func() {
+		It("ticks a completed task's unticked row on the --goal path", func() {
+			vault := newGTLScratchVault("- [ ] [[Done Task]] — closes SC1")
+			_ = vault.addTask("Done Task", "completed")
+			result, err := newGTLTestOperation().Execute(
+				context.Background(),
+				vault.root,
+				ops.GoalTaskLinkSyncOptions{Goal: gtlTestGoal},
+			)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Changes).To(Equal([]string{"  x Repro Goal  <- Done Task"}))
+			Expect(vault.rows()).To(Equal([]string{"- [x] [[Done Task]] — closes SC1"}))
+		})
+
+		It("still adds no row for a completed task on the --goal path", func() {
+			vault := newGTLScratchVault("- [ ] [[Existing Task]]")
+			_ = vault.addTask("Existing Task", "in_progress")
+			_ = vault.addTask("Done Task", "completed")
+			result, err := newGTLTestOperation().Execute(
+				context.Background(),
+				vault.root,
+				ops.GoalTaskLinkSyncOptions{Goal: gtlTestGoal},
+			)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Changes).To(BeEmpty())
+			Expect(vault.rows()).To(Equal([]string{"- [ ] [[Existing Task]]"}))
+		})
+
+		It("reads frontmatter whose closing --- has no trailing newline", func() {
+			vault := newGTLScratchVault("- [ ] [[Done Task]]")
+			task := filepath.Join(vault.tasks, "Done Task.md")
+			Expect(os.WriteFile(task, []byte(
+				"---\nstatus: completed\ngoals:\n    - '[[Repro Goal]]'\n---",
+			), 0o600)).To(Succeed())
+			result, err := runGTLTask(vault, task)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Changes).To(Equal([]string{"  x Repro Goal  <- Done Task"}))
+			Expect(vault.rows()).To(Equal([]string{"- [x] [[Done Task]]"}))
+		})
+	})
+
 	Describe("CRLF goal pages", func() {
 		It("ticks a completed row on a CRLF goal page and writes LF, as Python did", func() {
 			vault := newGTLScratchVault("- [ ] [[Done Task]]")

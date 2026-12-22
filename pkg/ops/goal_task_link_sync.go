@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -258,7 +259,7 @@ func gtlGoalTargets(
 		if err != nil {
 			return nil, "", err
 		}
-		if gtlTaskDeclares(fm, ok, goal) {
+		if gtlDeclaresGoal(fm, ok, goal) {
 			targets = append(targets, p)
 		}
 	}
@@ -437,12 +438,14 @@ func gtlReadFrontmatter(ctx context.Context, path string) (string, bool, error) 
 	var block strings.Builder
 	for {
 		line, readErr := reader.ReadString('\n')
+		closing := strings.TrimRight(line, "\r\n") == "---" &&
+			(strings.HasSuffix(line, "\n") || readErr == io.EOF)
+		if closing {
+			return strings.TrimSuffix(block.String(), "\n"), true, nil
+		}
 		if readErr != nil {
 			// No closing `---` line: not a frontmatter block.
 			return "", false, nil
-		}
-		if strings.HasSuffix(line, "\n") && strings.TrimRight(line, "\r\n") == "---" {
-			return strings.TrimSuffix(block.String(), "\n"), true, nil
 		}
 		block.WriteString(strings.TrimRight(line, "\r\n"))
 		block.WriteString("\n")
@@ -456,11 +459,11 @@ func gtlTaskStatus(fm string, ok bool) string {
 	return gtlStatusOfFrontmatter(fm)
 }
 
-func gtlTaskDeclares(fm string, ok bool, goal string) bool {
+// gtlDeclaresGoal reports whether the task's frontmatter names goal, at any
+// status. `--goal` needs completed tasks too: writer rule w8 ticks their rows
+// on that path, and gtlSyncTaskGoal adds no row for a terminal task.
+func gtlDeclaresGoal(fm string, ok bool, goal string) bool {
 	if !ok {
-		return false
-	}
-	if _, terminal := gtlTerminalStatuses[gtlStatusOfFrontmatter(fm)]; terminal {
 		return false
 	}
 	for _, link := range gtlParseGoals(fm) {

@@ -82,9 +82,9 @@ type GoalTaskLinkSyncResult struct {
 	Changes       []string `json:"changes"`
 }
 
-//counterfeiter:generate -o ../../mocks/goal-task-link-sync-operation.go --fake-name GoalTaskLinkSyncOperation . GoalTaskLinkSyncOperation
-
 // GoalTaskLinkSyncOperation writes the goal side of the goal<->task relation.
+//
+//counterfeiter:generate -o ../../mocks/goal-task-link-sync-operation.go --fake-name GoalTaskLinkSyncOperation . GoalTaskLinkSyncOperation
 type GoalTaskLinkSyncOperation interface {
 	Execute(
 		ctx context.Context,
@@ -693,9 +693,12 @@ func gtlSyncAllBoxes(
 		}
 		statusByStem[stem] = gtlTaskStatus(fm, ok)
 	}
-	entries, err := os.ReadDir(filepath.Join(vaultPath, goalsDir))
+	goalsPath := filepath.Join(vaultPath, goalsDir)
+	entries, err := os.ReadDir(goalsPath)
 	if err != nil {
-		return nil, errors.Wrapf(ctx, err, "read goals dir")
+		return nil, GoalTaskLinkInputError{
+			Message: fmt.Sprintf("error: goals dir not found: %s", goalsPath),
+		}
 	}
 	changes := make([]string, 0)
 	for _, entry := range entries {

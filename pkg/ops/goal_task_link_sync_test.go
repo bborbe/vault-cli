@@ -199,8 +199,8 @@ var _ = Describe("GoalTaskLinkSyncOperation", func() {
 			vault := newGTLScratchVault(
 				"- [ ] [[Done Task]]\n- [ ] [[Open Task]]\n- [ ] [[Ghost Task]]",
 			)
-			vault.addTask("Done Task", "completed")
-			vault.addTask("Open Task", "in_progress")
+			_ = vault.addTask("Done Task", "completed")
+			_ = vault.addTask("Open Task", "in_progress")
 			result, err := newGTLTestOperation().Execute(
 				context.Background(),
 				vault.root,
@@ -222,8 +222,8 @@ var _ = Describe("GoalTaskLinkSyncOperation", func() {
 				"- [ ] [[Open Task]] — blocked by [[Done Task]]\n" +
 					"- [ ] [[Done Task]] — closes SC1",
 			)
-			vault.addTask("Open Task", "in_progress")
-			vault.addTask("Done Task", "completed")
+			_ = vault.addTask("Open Task", "in_progress")
+			_ = vault.addTask("Done Task", "completed")
 			result, err := newGTLTestOperation().Execute(
 				context.Background(),
 				vault.root,
@@ -241,8 +241,8 @@ var _ = Describe("GoalTaskLinkSyncOperation", func() {
 			vault := newGTLScratchVault(
 				"- [ ] [[Done Task]] — supports [[Open Task]]",
 			)
-			vault.addTask("Done Task", "completed")
-			vault.addTask("Open Task", "in_progress")
+			_ = vault.addTask("Done Task", "completed")
+			_ = vault.addTask("Open Task", "in_progress")
 			result, err := runGTLTask(vault, vault.addTask("Done Task", "completed"))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Changes).To(Equal([]string{"  x Repro Goal  <- Done Task"}))
@@ -251,7 +251,7 @@ var _ = Describe("GoalTaskLinkSyncOperation", func() {
 
 		It("leaves an open leading row unticked on the task hook path too", func() {
 			vault := newGTLScratchVault("- [ ] [[Open Task]] — blocked by [[Done Task]]")
-			vault.addTask("Done Task", "completed")
+			_ = vault.addTask("Done Task", "completed")
 			result, err := runGTLTask(vault, vault.addTask("Open Task", "in_progress"))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.Changes).To(BeEmpty())
@@ -317,8 +317,8 @@ var _ = Describe("GoalTaskLinkSyncOperation", func() {
 
 		It("reconciles one goal with --goal and reports its scope", func() {
 			vault := newGTLScratchVault("- [ ] [[Existing Task]]")
-			vault.addTask("Existing Task", "in_progress")
-			vault.addTask("Missing Task", "in_progress")
+			_ = vault.addTask("Existing Task", "in_progress")
+			_ = vault.addTask("Missing Task", "in_progress")
 			result, err := newGTLTestOperation().Execute(
 				context.Background(),
 				vault.root,

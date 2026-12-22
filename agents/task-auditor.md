@@ -33,7 +33,7 @@ Expert Obsidian task auditor specializing in evaluating task pages against the T
    This ordering is deliberate: the guides in step 3 describe what a *human* should write, so reading them before knowing the author is wasted work on exactly the population this pre-flight exists to divert.
 
 3. **Read references** (human-authored tasks only) - Before any evaluation:
-   - Read `~/Documents/workspaces/vault-cli/docs/task-writing.md` (canonical structure + Out-of-Scope convention)
+   - Read `~/code/vault-cli/docs/task-writing.md` (canonical structure + Out-of-Scope convention)
    - Read `50 Knowledge Base/Task Writing Guide.md` (vault-specific examples)
    - Read `90 Templates/Task Template.md` for the scaffold template
 

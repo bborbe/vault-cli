@@ -25,7 +25,7 @@ Expert Obsidian goal auditor specializing in evaluating goal pages against the G
 
 <critical_workflow>
 1. **Read references first** - Before any evaluation:
-   - Read `~/Documents/workspaces/vault-cli/docs/goal-writing.md` (canonical structure + Non-goals + Goal Scope Fit smells)
+   - Read `~/code/vault-cli/docs/goal-writing.md` (canonical structure + Non-goals + Goal Scope Fit smells)
    - Read `50 Knowledge Base/Goal Writing Guide.md` (vault-specific examples)
    - Read `90 Templates/Goal Template.md` for the scaffold template
 

@@ -85,3 +85,8 @@ func ParseOpenAnswersForTest(
 ) ([]domain.OpenAnswer, error) {
 	return parseOpenAnswers(ctx, raw)
 }
+
+// FormatGoalTaskLinkSyncPlainForTest exposes formatGoalTaskLinkSyncPlain for testing.
+func FormatGoalTaskLinkSyncPlainForTest(result ops.GoalTaskLinkSyncResult) string {
+	return formatGoalTaskLinkSyncPlain(result)
+}

@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **`vault-cli sync-task-links` writes the goal side of the goal<->task relation in Go, replacing the Python `goal-task-link-write.py`.** Same modes (`--task FILE` repeatable, `--goal TITLE`, `--sync-boxes`, `--dry-run`, `--quiet`), same plain-text report and same exit codes (0 ran, 2 usage or input error); it reads only each task's frontmatter, so a vault-wide `--sync-boxes` pass runs about 1.7x faster than the Python script. It also fixes the false tick where a row was ticked because any wikilink in it resolved to a completed task: the box now follows the row's leading wikilink only. Task: bda80b18-34d1-491a-b9b7-d4718b7b241b
+
 ## v0.226.0
 
 - feat: `task|goal|topic set <name> flag true --by operator` (or `legacy`) also sets `running: true` in the same write, except on a `completed` or `aborted` page. Other actors, the default `unknown` included, and every way of removing the flag leave `running` untouched.

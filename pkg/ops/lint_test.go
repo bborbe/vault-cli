@@ -3146,6 +3146,138 @@ var _ = Describe("LintOperation - Status and Date Rules", func() {
 			Expect(countExpiredIssues(second)).To(Equal(1))
 		})
 	})
+
+	Context("INVALID_ASSIGNEE", func() {
+		countInvalidAssigneeIssues := func(issues []ops.LintIssue) int {
+			n := 0
+			for _, i := range issues {
+				if i.IssueType == ops.IssueTypeInvalidAssignee {
+					n++
+				}
+			}
+			return n
+		}
+
+		It("fires on a value ending in ' Manager'", func() {
+			writeSDM(
+				vaultPath,
+				tasksDir,
+				"status: next\npage_type: task\ntask_identifier: 11111111-1111-4111-a111-111111111111\nassignee: Strategy Development Factory MVP Goal Manager\n",
+				"invalid-assignee-manager.md",
+			)
+			issues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", false)
+			Expect(err).To(BeNil())
+			Expect(countInvalidAssigneeIssues(issues)).To(Equal(1))
+			for _, i := range issues {
+				if i.IssueType == ops.IssueTypeInvalidAssignee {
+					Expect(i.Fixable).To(BeFalse())
+					Expect(i.Description).To(ContainSubstring("Strategy Development Factory MVP Goal Manager"))
+					Expect(i.Description).To(ContainSubstring("operator"))
+					Expect(i.Description).To(ContainSubstring("person"))
+					Expect(i.Description).To(ContainSubstring("Kubernetes agent"))
+				}
+			}
+		})
+
+		It("fires on a value containing a wikilink", func() {
+			writeSDM(
+				vaultPath,
+				tasksDir,
+				"status: next\npage_type: task\ntask_identifier: 11111111-1111-4111-a111-111111111111\nassignee: bborbe - '[[Some Page]]'\n",
+				"invalid-assignee-wikilink.md",
+			)
+			issues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", false)
+			Expect(err).To(BeNil())
+			Expect(countInvalidAssigneeIssues(issues)).To(Equal(1))
+		})
+
+		It("fires on a value starting with a symbol", func() {
+			writeSDM(
+				vaultPath,
+				tasksDir,
+				"status: next\npage_type: task\ntask_identifier: 11111111-1111-4111-a111-111111111111\nassignee: \"\u2699 Every Session Has One Observed-State Record\"\n",
+				"invalid-assignee-symbol.md",
+			)
+			issues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", false)
+			Expect(err).To(BeNil())
+			Expect(countInvalidAssigneeIssues(issues)).To(Equal(1))
+		})
+
+		It("fires on a value starting with punctuation", func() {
+			writeSDM(
+				vaultPath,
+				tasksDir,
+				"status: next\npage_type: task\ntask_identifier: 11111111-1111-4111-a111-111111111111\nassignee: \"@someone\"\n",
+				"invalid-assignee-punctuation.md",
+			)
+			issues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", false)
+			Expect(err).To(BeNil())
+			Expect(countInvalidAssigneeIssues(issues)).To(Equal(1))
+		})
+
+		DescribeTable("does not fire on a valid or empty assignee",
+			func(fmBody, name string) {
+				writeSDM(
+					vaultPath,
+					tasksDir,
+					"status: next\npage_type: task\ntask_identifier: 11111111-1111-4111-a111-111111111111\n"+fmBody,
+					name,
+				)
+				issues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", false)
+				Expect(err).To(BeNil())
+				Expect(countInvalidAssigneeIssues(issues)).To(Equal(0))
+			},
+			Entry("missing key", "", "valid-assignee-missing.md"),
+			Entry("empty value", "assignee: \"\"\n", "valid-assignee-empty.md"),
+			Entry("null value", "assignee: null\n", "valid-assignee-null.md"),
+			Entry("operator name", "assignee: bborbe\n", "valid-assignee-operator.md"),
+			Entry("agent name", "assignee: github-releaser-agent\n", "valid-assignee-agent.md"),
+			Entry("person with whitespace", "assignee: Manuel Lorenz\n", "valid-assignee-person.md"),
+			Entry("non-ASCII first letter", "assignee: \u00c4nne\n", "valid-assignee-unicode.md"),
+		)
+
+		It("is task-scoped: PageTypeGoal reports nothing", func() {
+			writeSDM(
+				vaultPath,
+				tasksDir,
+				"status: next\npage_type: task\ntask_identifier: 11111111-1111-4111-a111-111111111111\nassignee: Strategy Development Factory MVP Goal Manager\n",
+				"invalid-assignee-scoped.md",
+			)
+			goalIssues, err := lintOp.Execute(ctx, ops.PageTypeGoal, vaultPath, tasksDir, "", false)
+			Expect(err).To(BeNil())
+			Expect(countInvalidAssigneeIssues(goalIssues)).To(Equal(0))
+
+			taskIssues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", false)
+			Expect(err).To(BeNil())
+			Expect(countInvalidAssigneeIssues(taskIssues)).To(Equal(1))
+		})
+
+		It("fires regardless of status", func() {
+			writeSDM(
+				vaultPath,
+				tasksDir,
+				"status: completed\npage_type: task\ntask_identifier: 11111111-1111-4111-a111-111111111111\nassignee: Some Goal Manager\n",
+				"invalid-assignee-completed.md",
+			)
+			issues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", false)
+			Expect(err).To(BeNil())
+			Expect(countInvalidAssigneeIssues(issues)).To(Equal(1))
+		})
+
+		It("stays non-fixable and leaves the file byte-identical", func() {
+			original := "---\nstatus: next\npage_type: task\ntask_identifier: 11111111-1111-4111-a111-111111111111\nassignee: Some Goal Manager\n---\n# Test\n"
+			taskPath := filepath.Join(vaultPath, tasksDir, "invalid-assignee-no-fix.md")
+			Expect(os.WriteFile(taskPath, []byte(original), 0600)).To(Succeed())
+
+			issues, err := lintOp.Execute(ctx, ops.PageTypeTask, vaultPath, tasksDir, "", true)
+			Expect(err).To(BeNil())
+			Expect(countInvalidAssigneeIssues(issues)).To(Equal(1))
+
+			content, err := os.ReadFile(taskPath) //#nosec G304 -- test file
+			Expect(err).To(BeNil())
+			Expect(string(content)).To(Equal(original))
+		})
+	})
 })
 
 var _ = Describe("LintOperation - Page Type Scoping", func() {

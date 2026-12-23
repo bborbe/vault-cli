@@ -1,7 +1,8 @@
 ---
-spec: ["074-archive-cleanup"]
-status: draft
+status: approved
+spec: [074-archive-cleanup]
 created: "2026-12-23T22:45:00Z"
+queued: "2026-12-23T21:41:55Z"
 ---
 
 # Add the per-vault archive setting and the `archive cleanup` command skeleton
@@ -163,7 +164,7 @@ Note on paths: the repo runs with `workflow: worktree`, so `.git` is masked in t
       - plain, real run: one line per skipped page `skipped <name>: <reason>`, then the summary line `moved=<n> pushes=<n> attempts=<n> elapsed=<s>s` (elapsed with one decimal, e.g. `elapsed=1.2s`).
       Keep formatting in `pkg/cli`; `pkg/ops` must not print to stdout.
    f. Exit codes: disabled and dry run return `nil` (exit 0). A real run with `len(result.Skipped) > 0` returns `exitCodeError{code: 1, err: errors.Errorf(ctx, "archive cleanup skipped %d page(s)", len(result.Skipped))}` (reuse the existing `exitCodeError` type in `pkg/cli/goal_task_link_sync.go`) after printing the result. A real run with no skipped pages returns `nil`.
-   g. The `cleanup` command `Long` help must describe the flags, the archive layout `<tasks_dir>/archive/YYYY/MM/DD/<name>.md`, that a disabled vault does nothing, and reference `docs/archive.md`. Do not write the literal string `enabled: true` in the help text (prompt 5 adds the precondition sentence).
+   g. The `cleanup` command `Long` help must describe the flags, the archive layout `<tasks_dir>/archive/YYYY/MM/DD/<name>.md`, that a disabled vault does nothing, and name `docs/archive.md` as the layout reference (prompt 5 creates that file; do not create it here). Do not write the literal string `enabled: true` in the help text (prompt 5 adds the precondition sentence).
 
 5. **CLI tests — `pkg/cli/archive_test.go`** (every `Describe`/`Context`/`It` name contains `Archive`):
    - Vault with no `archive` block: `cli.Run(ctx, []string{"--config", configPath, "archive", "cleanup", "--vault", "test"})` returns nil (exit 0), captured stdout is exactly `archive: disabled\n`; with `--output json` stdout contains `"enabled": false` and the call returns nil. Use a temp vault that is a real git repository with one commit; assert `git status --porcelain` is empty and the commit count (`git log --oneline`) is unchanged after the command.

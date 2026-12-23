@@ -1,7 +1,8 @@
 ---
-spec: ["074-archive-cleanup"]
-status: draft
+status: approved
+spec: [074-archive-cleanup]
 created: "2026-12-23T22:45:00Z"
+queued: "2026-12-23T21:41:55Z"
 ---
 
 # Make task listing and goal task link sync archive-aware
@@ -37,13 +38,10 @@ Read these files before implementing:
 - `/home/node/.claude/plugins/marketplaces/coding/docs/go-doc-best-practices.md` — GoDoc on exported types and methods.
 - `/home/node/.claude/plugins/marketplaces/coding/docs/go-testing-guide.md` — Ginkgo v2 / Gomega conventions.
 
-`workflow: worktree` masks `.git` in the container, so every `make` call in `<verification>` needs `ROOTDIR=/workspace`; never run `git` in `<verification>`.
+`workflow: worktree` masks `.git` in the container, so every `make` call in this prompt needs `ROOTDIR=/workspace`; never run `git` in `<verification>`.
 </context>
 
 <requirements>
-<!-- OPEN QUESTION: archived pages are terminal (`completed`/`aborted`), while the default list status filter keeps only next/todo/in_progress. Resolved: with `--archived`, the default status filter is NOT applied (all archived pages list); explicit `--status`, `--assignee` and `--goal` filters still apply. -->
-<!-- OPEN QUESTION: the JSON archive path field name and form. Resolved: `archive_path` (string, `omitempty`), vault-relative with forward slashes, e.g. `25 Tasks/archive/2026/12/15/Name.md`. -->
-
 1. **Storage — archived page listing**:
    a. Add to the `PageStorage` interface in `pkg/storage/storage.go`:
       ```go
@@ -54,7 +52,7 @@ Read these files before implementing:
       ```
    b. Implement `ListArchivedPages` on `pageStorage` in `pkg/storage/page.go`: walk `filepath.Join(vaultPath, pagesDir, "archive")` recursively with `filepath.WalkDir`; for each regular `*.md` file read it with `readPageFromPath(ctx, filePath, strings.TrimSuffix(d.Name(), ".md"), vaultPath)`; skip unreadable/unparseable pages with the same warn/skip cap behaviour as `ListPages` (reuse `truncateCause` and `maxUnreadablePageWarnings`); return an empty slice and nil error when the archive directory does not exist; honour context cancellation. Do NOT change `ListPages` (it remains top-level only, so the default list excludes archived pages).
    c. Implement `ListArchivedPages` on `pageIndex` in `pkg/index/index.go` so `PageIndex` still satisfies `storage.PageStorage`: delegate to a fresh storage reader, e.g. `return storage.NewPageStorage(nil).ListArchivedPages(ctx, vaultPath, pagesDir)`. Do not add archive pages to the in-memory index.
-   d. Regenerate counterfeiter mocks (`make generate`, or `go generate -mod=mod ./...`); `mocks/page-storage.go` gains the new method.
+   d. Regenerate counterfeiter mocks (`ROOTDIR=/workspace make generate`, or `go generate -mod=mod ./...`); `mocks/page-storage.go` gains the new method.
 
 2. **List operation — `pkg/ops/list.go`**:
    a. Add to `TaskListItem`:
@@ -81,7 +79,7 @@ Read these files before implementing:
       - `pkg/cli/cli.go` `createTaskListCommand` passes the new `--archived` flag value.
       - `pkg/cli/cli.go` `createGenericListCommand` passes `false`.
       - `pkg/ops/list_test.go`, `pkg/ops/list_standdown_test.go`, `pkg/ops/list_stopped_test.go`, `pkg/index/equivalence_test.go` pass `false` (use `grep -rn 'ListOperation\|listOp.Execute\|NewListOperation' pkg` to find all).
-   f. Regenerate `mocks/list-operation.go` (`make generate`).
+   f. Regenerate `mocks/list-operation.go` (`ROOTDIR=/workspace make generate`).
 
 3. **CLI `task list` — `pkg/cli/cli.go`**:
    a. Add a `--archived` bool flag (default false) to `createTaskListCommand` with help text explaining it lists archived task pages under `<tasks_dir>/archive` instead of live tasks. Pass it to `listOp.Execute`.
@@ -101,6 +99,7 @@ Read these files before implementing:
    a. `pkg/ops/list_archived_test.go` (or a new `Describe` in `pkg/ops/list_test.go`): with `mocks.PageStorage`, set `ListPagesReturns` to a live page and `ListArchivedPagesReturns` to an archived `completed` page; assert `Execute(..., archived=false)` calls `ListPages` and returns only the live page; `Execute(..., archived=true)` calls `ListArchivedPages`, includes the completed archived page without `--all`, and sets `ArchivePath` to the vault-relative slash path (`Tasks/archive/2026/12/15/Name.md`).
    b. `pkg/ops/goal_task_link_sync_test.go` — add a `Describe` for archive: temp vault with `25 Tasks/archive/2026/12/15/Archived Task.md` (frontmatter `status: completed`, `goals: ['[[G]]']`) and `24 Goals/G.md` containing `# Tasks` with `- [ ] [[Archived Task]]`. Run `--sync-boxes`: assert the goal row becomes `- [x] [[Archived Task]]` and `result.TasksExamined` includes the archived task. Run `--goal G`: assert `result.TasksExamined` counts the archived task as a target (at least 1, and the change names the archived task or its row). Use the existing sync test fixture style (`os.MkdirTemp`, `GoalTaskLinkSyncOptions`).
    c. `pkg/cli/task_list_archived_test.go`: temp vault (config file with `tasks_dir: Tasks`) containing one live page `Tasks/Live.md` (`status: next`) and one archived page `Tasks/archive/2026/12/15/Archived.md` (`status: completed`). Run `cli.Run` with `task list --vault test`: captured stdout lists only `Live` and not `Archived`. Run `task list --archived --vault test`: captured stdout lists `Archived` with the same row format (`[completed] Archived`) and not `Live`. Run `task list --archived --output json --vault test`: parse the JSON array and assert the archived item's `archive_path` equals `Tasks/archive/2026/12/15/Archived.md`. Use the `captureStdout` pattern from `pkg/cli/config_test.go`.
+   d. `pkg/storage/page_archived_test.go` (storage level, every name contains `Archive`): `ListArchivedPages` on a vault with no `archive` folder returns an empty slice and nil error; a vault with two archived pages returns both with their stems as names; an unreadable/malformed archived page is skipped with a warning without failing the call; a cancelled context returns the context error; `ListPages` on the same vault still returns only the live top-level pages. Also assert in `pkg/index` that `var _ storage.PageStorage = (*index.PageIndex)(nil)` (compile-time check) and that the `pageIndex` implementation's `ListArchivedPages` returns the archived page.
 
 6. **Self-check before finishing**: re-run `<verification>` and confirm it passes; walk requirements 1–5 against the changed files; confirm `-ginkgo.focus=Archive` lists every new case and the existing `pkg/ops` list/sync tests still pass.
 </requirements>
@@ -111,7 +110,7 @@ Read these files before implementing:
 - Goal task link sync keeps its existing live-folder behaviour and rules (w1–w8); archived tasks are added to the examined set and resolved to their real paths.
 - Only `archive cleanup` commits and pushes; every other vault-cli command keeps writing the working tree and leaving the commit to the vault's sync.
 - Do NOT change `ListPages` (top-level only) or the archive path shape `<tasks_dir>/archive/YYYY/MM/DD/<name>.md`.
-- Every new exported type and method carries GoDoc. Use `github.com/bborbe/errors` (`errors.Wrap`, `errors.Errorf`), never `fmt.Errorf`.
+- Every new exported type and method carries GoDoc. Use `github.com/bborbe/errors` (`errors.Wrapf(ctx, err, ...)`, `errors.Errorf(ctx, ...)`), never `fmt.Errorf`.
 - Do NOT commit — dark-factory handles git.
 - Existing tests must still pass.
 - Do NOT use `git` commands in `<verification>` — `.git` is masked under `workflow: worktree`.
@@ -120,7 +119,7 @@ Read these files before implementing:
 <verification>
 ```bash
 ROOTDIR=/workspace make precommit
-go test -mod=mod ./pkg/ops ./pkg/storage -run TestSuite -ginkgo.focus=Archive -ginkgo.v
-go test -mod=mod ./pkg/cli -run TestSuite -ginkgo.focus=Archive -ginkgo.v
+go test -mod=mod ./pkg/ops ./pkg/storage -run TestSuite -ginkgo.focus=Archive -ginkgo.fail-on-empty -ginkgo.v
+go test -mod=mod ./pkg/cli -run TestSuite -ginkgo.focus=Archive -ginkgo.fail-on-empty -ginkgo.v
 ```
 </verification>

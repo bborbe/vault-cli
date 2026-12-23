@@ -1,7 +1,8 @@
 ---
-spec: ["074-archive-cleanup"]
-status: draft
+status: approved
+spec: [074-archive-cleanup]
 created: "2026-12-23T22:45:00Z"
+queued: "2026-12-23T21:41:55Z"
 ---
 
 # Implement archive eligibility, batched guarded commits and retry handling
@@ -45,15 +46,11 @@ Read these existing files before implementing:
 </context>
 
 <requirements>
-<!-- OPEN QUESTION: spec AC (a) writes the destination as `archive/<finish-date>/<name>.md` while the constraints and Desired Behavior name `archive/YYYY/MM/DD/<name>.md`. Resolved: the folder is always `YYYY/MM/DD` (UTC), and `ArchiveMove.To` is `archive/YYYY/MM/DD/<name>.md`. -->
-<!-- OPEN QUESTION: "elapsed=<s>" — resolved as seconds with one decimal followed by `s`, e.g. `elapsed=1.2s`. -->
-<!-- OPEN QUESTION: a pre-receive hook rejection is not a non-fast-forward rejection. Resolved: any non-zero push exit is treated as a rejected push and retried up to MaxAttempts; fetch/exec failures return an error naming the git error. -->
-
 1. **Read the fetched snapshot without a checkout** (in `pkg/ops/archive_cleanup.go` and helpers):
    a. After fetching the branch (prompt 1 step 3e), resolve the fetched head commit SHA and read the tree once with `git ls-tree -r -z <head>` in the cache clone. Parse the NUL-delimited `mode type blobSha\tpath` entries.
    b. Read page blobs in one batched process (`git cat-file --batch` with the blob SHAs on stdin), not one subprocess per page. Parse each page's frontmatter with `storage.ParseFrontmatterMap(ctx, content)` and wrap it in `domain.NewFrontmatterMap(data)` for getters. Never create a working-tree checkout of the 40,000-page tree.
    c. All file paths are relative to the repository root and slash-separated. The tasks directory prefix is `strings.TrimSuffix(filepath.ToSlash(tasksDir), "/") + "/"`; the goals directory prefix is analogous.
-   d. Validate every source and destination path before building a commit: the live path must be `<tasksDir>/<name>.md` (exactly one path segment below `tasksDir`, never under `archive/` or another subdirectory); the archive path must be `<tasksDir>/archive/YYYY/MM/DD/<name>.md` with the same `<name>.md` base filename; reject any path that escapes `<tasksDir>` or changes the base filename with an error. Never pass user-controlled paths to a shell; every git argv element is a literal argument.
+   d. Validate every source and destination path before building a commit: the live path must be `<tasksDir>/<name>.md` (exactly one path segment below `tasksDir`, never under `archive/` or another subdirectory); the archive path must be `<tasksDir>/archive/YYYY/MM/DD/<name>.md` with the same `<name>.md` base filename; reject any path that escapes `<tasksDir>` or changes the base filename with an error. `ArchiveMove.From` and `ArchiveMove.To` are relative to `tasksDir` (`<name>.md`, `archive/YYYY/MM/DD/<name>.md`); prefix `tasksDir` when building git paths. The archive folder is always `YYYY/MM/DD` in UTC. Never pass user-controlled paths to a shell; every git argv element is a literal argument.
 
 2. **Eligibility rules** — a page at the top of `tasksDir` on the fetched head is a candidate only when ALL hold:
    a. Its status (read from frontmatter `status`, lower-cased/trimmed or via `domain.NormalizeTaskStatus`) is `completed` or `aborted`.
@@ -84,7 +81,7 @@ Read these existing files before implementing:
 
 5. **Rejected-push re-check and retry**:
    a. Count `Attempts` for every push invocation, including rejected ones (a successful push after a rejection contributes 1 to `Pushes` and 2 to `Attempts`).
-   b. A push returning a non-zero exit is a rejection: re-fetch the branch into the cache clone, resolve the new fetched head, re-check every remaining page of the batch against the new head (drop pages no longer eligible, already moved, or no longer at the live path). If no pages remain, the batch is done successfully (no skipped entry, no failure). Otherwise rebuild the commit from the new head and retry after a random wait.
+   b. Any non-zero push exit is a rejection (a non-fast-forward refusal or a pre-receive hook refusal alike): re-fetch the branch into the cache clone, resolve the new fetched head, re-check every remaining page of the batch against the new head (drop pages no longer eligible, already moved, or no longer at the live path). If no pages remain, the batch is done successfully (no skipped entry, no failure). Otherwise rebuild the commit from the new head and retry after a random wait. A fetch or exec failure that is not a push exit returns an error naming the git error.
    c. Wait between attempts: base `100ms` for the first retry, doubling each attempt (`100ms * 2^(attempt-1)`) plus random jitter bounded by the base (use `math/rand`; honor context cancellation while waiting with a `select` on `ctx.Done()` and a timer). Retry at most `MaxAttempts` attempts per batch.
    d. If attempts are exhausted and pages remain, do not push them; record every remaining page in `Skipped` with `Reason: fmt.Sprintf("push rejected after %d attempts", attempts)` (n = attempts used for that batch), leave those pages live and absent from `archive/`, and continue with the remaining batches. The run exits non-zero (CLI maps non-empty `Skipped` to exit code 1); a run with no failed pushes exits 0.
    e. If a rejection's re-check leaves pages that are eligible but a later attempt succeeds, those pages are moved normally.
@@ -98,8 +95,9 @@ Read these existing files before implementing:
    - Keep the disabled/dry-run/summary shapes from prompt 1, and make the exact lines:
      - disabled plain: `archive: disabled`
      - dry-run plain: one `would move <name> -> <to>` line per move, then `would move count=<n>`
-     - real-run plain: one `skipped <name>: <reason>` line per skipped page, then `moved=<n> pushes=<n> attempts=<n> elapsed=<s>s` (elapsed with one decimal)
+     - real-run plain: one `skipped <name>: <reason>` line per skipped page, then `moved=<n> pushes=<n> attempts=<n> elapsed=<one-decimal seconds>s` (e.g. `elapsed=1.2s`)
      - `--output json`: `PrintJSON(result)` for every outcome; a disabled result has `"enabled": false`.
+   - Pass `--max-attempts` (added in prompt 1, default 5) through to `options.MaxAttempts`; the summary's `attempts=<n>` is the total push attempts of the run.
    - Exit 0 for disabled, dry run, and a real run with no `Skipped`; exit 1 (`exitCodeError{code: 1, ...}`) for a real run with non-empty `Skipped`.
 
 8. **Tests — every `Describe`/`Context`/`It` name contains `Archive`** so `-ginkgo.focus=Archive` selects them. Use temp directories only (no real vault), a local bare remote, and separate cache clones per runner.

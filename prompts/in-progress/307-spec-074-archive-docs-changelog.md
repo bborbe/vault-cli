@@ -1,7 +1,8 @@
 ---
-spec: ["074-archive-cleanup"]
-status: draft
+status: approved
+spec: [074-archive-cleanup]
 created: "2026-12-23T22:45:00Z"
+queued: "2026-12-23T21:41:55Z"
 ---
 
 # Document the archive layout, eligibility rules and rollout precondition
@@ -37,9 +38,6 @@ Read these files before editing:
 </context>
 
 <requirements>
-<!-- OPEN QUESTION: the spec AC grep names `config.yaml.example`, which does not exist in this repo; the example config is `example/config.yaml`. Verification below checks `example/config.yaml` instead. -->
-<!-- OPEN QUESTION: the AC requires `! grep -rn 'enabled: true' ... docs/ README.md`, so the literal string `enabled: true` must NOT appear anywhere in docs/ or README.md — document the setting with a placeholder such as `enabled: <bool>` or prose instead. -->
-
 1. **Create `docs/archive.md`** documenting the archive feature. It must cover:
    a. The archive layout `<tasks_dir>/archive/YYYY/MM/DD/<name>.md` (the exact substring `archive/YYYY/MM/DD` must appear; folder dates are UTC); the filename never changes and the page content is byte-identical to the live page.
    b. The config setting: a vault entry may carry an optional `archive` block with `enabled` and `after_days`; an absent block or `enabled: false` means off; enabling requires `after_days >= 1` or config loading fails naming `after_days`. Show the block with a placeholder or prose — do NOT write the literal string `enabled: true` anywhere in the file.
@@ -65,7 +63,7 @@ Read these files before editing:
    b. The bullet uses the existing long-form style (`- feat: ...` or similar) and describes the per-vault archive setting, `vault-cli archive cleanup` (batched guarded commits in its own cache clone, dry run), `task list --archived`, archive-aware goal task link sync, `task check-name` and move-back on write, and the rollout precondition. Include the word `archive` so the section walker finds the unreleased section.
 
 5. **Verify no config enables archiving**:
-   - `example/config.yaml` must not contain an archive block with `enabled: true` (and no config or example in the repo may set it).
+   - The example config is `example/config.yaml` (there is no `config.yaml.example`); it must not contain an archive block with `enabled: true` (and no config or example in the repo may set it).
    - `docs/archive.md`, `README.md` and `example/config.yaml` must not contain the literal string `enabled: true`.
 
 6. **Self-check before finishing**: re-run `<verification>` and confirm every check passes (the grep counts are at least 1 and the changelog section check prints `## Unreleased`); walk requirements 1–5 against the changed files.
@@ -83,6 +81,7 @@ Read these files before editing:
 
 <verification>
 ```bash
+set -e
 ROOTDIR=/workspace make precommit
 ! grep -rn 'enabled: true' example/config.yaml docs/ README.md
 grep -c 'vault-api' README.md

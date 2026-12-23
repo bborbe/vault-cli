@@ -1,7 +1,8 @@
 ---
-spec: ["074-archive-cleanup"]
-status: draft
+status: approved
+spec: [074-archive-cleanup]
 created: "2026-12-23T22:45:00Z"
+queued: "2026-12-23T21:41:55Z"
 ---
 
 # Add task name collision checking and move archived tasks back on write
@@ -41,9 +42,6 @@ Read these files before implementing:
 </context>
 
 <requirements>
-<!-- OPEN QUESTION: spec says check-name exits non-zero on a hit. Resolved: exit code 1 via the existing `exitCodeError` type; the existing path is printed to stdout (absolute file path) and an error is returned to stderr. -->
-<!-- OPEN QUESTION: "Any vault-cli write to a task whose file is under archive/" — resolved: implemented once in `taskStorage.WriteTask`, so every task mutation path (`task set`, `task approve`, `task update`, field writes, etc.) moves the file back, regardless of which field changed. -->
-
 1. **`pkg/ops/task_check_name.go` — collision check operation**:
    Define:
    ```go
@@ -65,7 +63,7 @@ Read these files before implementing:
    func NewTaskCheckNameOperation() TaskCheckNameOperation
    ```
    Implement `Execute`:
-   a. Validate `name`: reject an empty name, a name containing `/` or `\`, or a name equal to `.` or `..` (path traversal safety); error naming the invalid name. The argument is the bare filename stem: do not add or strip extensions.
+   a. Accept a name with or without a trailing `.md`: strip one trailing `.md` before checking, so `Foo.md` and `Foo` check the same stem. Then validate the stem: reject an empty name, a name containing `/` or `\`, or a name equal to `.` or `..` (path traversal safety); error naming the invalid name.
    b. Live exact match: `<vaultPath>/<tasksDir>/<name>.md` exists → `Found: true`, `ExistingPath` = that absolute path.
    c. Archive exact match: walk `<vaultPath>/<tasksDir>/archive` recursively (`filepath.WalkDir`); a `*.md` file whose filename stem equals `name` exactly → `Found: true`, `ExistingPath` = that absolute path. Use exact stem comparison only (no substring/case-insensitive fallback). A missing archive directory is not an error.
    d. Identifier match: scan the live top-level `*.md` files under `<vaultPath>/<tasksDir>` and the archived `*.md` files under `<vaultPath>/<tasksDir>/archive/**`; for each, read the bytes and, only when the bytes contain `name` (the `findTaskByIdentifier` pre-filter pattern), parse the frontmatter with `storage.ParseFrontmatterMap` and compare the `task_identifier` frontmatter value exactly with `name`. A match → `Found: true`, `ExistingPath` = that absolute path. Unreadable/unparseable files are skipped, not fatal. Honour context cancellation.
@@ -80,15 +78,16 @@ Read these files before implementing:
    f. Help text explains it checks the live tasks folder and the archive for a page with that filename stem or `task_identifier` and exits non-zero when taken.
 
 3. **Move-back on write — `pkg/storage/task.go` `WriteTask`**:
-   a. Before serializing/writing, detect whether `task.FilePath` lies under `<vaultPath>/<tasksDir>/archive/`:
+   a. Before serializing/writing, detect whether `task.FilePath` lies under `<vaultPath>/<tasksDir>/archive/` through a small helper `archiveMoveBackPath(filePath, tasksDir string) (livePath string, ok bool, err error)`:
       - Build the archive marker from `t.config.TasksDir` using `filepath.Separator` (e.g. `string(sep) + filepath.Clean(tasksDir) + sep + "archive" + sep`); match only a path containing that marker so a live task is untouched.
-      - Derive the vault root as the prefix before the marker; the live destination is `filepath.Join(vaultRoot, tasksDir, filepath.Base(task.FilePath))` (filename unchanged). Reject (error) if the derived destination is not inside `<vaultRoot>/<tasksDir>` or would change the base filename.
+      - Derive the vault root as the prefix before the marker; the live destination is `filepath.Join(vaultRoot, tasksDir, filepath.Base(task.FilePath))` (filename unchanged). Reject (error) if the derived destination is not inside `<vaultRoot>/<tasksDir>` or would change the base filename (an empty base, `.` or `..`).
       - If the live destination already exists, return an error (do not overwrite and do not delete the archived file).
       - Keep the existing symlink refusal: if `isSymlink(task.FilePath)` is true, return the existing "refusing to write through symlink" error before moving; also refuse a symlink at the destination.
       - Move the file with `os.Rename(task.FilePath, livePath)`; wrap an error with `errors.Wrapf`. Update `task.FilePath = livePath` so the caller's task carries the live path.
    b. Then perform the existing serialize-and-write to the (now live) `task.FilePath`. After a successful write exactly one copy exists at the live path and the archive path is gone. A task not under `archive/` follows the existing code path unchanged.
    c. Keep `WriteTask`'s signature and the UUID `task_identifier` generation unchanged. This is the single chokepoint for task writes; do not duplicate move-back logic in ops.
    d. Existing callers (`FindTaskByName`/`ReadTask` walk recursively and find archived pages) therefore reopen an archived task by moving it back and writing the live file: `vault-cli task set <archived-name> status in_progress` writes `status: in_progress` at `<tasks_dir>/<name>.md` and removes the archive copy.
+   e. The archiver never triggers the move-back: `archive cleanup` (prompt 2) writes only through git plumbing in its own cache clone and never calls `WriteTask`, and no other code path writes an archived file through `WriteTask` without meaning to move it back. A page that is archived stays archived across repeated `archive cleanup` runs (test in requirement 5b).
 
 4. **Agent step — `agents/task-creator.md` step 10**:
    a. Replace the `Glob: {vault.path}/{tasks_dir}/{filename}` collision check in "## 10. Check for filename collision" with a `vault-cli task check-name` invocation before writing:
@@ -100,8 +99,8 @@ Read these files before implementing:
    c. Keep the step heading and the surrounding step numbering; step 10 must contain the literal string `vault-cli task check-name` (verified by grep).
 
 5. **Tests — every `Describe`/`Context`/`It` name contains `Archive`** so `-ginkgo.focus=Archive` selects them:
-   a. `pkg/ops/task_check_name_test.go`: temp vault fixture with `Tasks/` and `Tasks/archive/2026/12/15/`. Cases: free name → `Found: false`; live exact name → found with live path; archived exact name → found with archive path; `task_identifier` matching a live task → found; `task_identifier` matching an archived task → found; a name that is only a substring of an existing filename → `Found: false` (exact match only); a name with `/` or `..` → error; missing archive directory → free name succeeds.
-   b. `pkg/storage/archive_moveback_test.go`: temp vault with `Tasks/archive/2026/12/15/Archived.md` (frontmatter `status: completed`, `task_identifier: id-1`, body text). Read via `storage.NewTaskStorage(&storage.Config{TasksDir: "Tasks"})` `FindTaskByName(ctx, vaultPath, "Archived")` (resolves the archived file), mutate its status/content, call `WriteTask`; assert `Tasks/Archived.md` exists with the written content, `Tasks/archive/2026/12/15/Archived.md` does not exist, and walking the vault finds exactly one `Archived.md` (the live path). Also assert writing a live task leaves it at the live path unchanged, and that a destination collision returns an error while the archived file stays untouched.
+   a. `pkg/ops/task_check_name_test.go`: temp vault fixture with `Tasks/` and `Tasks/archive/2026/12/15/`. Cases: free name → `Found: false`; live exact name → found with live path; archived exact name → found with archive path; `Foo.md` and `Foo` both hit the same page; `task_identifier` matching a live task → found; `task_identifier` matching an archived task → found; a name that is only a substring of an existing filename → `Found: false` (exact match only); a name with `/` or `..` → error; missing archive directory → free name succeeds.
+   b. `pkg/storage/archive_moveback_test.go` (in-package `storage` test so the unexported `archiveMoveBackPath` is reachable): temp vault with `Tasks/archive/2026/12/15/Archived.md` (frontmatter `status: completed`, `task_identifier: id-1`, body text). Read via `storage.NewTaskStorage(&storage.Config{TasksDir: "Tasks"})` `FindTaskByName(ctx, vaultPath, "Archived")` (resolves the archived file), mutate its status/content, call `WriteTask`; assert `Tasks/Archived.md` exists with the written content, `Tasks/archive/2026/12/15/Archived.md` does not exist, and walking the vault finds exactly one `Archived.md` (the live path). Also assert writing a live task leaves it at the live path unchanged; a destination collision returns an error while the archived file stays untouched; a symlink at the destination is refused; `archiveMoveBackPath` table test covers live path (ok=false), archived path (live path returned), and a base name that is empty or `..` (error); and running `ops.NewArchiveCleanupOperation(...).Execute(...)` (prompt 2) twice over a page leaves it archived after the second run.
    c. `pkg/cli/task_check_name_test.go`: temp vault/config; `cli.Run` with `task check-name Free --vault test` returns nil and prints nothing; with a live or archived existing name prints the existing path and returns an error whose `ExitCode()` is 1; `--output json` prints an object with `"found": true` and `"existing_path"` for a hit and `"found": false` for a miss.
    d. `pkg/cli/archive_moveback_test.go`: temp vault with `Tasks/archive/2026/12/15/Archived.md` (`status: completed`) and config `tasks_dir: Tasks`; run `cli.Run` with `task set Archived status in_progress --vault test`; assert the live file `Tasks/Archived.md` exists and contains `status: in_progress`, the archived path is gone, and walking the vault finds exactly one `Archived.md` at the live path.
    e. Run `grep -c 'vault-cli task check-name' agents/task-creator.md` and confirm it prints at least `1`; confirm the string appears inside step 10.
@@ -125,8 +124,8 @@ Read these files before implementing:
 <verification>
 ```bash
 ROOTDIR=/workspace make precommit
-go test -mod=mod ./pkg/ops ./pkg/storage -run TestSuite -ginkgo.focus=Archive -ginkgo.v
-go test -mod=mod ./pkg/cli -run TestSuite -ginkgo.focus=Archive -ginkgo.v
+go test -mod=mod ./pkg/ops ./pkg/storage -run TestSuite -ginkgo.focus=Archive -ginkgo.fail-on-empty -ginkgo.v
+go test -mod=mod ./pkg/cli -run TestSuite -ginkgo.focus=Archive -ginkgo.fail-on-empty -ginkgo.v
 grep -c 'vault-cli task check-name' agents/task-creator.md
 ```
 </verification>

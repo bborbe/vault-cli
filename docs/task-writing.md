@@ -613,6 +613,8 @@ A task left at `status: in_progress` with a `defer_date` earlier than today is r
 
 A `level_shipping` task whose `# Definition of Done` lacks the `DoD5` measured-fun gate line is reported by `task lint` / `task validate` as `LEVEL_TASK_MISSING_FUN_GATE`. The finding is not auto-fixable: the gate line names per-section fun targets a writer must pre-register, so an automatic insert would fabricate the evidence the line exists to require. A quoted `level_shipping: "true"` is repaired by `--fix` via `QUOTED_BOOLEAN`, and the fun-gate finding survives that fix run. The rule is task-scoped and skips completed and aborted rows — a finished level is history. A page with no `# Definition of Done` section is reported too, because it cannot carry the line.
 
+A task whose `assignee` cannot name a person or an agent is reported by `task lint` / `task validate` as `INVALID_ASSIGNEE`. `assignee` means the operator, another person, or a Kubernetes agent's name; a value ending in ` Manager`, a value containing a wikilink (`[[`), or a value whose first character is neither a letter nor a digit (Unicode-aware) is reported. A missing key, an empty value and `null` are not reported — an empty assignee is the unclaimed inbox or a parked task. The finding names the offending value, is not auto-fixable, and applies to task pages regardless of status.
+
 Recurring tasks reset on `complete` rather than archive — `recurring:` frontmatter drives the deferral cycle.
 
 ## Vault-Specific Examples

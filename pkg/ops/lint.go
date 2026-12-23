@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/bborbe/errors"
 	libtime "github.com/bborbe/time"
@@ -141,6 +143,7 @@ const (
 	IssueTypeExpiredDeferDate            IssueType = "EXPIRED_DEFER_DATE"
 	IssueTypeLevelTaskMissingFunGate     IssueType = "LEVEL_TASK_MISSING_FUN_GATE"
 	IssueTypeLevelGoalMissingFunGate     IssueType = "LEVEL_GOAL_MISSING_FUN_GATE"
+	IssueTypeInvalidAssignee             IssueType = "INVALID_ASSIGNEE"
 )
 
 // PageTypeGoal is the lint page type `vault-cli goal lint` passes. The
@@ -365,6 +368,7 @@ func (l *lintOperation) collectLintIssues(
 	}
 
 	issues = append(issues, l.expiredDeferDateIssues(pageType, filePath, frontmatterYAML)...)
+	issues = append(issues, l.invalidAssigneeIssues(pageType, filePath, frontmatterYAML)...)
 	issues = append(issues, l.approvedRecordInTodoInboxIssues(pageType, filePath, frontmatterYAML)...)
 
 	// Check for orphan goals
@@ -879,6 +883,64 @@ func (l *lintOperation) expiredDeferDateIssues(
 		}
 	}
 	return nil
+}
+
+// invalidAssigneeIssues returns the INVALID_ASSIGNEE issue for a task page whose
+// frontmatter assignee cannot name a person or an agent. The rule is task-scoped
+// because goals and other page types do not share the assignee contract.
+func (l *lintOperation) invalidAssigneeIssues(
+	pageType string,
+	filePath string,
+	frontmatterYAML string,
+) []LintIssue {
+	if pageType != PageTypeTask {
+		return nil
+	}
+	if invalid, desc := detectInvalidAssignee(frontmatterYAML); invalid {
+		return []LintIssue{{
+			FilePath:    filePath,
+			IssueType:   IssueTypeInvalidAssignee,
+			Description: desc,
+			Fixable:     false,
+			Fixed:       false,
+		}}
+	}
+	return nil
+}
+
+// detectInvalidAssignee reports a task assignee that cannot be a person or an
+// agent name: a value ending in " Manager", a value containing a wikilink, or a
+// value whose first character is neither a letter nor a digit. A missing key,
+// empty value and YAML null are out of scope — an empty assignee is the
+// unclaimed inbox or a parked task, both legal states.
+func detectInvalidAssignee(frontmatterYAML string) (bool, string) {
+	var fm struct {
+		Assignee string `yaml:"assignee"`
+	}
+	if err := yaml.Unmarshal([]byte(frontmatterYAML), &fm); err != nil {
+		return false, ""
+	}
+	value := strings.TrimSpace(fm.Assignee)
+	if value == "" {
+		return false, ""
+	}
+	if !isInvalidAssignee(value) {
+		return false, ""
+	}
+	return true, fmt.Sprintf(
+		"assignee is %q — assignee must be the operator, another person, or a Kubernetes agent's name",
+		value,
+	)
+}
+
+// isInvalidAssignee reports whether a trimmed, non-empty assignee value cannot
+// be a person or an agent name.
+func isInvalidAssignee(value string) bool {
+	if strings.HasSuffix(value, " Manager") || strings.Contains(value, "[[") {
+		return true
+	}
+	first, _ := utf8.DecodeRuneInString(value)
+	return !unicode.IsLetter(first) && !unicode.IsDigit(first)
 }
 
 // approvedRecordInTodoInboxIssues returns the APPROVED_RECORD_IN_TODO_INBOX

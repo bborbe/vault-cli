@@ -9,7 +9,7 @@ queued: "2026-12-23T21:41:55Z"
 
 <summary>
 - Finished task pages move into dated archive folders only when every rule holds: terminal status, old enough, no live lock, all declared goals finished, not recurring.
-- A page with no completion date falls back to the date of the last commit that touched it, read in one pass over the fetched history.
+- A page with no completion date falls back to the date of the commit that set its final status, else the newest commit touching it, read in one pass over the fetched history.
 - Eligible pages are moved in batches, each batch one commit built without checking out the working tree and pushed as a plain fast-forward.
 - A rejected push re-fetches, re-checks the batch, drops pages that no longer qualify and retries with a growing random wait, up to a configured attempt limit.
 - A permanently rejecting remote stops at the attempt limit, reports each unplaceable page and makes the run exit non-zero.
@@ -21,7 +21,7 @@ queued: "2026-12-23T21:41:55Z"
 </summary>
 
 <objective>
-Implement the eligibility rules, the one-pass last-commit-date fallback, the plumbing-built batched commits, the fast-forward push with re-check and bounded random-wait retry, the run/commit caps and the dry-run plan on top of the `archive cleanup` skeleton from prompt 1, so finished pages move safely and at scale without touching the operator's checkout.
+Implement the eligibility rules, the one-pass history fallback (status-setting commit, else newest commit touching the page), the plumbing-built batched commits, the fast-forward push with re-check and bounded random-wait retry, the run/commit caps and the dry-run plan on top of the `archive cleanup` skeleton from prompt 1, so finished pages move safely and at scale without touching the operator's checkout.
 </objective>
 
 <context>
@@ -55,17 +55,19 @@ Read these existing files before implementing:
 2. **Eligibility rules** — a page at the top of `tasksDir` on the fetched head is a candidate only when ALL hold:
    a. Its status (read from frontmatter `status`, lower-cased/trimmed or via `domain.NormalizeTaskStatus`) is `completed` or `aborted`.
    b. Its finish instant is strictly older than `afterDays` days before `now` (`now` = `currentDateTime.Now().Time()`): eligible iff `now.Sub(finish) > time.Duration(options.AfterDays) * 24 * time.Hour`. A page completed exactly `after_days` ago is NOT moved; 6 days ago is NOT moved; 8 days ago IS moved.
-      - Finish instant source: frontmatter `completed_date` when present and parseable (`GetTime`); a date-only value uses that calendar date as written (midnight UTC of that date). When `completed_date` is absent or unparseable, use the commit date of the last commit touching the page, in UTC.
+      - Finish instant source, in order: (1) frontmatter `completed_date` when present and parseable (`GetTime`); a date-only value uses that calendar date as written (midnight UTC of that date). (2) Otherwise the commit that set the page's final terminal status: walking the fetched history newest-first for that path, the first commit whose new blob has the terminal status and whose parent's blob (or absent file) did not. (3) Otherwise the newest commit touching the page. Steps (2) and (3) use commit dates in UTC.
       - The archive folder date is the finish instant's UTC calendar date, formatted `YYYY/MM/DD` (e.g. `2026/12/15`).
    c. No live lock. Read `lock_id` as a raw string and `lock_valid_until` as a time (parse string/time; unparseable counts as missing). A live lock exists when `lock_id != ""` AND (`lock_valid_until` is missing/unparseable OR `lock_valid_until + 2*time.Minute >= now`). A page with a live lock is NOT moved. A page whose `lock_valid_until` is two hours in the past IS eligible. `lock_id` and `lock_valid_until` are read only; never write them.
    d. Every goal link in the page's `goals:` frontmatter (list or scalar via `GetStringSlice`; strip surrounding `[[`/`]]`, trim whitespace and quotes) resolves to a goal page in the SAME fetched snapshot under `goalsDir`: look for `<goalsDir>/<name>.md` in the tree (strip `.md` from the link if present; if not found there, look for any path under `<goalsDir>/` whose base filename is `<name>.md`). The goal page's frontmatter `status` must be `completed` or `aborted`. A missing goal page or an unparseable goal frontmatter means "not finished" → NOT moved. An empty or absent `goals:` list means no wait → eligible on this rule.
    e. `recurring` key is absent or empty (`GetString("recurring") == ""`) → eligible; a non-empty `recurring` value → NOT moved.
    f. Pages already under `<tasksDir>/archive/` (or any subdirectory of `tasksDir`) are never candidates.
 
-3. **One-pass last-commit-date fallback**:
-   a. Only when at least one otherwise-eligible page has no parseable `completed_date`, read the latest commit timestamp per path in exactly ONE `git log` walk over the fetched head in the cache clone (e.g. `git log --format=commit:%ct --name-only <head>` or an equivalent single invocation). Do not run one `git log` per page. When no page needs the fallback, run zero `git log` invocations.
-   b. Commit timestamps are UTC epoch seconds. A page whose last-commit date is older than `after_days` is eligible and moves into that commit date's `YYYY/MM/DD` folder.
-   c. A test must assert the fallback uses at most one `git log` invocation (recording runner).
+3. **One-pass history fallback (status-setting commit, else newest commit)**:
+   a. Only when at least one otherwise-eligible page has no parseable `completed_date`, read the fetched history in exactly ONE `git log` walk over the fetched head in the cache clone — `git log --format=commit:%ct --raw --no-renames <head> -- <tasksDir>` (commit date in epoch seconds plus each commit's changed paths with old and new blob SHAs), newest first. Do not run one `git log` per page. When no page needs the fallback, run zero `git log` invocations.
+   b. For each fallback page, walk its commits newest-first from that single output: the commit whose new blob carries the terminal status and whose parent's blob (or absent file) did not is the commit that set the final status; its commit date (UTC) is the finish instant. When no such commit exists in the history (the page was added already terminal), the newest commit touching the page supplies the finish instant.
+   c. Read the needed blobs with one batched `git cat-file --batch` over the collected blob SHAs (new and parent blobs of the fallback pages only), not one subprocess per blob. Parse only the `status:` line for this comparison.
+   d. Commit timestamps are UTC epoch seconds. A page whose finish instant is older than `after_days` is eligible and moves into that instant's `YYYY/MM/DD` folder.
+   e. Tests must assert the fallback uses at most one `git log` invocation and one `git cat-file --batch` invocation (recording runner), and that a 1,000-page fallback history completes in a few seconds.
 
 4. **Batched guarded commits**:
    a. Sort eligible candidates by filename ascending; select at most `MaxPagesPerRun`; split into consecutive batches of at most `MaxPagesPerCommit`.
@@ -115,7 +117,9 @@ Read these existing files before implementing:
       (k) completed 8 days ago with `lock_id` set and `lock_valid_until` two hours in the past → moved;
       (l) completed 8 days ago with no goals → moved;
       (m) completed 30 days ago with a non-empty `recurring:` key → not moved;
-      (n) no `completed_date` with last commit date older than 7 days → moved into the commit-date folder (`YYYY/MM/DD` of the commit date in UTC).
+      (n) no `completed_date`, status set to `completed` by a commit 8 days ago and a later edit 2 days ago → moved into the 8-day-old status-setting commit's `YYYY/MM/DD` folder;
+      (o) no `completed_date`, added already `completed` (no earlier non-terminal version) 8 days ago → finish instant is that newest commit, moved into its `YYYY/MM/DD` folder;
+      (p) a fallback-history fixture of 1,000 finished pages without `completed_date` (each terminal 8 days ago) moves in one run, with at most one `git log` and one `git cat-file --batch` invocation, in a few seconds (log the elapsed time).
       Add a dry-run spec on the (a) fixture: result `Moves` has one entry with `From: "<name>.md"`, `To: "archive/YYYY/MM/DD/<name>.md"`; the remote head SHA is unchanged; no live file was removed and no archive path created; no recorded git invocation contains `update-index`, `write-tree`, `commit-tree` or `push`.
    b. **Checkout untouched** (`pkg/ops/archive_cleanup_checkout_test.go`): fixture checkout with uncommitted edits inside `tasks_dir`, uncommitted edits outside it (a goal file), and one local commit not yet pushed; the remote has eligible pages. Run `archive cleanup` (including one run whose first push is rejected — e.g. a pre-receive hook that rejects the first push and allows later ones). Assert before/after equality of the checkout's `git status --porcelain`, `git log`, and the content (bytes/hash) of every edited file; assert the checkout sees the moves only after a `git pull`; assert the recording runner never saw a `reset`, `checkout` or `clean` invocation with `dir == checkoutPath` and never a mutating command in the checkout.
    c. **Two runners** (`pkg/ops/archive_cleanup_race_test.go`): local bare remote and two runners with separate cache roots. Runner 1 moves an eligible batch in exactly one new commit on the remote whose `git show --name-status` lists each live path → archive path as a rename (`R`) with the filename unchanged. Runner 2 starts from the old head and has its push rejected (use a wrapper `ArchiveGitRunner` that triggers runner 1's push just before runner 2's first push, deterministically); runner 2 re-fetches, re-checks its batch, drops the pages runner 1 moved, and exits 0 (no `Skipped`). Assert the remote ends with one archive copy per page and no live copy; the checkout sees the moved pages after a `git pull`; `git log --oneline origin/<branch>` shows plain fast-forward history (no merge commits, no force-push — the remote head is a descendant of the previous head and the commit count grows by the expected number).

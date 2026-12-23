@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.228.1
 
 - fix: `session-self-exit.py` no longer refuses the exit on an `AskUserQuestion` card that is already answered (`answered_at` set) and whose turn has ended in the session's own hook log; unanswered, still-running and unprovable cards keep refusing
 

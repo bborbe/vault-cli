@@ -65,7 +65,9 @@ line so the refusal is diagnosable):
      the session minted at its own `Stop` is not a card: it is the turn-end
      closer report, and its `cleared_by` is `SessionEnd` — the very event this
      gate is delaying. Refusing on it is a deadlock by construction, so it is
-     skipped. Every other open card still refuses.
+     skipped. An `AskUserQuestion` card is skipped too when the store holds an
+     answer for it (`answered_at`) AND the session's own log shows the modal
+     ended — see `ended_asks`. Every other open card still refuses.
 
 Only then does it run `wezterm cli kill-pane --pane-id <own pane>`, which ends
 this process. `--dry-run` prints the same decision without killing.
@@ -779,6 +781,66 @@ def mint_events(sid: str) -> dict[str, bool] | None:
     return records
 
 
+def ended_asks(sid: str) -> set[str]:
+    """`item_id`s of `AskUserQuestion` modals this session's log proves are over.
+
+    The store can keep such a card `open` with `answered_at` set for days: the
+    modal was answered in the pane, the hook lost its close record, and a later
+    board answer has no menu left to be delivered into (measured 2026-12-23 on
+    card `df8f6c9b…`, three days after its question ended).
+
+    The proof is a main-thread `Stop` record AFTER the last record that opened the
+    ask. A modal blocks its turn, so a turn that ended cannot still be inside it.
+
+    `cleared_by` is NOT proof and is never read here: on an open record it names
+    the event that WOULD clear the card, not one that happened.
+
+    Order is file order — the log is append-only — so asking the same text again
+    (same `item_id`) after a `Stop` makes the ask live again. An id that any other
+    kind of record also opened is never returned. An unreadable log proves nothing
+    and returns the empty set.
+    """
+    if not re.fullmatch(r"[A-Za-z0-9-]+", sid):
+        return set()
+    path = os.path.join(state_dir(), f"{sid}.events.jsonl")
+    pending: set[str] = set()
+    ended: set[str] = set()
+    other: set[str] = set()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(rec, dict) or rec.get("type") != "open":
+                    continue
+                if rec.get("event") == "Stop" and not rec.get("agent_id"):
+                    ended |= pending
+                    pending.clear()
+                item_id = rec.get("item_id")
+                if not isinstance(item_id, str) or not item_id:
+                    continue
+                if is_ask(rec):
+                    pending.add(item_id)
+                    ended.discard(item_id)
+                else:
+                    other.add(item_id)
+    except OSError:
+        return set()
+    return ended - other
+
+
+def is_ask(rec: dict) -> bool:
+    """True when this record opened an `AskUserQuestion` modal on the main thread."""
+    return (
+        rec.get("kind") == "question"
+        and rec.get("tool_name") == "AskUserQuestion"
+        and rec.get("event") in ("PreToolUse", "PermissionRequest")
+        and not rec.get("agent_id")
+    )
+
+
 def is_closer_report(rec: dict | None) -> bool:
     """True when this record is the session's own turn-end closer, not an ask.
 
@@ -842,7 +904,9 @@ def gate_state(sid: str) -> tuple[bool, str]:
     if not mine:
         return True, "no open card"
     events = mint_events(sid)
+    asks_over = ended_asks(sid)
     closers = 0
+    answered = 0
     for item in mine:
         # An unreadable log leaves every item's provenance unproven, so the
         # closer branch simply never fires and the gate refuses as it always did.
@@ -856,8 +920,17 @@ def gate_state(sid: str) -> tuple[bool, str]:
         if is_closer is True:
             closers += 1
             continue
+        # Both halves are required. The log alone would skip an ask the operator
+        # never answered; `answered_at` alone would skip an answer still on its way
+        # into a modal that is waiting for it.
+        if isinstance(key, str) and key in asks_over and item.get("answered_at"):
+            answered += 1
+            continue
         return False, f"open attention card {item.get('item_id')}{_card_detail(item)}"
-    return True, f"no open card ({closers} closer report(s) ignored)"
+    ignored = f"{closers} closer report(s) ignored"
+    if answered:
+        ignored += f", {answered} answered question(s) ignored"
+    return True, f"no open card ({ignored})"
 
 
 def main() -> int:

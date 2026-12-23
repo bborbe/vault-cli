@@ -1,5 +1,7 @@
 ---
-status: draft
+status: approved
+approved: "2026-12-23T21:10:32Z"
+branch: dark-factory/archive-cleanup
 ---
 
 ## Summary

@@ -614,6 +614,79 @@ run 10 "non-numeric pane id refuses" WEZTERM_PANE=abc
 task completed done 0
 run_live 10 "a failing kill-pane reports a refusal, not success"
 
+# --- the answered-question carve-out
+#
+# An AskUserQuestion card the store holds an answer for (`answered_at`) is over once
+# the log shows a later main-thread `Stop`: the modal blocks its turn. The records
+# carry the hook's own fields; `cleared_by` is present on every open record because
+# it only names the event that WOULD clear the card.
+ask() { # ask <item-id> [event] [agent-id]
+	mint_raw "{\"type\":\"open\",\"item_id\":\"$1\",\"session_id\":\"$SID\",\"kind\":\"question\",\"tool_name\":\"AskUserQuestion\",\"event\":\"${2:-PreToolUse}\",\"agent_id\":\"${3:-}\",\"cleared_by\":{\"event\":\"PostToolUse\",\"tool\":\"AskUserQuestion\"}}"
+}
+turn_end() { # turn_end [agent-id]
+	mint_raw "{\"type\":\"open\",\"item_id\":\"idle1\",\"session_id\":\"$SID\",\"kind\":\"idle\",\"tool_name\":\"\",\"event\":\"Stop\",\"agent_id\":\"${1:-}\",\"cleared_by\":{\"event\":\"UserPromptSubmit\"}}"
+}
+ask_card() { # ask_card <answered_at-json>
+	cards "[{\"item_id\":\"store1\",\"dedup_key\":\"ask1\",\"producer_id\":\"$SID\",\"state\":\"open\",\"answered_at\":$1}]"
+}
+ANSWERED='"2026-12-20T21:18:52.79058Z"'
+
+# The measured shape: both hook events open it, a notification follows, no close.
+mint_reset
+ask ask1 PermissionRequest
+ask ask1 PreToolUse
+mint notif permission Notification
+turn_end
+ask_card "$ANSWERED"
+run_msg 0 "an answered question whose turn ended does not block the exit" "1 answered question(s) ignored"
+
+ask_card null
+run_msg 10 "an unanswered question still refuses after its turn ended" "open attention card store1"
+
+mint_reset
+ask ask1
+ask_card "$ANSWERED"
+run_msg 10 "an answered question whose turn has not ended refuses (cleared_by is not proof)" "open attention card store1"
+
+mint_reset
+ask ask1
+turn_end
+ask ask1
+ask_card "$ANSWERED"
+run_msg 10 "the same question asked again after a Stop is live again" "open attention card store1"
+
+mint_reset
+ask ask1
+turn_end agent-7
+ask_card "$ANSWERED"
+run_msg 10 "a subagent's Stop does not prove the main thread's question ended" "open attention card store1"
+
+mint_reset
+ask ask1
+mint ask1 permission PermissionRequest
+turn_end
+ask_card "$ANSWERED"
+run_msg 10 "an id shared with a permission gate still refuses" "open attention card store1"
+
+mint_reset
+mint ask1 permission PermissionRequest
+turn_end
+ask_card "$ANSWERED"
+run_msg 10 "an answered permission card still refuses" "open attention card store1"
+
+mint_reset
+ask_card "$ANSWERED"
+run_msg 10 "an answered card with no log refuses" "open attention card store1"
+
+mint_reset
+ask ask1
+turn_end
+cards "[{\"item_id\":\"store1\",\"dedup_key\":\"ask1\",\"producer_id\":\"$SID\",\"state\":\"open\",\"answered_at\":$ANSWERED},
+       {\"item_id\":\"store2\",\"dedup_key\":\"other\",\"producer_id\":\"$SID\",\"state\":\"open\"}]"
+run_msg 10 "an answered question does not hide another open card" "open attention card store2"
+mint_reset
+cards '[]'
+
 # --- negative path: the store cannot be read
 task completed done 0
 run 10 "unreachable attention store refuses" ATTENTION_STORE_URL="http://127.0.0.1:1"

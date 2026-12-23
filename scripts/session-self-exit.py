@@ -65,7 +65,9 @@ line so the refusal is diagnosable):
      the session minted at its own `Stop` is not a card: it is the turn-end
      closer report, and its `cleared_by` is `SessionEnd` — the very event this
      gate is delaying. Refusing on it is a deadlock by construction, so it is
-     skipped. Every other open card still refuses.
+     skipped. An `AskUserQuestion` card is skipped too when the store holds an
+     answer for it (`answered_at`) AND the session's own log shows the modal
+     ended — see `ended_asks`. Every other open card still refuses.
 
 Only then does it run `wezterm cli kill-pane --pane-id <own pane>`, which ends
 this process. `--dry-run` prints the same decision without killing.
@@ -722,19 +724,11 @@ def state_dir() -> str:
     return os.environ.get("ATTENTION_STATE_DIR") or os.path.expanduser("~/.claude/state/attention")
 
 
-def mint_events(sid: str) -> dict[str, bool] | None:
-    """`item_id` → True when every record under it is a closer; None when the log is unreadable.
+def open_records(sid: str) -> list[dict] | None:
+    """The `open` records of this session's hook log, in file order; None when unreadable.
 
-    The store cannot say which event minted an item: `attention-watcher.py` forwards
-    neither `event` nor `cleared_by`, so a `Stop` closer report and a blocking
-    `AskUserQuestion` reach it byte-identically (`interrupt_class: pick`,
-    `provenance_class: hook`, `answer_mechanism: message`). The hook's per-session
-    log is where that provenance still lives, joined on the store's `dedup_key` —
-    which the watcher sets to the hook's own `item_id` (`attention-watcher.py`
-    `"dedup_key": dedup_key or item["item_id"]`).
-
-    Returns None rather than `{}` when the log cannot be read, because the caller
-    must not read an absent log as "nothing was a closer".
+    None rather than `[]` when the log cannot be read, because a caller must not read
+    an absent log as "nothing was opened".
     """
     # The sid reaches a filesystem path; a charset guard keeps a `../` or an
     # absolute value from resolving outside the state directory. Not a trust
@@ -742,7 +736,7 @@ def mint_events(sid: str) -> dict[str, bool] | None:
     if not re.fullmatch(r"[A-Za-z0-9-]+", sid):
         return None
     path = os.path.join(state_dir(), f"{sid}.events.jsonl")
-    records: dict[str, bool] = {}
+    records: list[dict] = []
     # `errors="replace"` rather than a `UnicodeDecodeError` catch: a hook killed
     # mid-write leaves a truncated multi-byte sequence, and the decode happens
     # during iteration — outside the per-line guard. Replacing makes that line
@@ -760,23 +754,89 @@ def mint_events(sid: str) -> dict[str, bool] | None:
                 # AttributeError on `.get`; an `item_id` that parses as an object
                 # or array is unhashable and raises TypeError as a dict key. Both
                 # are tracebacks where the contract promises a named refusal.
-                if not isinstance(rec, dict):
+                if not isinstance(rec, dict) or rec.get("type") != "open":
                     continue
                 item_id = rec.get("item_id")
                 if not isinstance(item_id, str) or not item_id:
                     continue
-                if rec.get("type") != "open":
-                    continue
-                # Fail-closed on duplicates: an id counts as a closer only when
-                # EVERY record under it is one. Last-wins would let a later `Stop`
-                # mint that happens to share an id with a real ask resolve to the
-                # closer and skip a live card. This cannot, in either order —
-                # which matters because `item_id` hashes the ask's own text, so a
-                # closer whose line matches a question would collide.
-                records[item_id] = records.get(item_id, True) and is_closer_report(rec)
+                records.append(rec)
     except OSError:
         return None
     return records
+
+
+def mint_events(sid: str) -> dict[str, bool] | None:
+    """`item_id` → True when every record under it is a closer; None when the log is unreadable.
+
+    The store cannot say which event minted an item: `attention-watcher.py` forwards
+    neither `event` nor `cleared_by`, so a `Stop` closer report and a blocking
+    `AskUserQuestion` reach it byte-identically (`interrupt_class: pick`,
+    `provenance_class: hook`, `answer_mechanism: message`). The hook's per-session
+    log is where that provenance still lives, joined on the store's `dedup_key` —
+    which the watcher sets to the hook's own `item_id` (`attention-watcher.py`
+    `"dedup_key": dedup_key or item["item_id"]`).
+
+    Returns None rather than `{}` when the log cannot be read, because the caller
+    must not read an absent log as "nothing was a closer".
+    """
+    opened = open_records(sid)
+    if opened is None:
+        return None
+    records: dict[str, bool] = {}
+    for rec in opened:
+        # Fail-closed on duplicates: an id counts as a closer only when
+        # EVERY record under it is one. Last-wins would let a later `Stop`
+        # mint that happens to share an id with a real ask resolve to the
+        # closer and skip a live card. This cannot, in either order —
+        # which matters because `item_id` hashes the ask's own text, so a
+        # closer whose line matches a question would collide.
+        item_id = rec["item_id"]
+        records[item_id] = records.get(item_id, True) and is_closer_report(rec)
+    return records
+
+
+def ended_asks(sid: str) -> set[str]:
+    """`item_id`s of `AskUserQuestion` modals this session's log proves are over.
+
+    The store can keep such a card `open` with `answered_at` set for days: the
+    modal was answered in the pane, the hook lost its close record, and a later
+    board answer has no menu left to be delivered into (measured 2026-12-23 on
+    card `df8f6c9b…`, three days after its question ended).
+
+    The proof is a main-thread `Stop` record AFTER the last record that opened the
+    ask. A modal blocks its turn, so a turn that ended cannot still be inside it.
+
+    `cleared_by` is NOT proof and is never read here: on an open record it names
+    the event that WOULD clear the card, not one that happened.
+
+    Order is file order — the log is append-only — so asking the same text again
+    (same `item_id`) after a `Stop` makes the ask live again. An id that any other
+    kind of record also opened is never returned. An unreadable log proves nothing
+    and returns the empty set.
+    """
+    pending: set[str] = set()
+    ended: set[str] = set()
+    other: set[str] = set()
+    for rec in open_records(sid) or []:
+        if rec.get("event") == "Stop" and not rec.get("agent_id"):
+            ended |= pending
+            pending.clear()
+        if is_ask(rec):
+            pending.add(rec["item_id"])
+            ended.discard(rec["item_id"])
+        else:
+            other.add(rec["item_id"])
+    return ended - other
+
+
+def is_ask(rec: dict) -> bool:
+    """True when this record opened an `AskUserQuestion` modal on the main thread."""
+    return (
+        rec.get("kind") == "question"
+        and rec.get("tool_name") == "AskUserQuestion"
+        and rec.get("event") in ("PreToolUse", "PermissionRequest")
+        and not rec.get("agent_id")
+    )
 
 
 def is_closer_report(rec: dict | None) -> bool:
@@ -842,7 +902,9 @@ def gate_state(sid: str) -> tuple[bool, str]:
     if not mine:
         return True, "no open card"
     events = mint_events(sid)
+    asks_over = ended_asks(sid)
     closers = 0
+    answered = 0
     for item in mine:
         # An unreadable log leaves every item's provenance unproven, so the
         # closer branch simply never fires and the gate refuses as it always did.
@@ -856,8 +918,17 @@ def gate_state(sid: str) -> tuple[bool, str]:
         if is_closer is True:
             closers += 1
             continue
+        # Both halves are required. The log alone would skip an ask the operator
+        # never answered; `answered_at` alone would skip an answer still on its way
+        # into a modal that is waiting for it.
+        if isinstance(key, str) and key in asks_over and item.get("answered_at"):
+            answered += 1
+            continue
         return False, f"open attention card {item.get('item_id')}{_card_detail(item)}"
-    return True, f"no open card ({closers} closer report(s) ignored)"
+    ignored = f"{closers} closer report(s) ignored"
+    if answered:
+        ignored += f", {answered} answered question(s) ignored"
+    return True, f"no open card ({ignored})"
 
 
 def main() -> int:

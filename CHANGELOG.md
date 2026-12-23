@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `session-self-exit.py` no longer refuses the exit on an `AskUserQuestion` card that is already answered (`answered_at` set) and whose turn has ended in the session's own hook log; unanswered, still-running and unprovable cards keep refusing
+
 ## v0.228.0
 
 - feat: `task lint` / `task validate` report `INVALID_ASSIGNEE` for a task whose `assignee` cannot be a person or an agent name — a value ending in ` Manager`, containing a wikilink (`[[`), or starting with a character that is neither a letter nor a digit. Non-fixable and task-scoped.

@@ -38,7 +38,7 @@ The rule: **before every `make install`, run all scenarios against a freshly bui
 
 ```bash
 # 1. Build a fresh binary (NOT the installed one)
-go build -C ~/Documents/workspaces/vault-cli -o /tmp/new-vault-cli .
+go build -C $HOME/code/vault-cli -o /tmp/new-vault-cli .
 
 # 2. Confirm it built and reports the unreleased version
 /tmp/new-vault-cli --version  # should reflect the unreleased state

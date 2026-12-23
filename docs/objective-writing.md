@@ -128,7 +128,7 @@ The auditor (`objective-auditor` agent) checks structure, horizon-in-title, obse
 
 This doc covers structure and conventions. For concrete examples drawn from a real vault, see the per-vault writing guide:
 
-- Personal vault: `~/Documents/Obsidian/Personal/50 Knowledge Base/Objective Writing Guide.md`
+- Personal vault: `$HOME/vaults/private-personal/50 Knowledge Base/Objective Writing Guide.md`
 
 That guide is example-rich and references real objectives; this doc is the generic contract.
 

@@ -555,7 +555,7 @@ The 1-8 range is upper-bounded. **There is no minimum** — small goals can have
 
 ## Evidence Shape per Success Criterion
 
-Borrowed from `~/Documents/workspaces/dark-factory/docs/rules/spec-writing.md` § "Evidence Shape per Acceptance Criterion." Every Success Criterion must declare **what the operator will observe to confirm pass.**
+Borrowed from `$HOME/code/dark-factory/docs/rules/spec-writing.md` § "Evidence Shape per Acceptance Criterion." Every Success Criterion must declare **what the operator will observe to confirm pass.**
 
 ### Acceptable evidence shapes
 
@@ -661,7 +661,7 @@ Completed goals are immutable — for new outcomes, create a new goal with `pare
 
 This doc covers structure and conventions. For concrete examples drawn from a real vault (good vs weak goals, vault-quality assessment, common mistakes), see the per-vault writing guide:
 
-- Personal vault: `~/Documents/Obsidian/Personal/50 Knowledge Base/Goal Writing Guide.md`
+- Personal vault: `$HOME/vaults/private-personal/50 Knowledge Base/Goal Writing Guide.md`
 
 That guide is example-rich and references real goals; this doc is the generic contract.
 

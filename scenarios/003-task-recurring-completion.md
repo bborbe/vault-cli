@@ -9,10 +9,10 @@ Validates that completing a recurring task (one with a `recurring:` frontmatter 
 ## Setup
 
 ```bash
-go build -C ~/Documents/workspaces/vault-cli -o /tmp/new-vault-cli .
+go build -C $HOME/code/vault-cli -o /tmp/new-vault-cli .
 VAULT_CLI=/tmp/new-vault-cli
 WORK_DIR=$(mktemp -d)
-cp -R ~/Documents/workspaces/vault-cli/example/. "$WORK_DIR/"  # /. trailing-dot is portable across BSD + GNU cp
+cp -R $HOME/code/vault-cli/example/. "$WORK_DIR/"  # /. trailing-dot is portable across BSD + GNU cp
 sed -i.bak "s|__VAULT_PATH__|$WORK_DIR/vault|g" "$WORK_DIR/config.yaml" && rm "$WORK_DIR/config.yaml.bak"
 CONFIG="$WORK_DIR/config.yaml"
 TASK_FILE="$WORK_DIR/vault/24 Tasks/Weekly Review.md"

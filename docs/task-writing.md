@@ -619,7 +619,7 @@ Recurring tasks reset on `complete` rather than archive — `recurring:` frontma
 
 This doc covers structure and conventions. For concrete examples (good vs weak tasks, vault-quality assessment, common mistakes), see the per-vault writing guide:
 
-- Personal vault: `~/Documents/Obsidian/Personal/50 Knowledge Base/Task Writing Guide.md`
+- Personal vault: `$HOME/vaults/private-personal/50 Knowledge Base/Task Writing Guide.md`
 
 That guide is example-rich and references real tasks; this doc is the generic contract.
 

@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.228.2
 
 - fix: `/vault-cli:complete-task` counts the open Success Criteria and Definition of Done boxes through `scripts/gating-box-count.sh`. The inline awk used `$0`, which the harness replaced with the task name, so the check could not run when a task name was passed. A test now rejects shell positionals in every command that takes arguments.
 

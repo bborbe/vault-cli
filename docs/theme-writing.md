@@ -135,7 +135,7 @@ The auditor (`theme-auditor` agent) checks structure, title-as-direction (not mi
 
 This doc covers structure and conventions. For concrete examples drawn from a real vault, see the per-vault writing guide:
 
-- Personal vault: `~/Documents/Obsidian/Personal/50 Knowledge Base/Theme Writing Guide.md`
+- Personal vault: `$HOME/vaults/private-personal/50 Knowledge Base/Theme Writing Guide.md`
 
 That guide is example-rich and references real themes; this doc is the generic contract.
 

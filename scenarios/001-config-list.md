@@ -9,7 +9,7 @@ Validates that `vault-cli config list` exposes every documented `Vault` field wi
 ## Setup
 
 ```bash
-go build -C ~/Documents/workspaces/vault-cli -o /tmp/new-vault-cli .
+go build -C $HOME/code/vault-cli -o /tmp/new-vault-cli .
 VAULT_CLI=/tmp/new-vault-cli
 WORK_DIR=$(mktemp -d)
 mkdir -p "$WORK_DIR/vault" "$WORK_DIR/templates" "$WORK_DIR/scripts"

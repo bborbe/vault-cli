@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.228.0
 
 - feat: `task lint` / `task validate` report `INVALID_ASSIGNEE` for a task whose `assignee` cannot be a person or an agent name — a value ending in ` Manager`, containing a wikilink (`[[`), or starting with a character that is neither a letter nor a digit. Non-fixable and task-scoped.
 

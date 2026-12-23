@@ -29,31 +29,13 @@ Mark task as complete using vault-cli. Handles normal and recurring tasks approp
         the CLI gate: any bullet (`-`, `*`, `+`), `[x]`/`[X]` complete, `[/]`
         in-progress, any other marker pending:
         ```bash
-        awk '
-          {
-            trimmed = $0
-            sub(/^[[:space:]]+/, "", trimmed)
-            if (fence == "") {
-              if (trimmed ~ /^```/) { fence = "`"; next }
-              if (trimmed ~ /^~~~/) { fence = "~"; next }
-            } else {
-              if (index(trimmed, fence fence fence) == 1) { fence = "" }
-              next
-            }
-            if ($0 ~ /^# /) {
-              gating = ($0 == "# Success Criteria" || $0 == "# Definition of Done")
-              next
-            }
-            if (gating && $0 ~ /^[[:space:]]*[-*+][[:space:]]+\[.\]/) {
-              marker = substr($0, index($0, "[") + 1, 1)
-              if (marker == "x" || marker == "X") complete++
-              else if (marker == "/") inprogress++
-              else pending++
-            }
-          }
-          END { printf "complete=%d in-progress=%d pending=%d\n", complete, inprogress, pending }
-        ' "<task-file>"
+        VAULT_CLI_SCRIPTS="$(ls -d ~/.claude/plugins/cache/vault-cli/vault-cli/*/scripts 2>/dev/null | sort -V | tail -1)"
+        bash "$VAULT_CLI_SCRIPTS/gating-box-count.sh" "<task-file>"
         ```
+        It prints `complete=N in-progress=N pending=N`. **No output or a non-zero
+        exit means the count did not run, never "zero open"**: report the error and STOP.
+      - Never inline the count here. The harness replaces shell positionals in this
+        command body with the task name, which breaks any inline awk.
       - Boxes in `# Tasks`, `# Out of Scope`, `# Progress` or any other section
         are not counted. Open `# Tasks` rows never block a close; children keep running.
       - Never use `vault-cli task show` here: it returns the whole body, and a task

@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `/vault-cli:complete-task` counts the open Success Criteria and Definition of Done boxes through `scripts/gating-box-count.sh`. The inline awk used `$0`, which the harness replaced with the task name, so the check could not run when a task name was passed. A test now rejects shell positionals in every command that takes arguments.
+
 ## v0.228.1
 
 - fix: `session-self-exit.py` no longer refuses the exit on an `AskUserQuestion` card that is already answered (`answered_at` set) and whose turn has ended in the session's own hook log; unanswered, still-running and unprovable cards keep refusing

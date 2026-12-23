@@ -9,7 +9,7 @@ keys `worker_launcher` and `manager_launcher`, beside the existing
 vaults:
   personal:
     name: personal
-    path: $HOME/vaults/private-personal
+    path: ~/vaults/private-personal
     claude_script: ~/bin/cc-private
     worker_launcher: ~/bin/cc-private-deepseek
     manager_launcher: ~/bin/cc-private-claude

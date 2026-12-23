@@ -1,6 +1,8 @@
 ---
-status: approved
+status: prompted
 approved: "2026-12-23T21:10:32Z"
+generating: "2026-12-23T21:32:54Z"
+prompted: "2026-12-23T21:32:54Z"
 branch: dark-factory/archive-cleanup
 ---
 

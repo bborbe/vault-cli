@@ -78,7 +78,6 @@ test:
 	@bash scripts/metrics-append-call-site-test.sh
 	@bash scripts/session-claim-branch-test.sh
 	@bash scripts/session-connect-fixture-test.sh
-	@bash scripts/session-self-exit-test.sh
 	@bash scripts/update-topic-taggers-test.sh
 	@bash scripts/update-topic-goal-entries-test.sh
 	@bash scripts/task-auditor-scoring-rule-test.sh

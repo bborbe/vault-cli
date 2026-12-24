@@ -777,7 +777,7 @@ status: todo
 	Context("recurring daily task", func() {
 		BeforeEach(func() {
 			task.SetRecurring("daily")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.SetClaudeSessionID("test-session-uuid")
 			Expect(task.SetRunning(ctx, true)).To(Succeed())
 			task.Content = `---
@@ -839,7 +839,7 @@ recurring: daily
 	Context("recurring weekly task", func() {
 		BeforeEach(func() {
 			task.SetRecurring("weekly")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: weekly
@@ -868,7 +868,7 @@ recurring: weekly
 	Context("recurring monthly task", func() {
 		BeforeEach(func() {
 			task.SetRecurring("monthly")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: monthly
@@ -897,7 +897,7 @@ recurring: monthly
 	Context("recurring weekdays task", func() {
 		BeforeEach(func() {
 			task.SetRecurring("weekdays")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: weekdays
@@ -940,7 +940,7 @@ recurring: weekdays
 	Context("recurring 3d task", func() {
 		BeforeEach(func() {
 			task.SetRecurring("3d")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: 3d
@@ -966,7 +966,7 @@ recurring: 3d
 	Context("recurring quarterly task", func() {
 		BeforeEach(func() {
 			task.SetRecurring("quarterly")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: quarterly
@@ -992,7 +992,7 @@ recurring: quarterly
 	Context("recurring 2w task", func() {
 		BeforeEach(func() {
 			task.SetRecurring("2w")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: 2w
@@ -1018,7 +1018,7 @@ recurring: 2w
 	Context("recurring yearly task", func() {
 		BeforeEach(func() {
 			task.SetRecurring("yearly")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: yearly
@@ -1044,7 +1044,7 @@ recurring: yearly
 	Context("non-recurring task still marked as done", func() {
 		BeforeEach(func() {
 			task.SetRecurring("")
-			_ = task.SetStatus(domain.TaskStatusTodo)
+			_ = task.SetStatus(ctx, domain.TaskStatusTodo)
 		})
 
 		It("marks task as done", func() {
@@ -1057,7 +1057,7 @@ recurring: yearly
 	Context("non-recurring task sets completed_date", func() {
 		BeforeEach(func() {
 			task.SetRecurring("")
-			_ = task.SetStatus(domain.TaskStatusTodo)
+			_ = task.SetStatus(ctx, domain.TaskStatusTodo)
 		})
 
 		It("sets completed_date to a non-empty ISO 8601 datetime", func() {
@@ -1071,7 +1071,7 @@ recurring: yearly
 	Context("non-recurring task sets phase to done", func() {
 		BeforeEach(func() {
 			task.SetRecurring("")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.SetPhase(domain.TaskPhaseHumanReview.Ptr())
 		})
 
@@ -1087,7 +1087,7 @@ recurring: yearly
 	Context("recurring task does not set completed_date", func() {
 		BeforeEach(func() {
 			task.SetRecurring("daily")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: daily
@@ -1112,7 +1112,7 @@ recurring: daily
 				AddDate(0, 0, -1)
 				// Yesterday
 			task.SetRecurring("daily")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			dd := libtime.DateOrDateTime(libtime.ToDate(oldPlannedDate).Time())
 			task.SetPlannedDate(dd.Ptr())
 			task.Content = `---
@@ -1202,7 +1202,7 @@ Just a simple task with no subtasks.
 	Context("recurring task with phase set clears phase", func() {
 		BeforeEach(func() {
 			task.SetRecurring("weekly")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.SetPhase(domain.TaskPhasePlanning.Ptr())
 			task.Content = `---
 status: in_progress
@@ -1223,7 +1223,7 @@ phase: planning
 	Context("recurring task with nil phase keeps phase nil", func() {
 		BeforeEach(func() {
 			task.SetRecurring("daily")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.SetPhase(nil)
 			task.Content = `---
 status: in_progress
@@ -1243,7 +1243,7 @@ recurring: daily
 	Context("recurring task with unchecked checkboxes", func() {
 		BeforeEach(func() {
 			task.SetRecurring("daily")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: daily
@@ -1449,7 +1449,7 @@ recurring: daily
 	Context("recurring worked task archives a cycle", func() {
 		BeforeEach(func() {
 			task.SetRecurring("daily")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.SetClaudeSessionID("test-session-uuid")
 			early := libtime.DateOrDateTime(libtimetest.ParseDateTime("2026-03-03T10:00:00Z").Time())
 			late := libtime.DateOrDateTime(libtimetest.ParseDateTime("2026-03-03T11:00:00Z").Time())
@@ -1492,7 +1492,7 @@ recurring: daily
 	Context("recurring task with no metrics sessions", func() {
 		BeforeEach(func() {
 			task.SetRecurring("daily")
-			_ = task.SetStatus(domain.TaskStatusInProgress)
+			_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 			task.Content = `---
 status: in_progress
 recurring: daily

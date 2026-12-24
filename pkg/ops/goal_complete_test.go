@@ -114,7 +114,7 @@ var _ = Describe("GoalCompleteOperation", func() {
 
 	Context("goal already completed", func() {
 		BeforeEach(func() {
-			_ = goal.SetStatus(domain.GoalStatusCompleted)
+			_ = goal.SetStatus(ctx, domain.GoalStatusCompleted)
 			mockGoalStorage.FindGoalByNameReturns(goal, nil)
 		})
 
@@ -135,7 +135,7 @@ var _ = Describe("GoalCompleteOperation", func() {
 
 	Context("goal already aborted", func() {
 		BeforeEach(func() {
-			_ = goal.SetStatus(domain.GoalStatusAborted)
+			_ = goal.SetStatus(ctx, domain.GoalStatusAborted)
 			mockGoalStorage.FindGoalByNameReturns(goal, nil)
 		})
 

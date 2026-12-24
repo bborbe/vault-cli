@@ -90,7 +90,7 @@ func (u *updateOperation) Execute(
 		}
 	}
 	if !keepStatus {
-		if err := task.SetStatus(target); err != nil {
+		if err := task.SetStatus(ctx, target); err != nil {
 			return MutationResult{
 				Success: false,
 				Error:   err.Error(),

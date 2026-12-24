@@ -240,7 +240,7 @@ func (g *goalCompleteOperation) setCompletedStatus(
 			}, errors.Wrap(ctx, err, "set gate_successor")
 		}
 	}
-	if err := goal.SetStatus(domain.GoalStatusCompleted); err != nil {
+	if err := goal.SetStatus(ctx, domain.GoalStatusCompleted); err != nil {
 		return MutationResult{Success: false, Error: err.Error()}, errors.Wrap(ctx, err, "set status")
 	}
 	return MutationResult{}, nil

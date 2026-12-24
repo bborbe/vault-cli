@@ -86,7 +86,7 @@ func (g *goalWorkOnOperation) Execute(
 		)
 	}
 
-	if err := goal.SetStatus(domain.GoalStatusInProgress); err != nil {
+	if err := goal.SetStatus(ctx, domain.GoalStatusInProgress); err != nil {
 		return MutationResult{
 			Success: false,
 			Error:   err.Error(),

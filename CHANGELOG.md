@@ -10,6 +10,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+- refactor: move `pkg/domain`, `pkg/config` and `pkg/attention` to `github.com/bborbe/vault` (v0.2.0); the old `vault-cli` import paths stay as type aliases and `vault-cli/mocks` re-exports the moved config mocks, so consumers switch one at a time
 - docs: link the end-to-end task overview in the README instead of the old system map
 
 ## v0.229.0

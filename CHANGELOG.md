@@ -12,6 +12,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 - feat: per-vault `archive` config block (off by default, validated when enabled) and the `vault-cli archive cleanup` command skeleton, including its own bare cache clone, flags, defaults and dry-run/summary output
 - feat: `archive cleanup` now enforces the eligibility rules (terminal status, age, live lock, finished goals, non-recurring), resolves a missing `completed_date` in one history pass, moves pages in plumbing-built batched commits pushed as fast-forwards, and retries rejected pushes with a bounded random wait before reporting skipped pages
+- feat: `task list --archived` lists archived task pages under `<tasks_dir>/archive` and emits their `archive_path` in JSON; goal task link sync (`--sync-boxes` and `--goal`) now includes archived tasks
 
 ## v0.229.0
 

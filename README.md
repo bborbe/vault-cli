@@ -107,6 +107,7 @@ vault-cli task list                                # List active tasks (todo + i
 vault-cli task list --status deferred              # Filter by status
 vault-cli task list --all                          # Show all tasks
 vault-cli task list --assignee alice               # Filter by assignee
+vault-cli task list --archived                     # List archived tasks under <tasks_dir>/archive
 
 `task list` omits a task the operator stopped **after** flagging it (`stopped: true`
 with `stop_date` newer than `flag_set_at`). A row re-flagged after its stop still

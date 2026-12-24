@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [074-archive-cleanup]
+summary: Made task listing and goal task link sync archive-aware by adding ListArchivedPages, a --archived task list flag with archive_path JSON output, and recursive archived task handling in goal sync, with tests and docs.
+execution_id: 54b2c11c-1cb5-5ebe-8e7c-ce33000d94d6-exec-305-spec-074-archive-aware-list-links
+dark-factory-version: dev
 created: "2026-12-23T22:45:00Z"
 queued: "2026-12-23T21:41:55Z"
+started: "2026-12-24T12:00:05Z"
+completed: "2026-12-24T12:18:31Z"
 ---
 
 # Make task listing and goal task link sync archive-aware

@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [074-archive-cleanup]
+summary: Implemented archive eligibility rules, one-pass history fallback, plumbing-built batched commits, fast-forward push with recheck and bounded retry, caps, dry-run planning, and full tests for the archive cleanup command.
+execution_id: 54b2c11c-1cb5-5ebe-8e7c-ce33000d94d6-exec-304-spec-074-archive-eligibility-batches
+dark-factory-version: dev
 created: "2026-12-23T22:45:00Z"
 queued: "2026-12-23T21:41:55Z"
+started: "2026-12-24T11:32:21Z"
+completed: "2026-12-24T12:00:04Z"
 ---
 
 # Implement archive eligibility, batched guarded commits and retry handling

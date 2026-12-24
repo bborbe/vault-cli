@@ -20,8 +20,10 @@ import (
 )
 
 type archiveGitCall struct {
-	dir  string
-	args []string
+	dir   string
+	args  []string
+	env   []string
+	stdin []byte
 }
 
 type recordingArchiveGitRunner struct {
@@ -37,7 +39,14 @@ func (r *recordingArchiveGitRunner) Run(
 	args ...string,
 ) ([]byte, []byte, error) {
 	copied := append([]string(nil), args...)
-	r.calls = append(r.calls, archiveGitCall{dir: dir, args: copied})
+	copiedEnv := append([]string(nil), env...)
+	copiedStdin := append([]byte(nil), stdin...)
+	r.calls = append(r.calls, archiveGitCall{
+		dir:   dir,
+		args:  copied,
+		env:   copiedEnv,
+		stdin: copiedStdin,
+	})
 	return r.inner.Run(ctx, dir, env, stdin, args...)
 }
 

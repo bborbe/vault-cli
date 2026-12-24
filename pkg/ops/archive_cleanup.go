@@ -142,32 +142,48 @@ func (o *archiveCleanupOperation) Execute(
 	}
 
 	started := time.Now()
+	now := o.currentDateTime.Now().Time()
 
-	remoteURL, err := o.gitConfigGet(ctx, options.VaultPath, "remote.origin.url")
-	if err != nil {
-		return ArchiveCleanupResult{}, errors.Wrapf(ctx, err, "read remote url")
-	}
-	branch, err := o.gitRevParseBranch(ctx, options.VaultPath)
-	if err != nil {
-		return ArchiveCleanupResult{}, errors.Wrapf(ctx, err, "read branch")
-	}
-
-	cloneDir, err := o.resolveCacheCloneDir(ctx, options)
+	branch, cloneDir, err := o.archivePrepareCache(ctx, options)
 	if err != nil {
 		return ArchiveCleanupResult{}, err
 	}
-	if err := o.ensureCacheClone(ctx, cloneDir, remoteURL); err != nil {
-		return ArchiveCleanupResult{}, err
-	}
-	if _, err := o.fetchBranch(ctx, cloneDir, branch); err != nil {
+	head, err := o.fetchBranch(ctx, cloneDir, branch)
+	if err != nil {
 		return ArchiveCleanupResult{}, errors.Wrapf(ctx, err, "fetch origin %s", branch)
 	}
+	snapshot, err := o.readSnapshot(ctx, cloneDir, head, options.TasksDir, options.GoalsDir)
+	if err != nil {
+		return ArchiveCleanupResult{}, err
+	}
+	eligible, err := o.evaluateEligible(ctx, cloneDir, snapshot, nil, options, now)
+	if err != nil {
+		return ArchiveCleanupResult{}, err
+	}
+	if len(eligible) > options.MaxPagesPerRun {
+		eligible = eligible[:options.MaxPagesPerRun]
+	}
 
-	return ArchiveCleanupResult{
-		Enabled:        true,
-		DryRun:         options.DryRun,
-		ElapsedSeconds: time.Since(started).Seconds(),
-	}, nil
+	result := ArchiveCleanupResult{
+		Enabled: true,
+		DryRun:  options.DryRun,
+	}
+	if options.DryRun {
+		moves, buildErr := o.archiveBuildMoves(ctx, options.TasksDir, eligible)
+		if buildErr != nil {
+			return ArchiveCleanupResult{}, buildErr
+		}
+		result.Moves = moves
+		result.ElapsedSeconds = time.Since(started).Seconds()
+		return result, nil
+	}
+	if err := o.archiveProcessBatches(
+		ctx, &result, options, cloneDir, branch, snapshot, eligible, now,
+	); err != nil {
+		return ArchiveCleanupResult{}, err
+	}
+	result.ElapsedSeconds = time.Since(started).Seconds()
+	return result, nil
 }
 
 // validateArchiveCleanupOptions rejects invalid option values before any git

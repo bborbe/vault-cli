@@ -239,4 +239,149 @@ var _ = Describe("Archive cleanup command", func() {
 			Expect(archiveTestGit(ctx, remoteDir, "log", "--oneline")).To(Equal(beforeRemoteLog))
 		})
 	})
+
+	Context("Archive enabled with eligible page", func() {
+		BeforeEach(func() {
+			Expect(os.MkdirAll(remoteDir, 0750)).To(Succeed())
+			archiveTestGit(ctx, remoteDir, "init", "--bare", "-b", "main")
+
+			initGitVault(ctx, vaultDir)
+			Expect(os.MkdirAll(filepath.Join(vaultDir, "Tasks"), 0750)).To(Succeed())
+			Expect(os.WriteFile(
+				filepath.Join(vaultDir, "Tasks", "done.md"),
+				[]byte("---\nstatus: completed\ncompleted_date: 2020-01-01\n---\n# done\n"),
+				0600,
+			)).To(Succeed())
+			archiveTestGit(ctx, vaultDir, "add", "-A")
+			archiveTestGit(ctx, vaultDir, "commit", "-m", "seed eligible")
+			archiveTestGit(ctx, vaultDir, "remote", "add", "origin", remoteDir)
+			archiveTestGit(ctx, vaultDir, "push", "-u", "origin", "main")
+
+			writeConfig(`    archive:
+      enabled: true
+      after_days: 7
+`)
+		})
+
+		It("Archive cleanup dry run prints the move plan", func() {
+			GinkgoT().Setenv("XDG_CACHE_HOME", tempCacheDir)
+			beforeHead := archiveTestGit(ctx, remoteDir, "rev-parse", "HEAD")
+
+			out, err := archiveTestCaptureStdout(func() error {
+				return cli.Run(
+					ctx,
+					[]string{
+						"--config", configPath,
+						"archive", "cleanup", "--dry-run", "--vault", "test",
+					},
+				)
+			})
+			Expect(err).To(BeNil())
+			Expect(out).To(ContainSubstring(
+				"would move done -> archive/2020/01/01/done.md\n",
+			))
+			Expect(out).To(ContainSubstring("would move count=1\n"))
+			Expect(archiveTestGit(ctx, remoteDir, "rev-parse", "HEAD")).To(Equal(beforeHead))
+			paths := archiveTestGit(ctx, remoteDir, "ls-tree", "-r", "--name-only", "HEAD")
+			Expect(paths).To(ContainSubstring("Tasks/done.md"))
+			Expect(paths).NotTo(ContainSubstring("Tasks/archive/"))
+		})
+
+		It("Archive cleanup real run prints the summary line", func() {
+			GinkgoT().Setenv("XDG_CACHE_HOME", tempCacheDir)
+
+			out, err := archiveTestCaptureStdout(func() error {
+				return cli.Run(
+					ctx,
+					[]string{
+						"--config", configPath,
+						"archive", "cleanup", "--vault", "test",
+					},
+				)
+			})
+			Expect(err).To(BeNil())
+			Expect(out).To(MatchRegexp(
+				`moved=1 pushes=1 attempts=1 elapsed=\d+\.\ds\n$`,
+			))
+			paths := archiveTestGit(ctx, remoteDir, "ls-tree", "-r", "--name-only", "HEAD")
+			Expect(paths).NotTo(ContainSubstring("Tasks/done.md"))
+			Expect(paths).To(ContainSubstring("Tasks/archive/2020/01/01/done.md"))
+		})
+	})
+
+	Context("Archive rejecting remote", func() {
+		BeforeEach(func() {
+			Expect(os.MkdirAll(remoteDir, 0750)).To(Succeed())
+			archiveTestGit(ctx, remoteDir, "init", "--bare", "-b", "main")
+
+			initGitVault(ctx, vaultDir)
+			Expect(os.MkdirAll(filepath.Join(vaultDir, "Tasks"), 0750)).To(Succeed())
+			Expect(os.WriteFile(
+				filepath.Join(vaultDir, "Tasks", "done.md"),
+				[]byte("---\nstatus: completed\ncompleted_date: 2020-01-01\n---\n# done\n"),
+				0600,
+			)).To(Succeed())
+			archiveTestGit(ctx, vaultDir, "add", "-A")
+			archiveTestGit(ctx, vaultDir, "commit", "-m", "seed eligible")
+			archiveTestGit(ctx, vaultDir, "remote", "add", "origin", remoteDir)
+			archiveTestGit(ctx, vaultDir, "push", "-u", "origin", "main")
+
+			hookPath := filepath.Join(remoteDir, "hooks", "pre-receive")
+			Expect(os.WriteFile(
+				hookPath,
+				[]byte("#!/bin/sh\necho 'reject all pushes' >&2\nexit 1\n"),
+				0755,
+			)).To(Succeed())
+
+			writeConfig(`    archive:
+      enabled: true
+      after_days: 7
+`)
+		})
+
+		It("Archive cleanup reports skipped page and exits 1 after 5 attempts", func() {
+			GinkgoT().Setenv("XDG_CACHE_HOME", tempCacheDir)
+
+			out, err := archiveTestCaptureStdout(func() error {
+				return cli.Run(
+					ctx,
+					[]string{
+						"--config", configPath,
+						"archive", "cleanup", "--vault", "test",
+					},
+				)
+			})
+			Expect(err).NotTo(BeNil())
+			Expect(exitCodeOf(err)).To(Equal(1))
+			Expect(out).To(ContainSubstring(
+				"skipped done: push rejected after 5 attempts\n",
+			))
+			Expect(out).To(MatchRegexp(
+				`moved=0 pushes=0 attempts=5 elapsed=\d+\.\ds\n$`,
+			))
+		})
+
+		It("Archive cleanup honours --max-attempts 2 and exits 1", func() {
+			GinkgoT().Setenv("XDG_CACHE_HOME", tempCacheDir)
+
+			out, err := archiveTestCaptureStdout(func() error {
+				return cli.Run(
+					ctx,
+					[]string{
+						"--config", configPath,
+						"archive", "cleanup", "--vault", "test",
+						"--max-attempts", "2",
+					},
+				)
+			})
+			Expect(err).NotTo(BeNil())
+			Expect(exitCodeOf(err)).To(Equal(1))
+			Expect(out).To(ContainSubstring(
+				"skipped done: push rejected after 2 attempts\n",
+			))
+			Expect(out).To(MatchRegexp(
+				`moved=0 pushes=0 attempts=2 elapsed=\d+\.\ds\n$`,
+			))
+		})
+	})
 })

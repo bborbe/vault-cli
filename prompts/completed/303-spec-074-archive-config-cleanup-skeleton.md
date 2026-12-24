@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [074-archive-cleanup]
+summary: Added the optional per-vault archive config block with validation, the archive cleanup operation skeleton using its own bare cache clone, the vault-cli archive cleanup command with flags and output formatting, focused config/ops/CLI tests, integration registration, README docs and a CHANGELOG entry.
+execution_id: 3a0ca03f-401b-57ed-bd7e-f0601cbd4828-exec-303-spec-074-archive-config-cleanup-skeleton
+dark-factory-version: dev
 created: "2026-12-23T22:45:00Z"
 queued: "2026-12-23T21:41:55Z"
+started: "2026-12-24T08:43:59Z"
+completed: "2026-12-24T08:56:22Z"
 ---
 
 # Add the per-vault archive setting and the `archive cleanup` command skeleton

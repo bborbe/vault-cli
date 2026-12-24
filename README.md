@@ -90,6 +90,24 @@ as a `⚠️` warning on stdout, and still exits 0.
 - `ATTENTION_STORE_URL` — base URL of the attention store. Defaults to
   `http://127.0.0.1:18080`. The client has a 5s timeout.
 
+### Archive (optional)
+
+Each vault entry may carry an optional `archive` block. Archiving is off when
+the block is absent or when `enabled` is false. Enabling it requires a positive
+`after_days`; a vault that enables archiving without one fails config loading.
+
+```yaml
+vaults:
+  personal:
+    archive:
+      enabled: false
+      after_days: 30
+```
+
+`vault-cli archive cleanup` moves eligible finished task pages into
+`<tasks_dir>/archive/YYYY/MM/DD/<name>.md`. A vault with archiving disabled does
+nothing. See `docs/archive.md` for the layout.
+
 ## Usage
 
 ### Global Flags
@@ -242,6 +260,17 @@ characters (or of dots) becomes `Untitled`. The mapping is lossy — `:` becomes
 ` -`, so `A:B` and `A -B` both yield `A -B`. A name beginning with `-` is passed
 after `--`, as in `vault-cli filename sanitize -- "<name>"`, so it is taken as
 data rather than a flag.
+
+### archive
+
+```bash
+vault-cli archive cleanup --vault personal            # Move eligible finished task pages
+vault-cli archive cleanup --dry-run --vault personal  # Print the plan without writing
+```
+
+`archive cleanup` fetches the remote into its own bare cache clone and never
+writes, commits or pushes in the vault checkout. A vault with archiving disabled
+prints `archive: disabled` and does nothing.
 
 ### rollup
 

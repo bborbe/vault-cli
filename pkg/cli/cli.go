@@ -229,6 +229,7 @@ func NewRootCommand(ctx context.Context) *cobra.Command {
 	rootCmd.AddCommand(createRollupCommands(ctx, &configLoader, &vaultName, &outputFormat))
 	rootCmd.AddCommand(createFilenameCommands(ctx, &outputFormat))
 	rootCmd.AddCommand(createSyncTaskLinksCommand(ctx, &configLoader, &vaultName, &outputFormat))
+	rootCmd.AddCommand(createArchiveCommands(ctx, &configLoader, &vaultName, &outputFormat))
 
 	configCmd := &cobra.Command{
 		Use:   "config",

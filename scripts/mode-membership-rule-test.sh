@@ -208,6 +208,14 @@ check "self-exit gate admits modes 1 and 2" "found" \
 check "self-exit gate does not admit mode 3" "" \
 	"$(between "$TARGET" '### Phase 9.5' '### Closer panel' | grep -E 'Modes 1, 2 and 3|Modes 1 and 2 and 3|all modes' >/dev/null && echo found)"
 
+# --- Phase 9.5 runs the Go subcommand, and the command's own frontmatter must
+# permit it: without `Bash(claude-wrapper:*)` in allowed-tools the invocation is
+# denied under the command's permission set.
+check "session-close.md permits Bash(claude-wrapper:*)" "found" \
+	"$(awk '/^---$/{n++; next} n==1' "$ROOT/$TARGET" | grep -F 'Bash(claude-wrapper:*)' >/dev/null && echo found)"
+check "Phase 9.5 runs claude-wrapper self-exit" "found" \
+	"$(between "$TARGET" '### Phase 9.5' '### Closer panel' | grep -F 'claude-wrapper self-exit' >/dev/null && echo found)"
+
 # --- Phase 9.4 must invoke reflect NON-INTERACTIVELY. `commands/reflect.md` asks
 # two questions when run bare (which learnings, then `Proceed?`), so an
 # interactive invocation replaces the removed gate with a worse one: it blocks

@@ -14,6 +14,8 @@
 #
 # Among the carriers, the cutoff DATE lives in agents/goal-auditor.md alone; docs/goal-writing.md
 # names the constant only, so the two carriers cannot disagree on the boundary.
+# The goal-writing guide now lives in the vault library repo (github.com/bborbe/vault),
+# so it is read from the pinned Go module; agents/goal-auditor.md stays in this repo.
 #
 # Two self-checks, run on throwaway copies: strip the cutoff from ONE carrier
 # (docs/goal-writing.md) and require exactly it reported; then strip `closes SC`
@@ -31,6 +33,23 @@ CARRIERS=(
 	docs/goal-writing.md
 	agents/goal-auditor.md
 )
+
+# The goal-writing guide moved to github.com/bborbe/vault docs/; read it from the
+# pinned Go module so both carriers are still checked from one place.
+VAULT_MODULE=$(go list -m -f '{{.Dir}}' github.com/bborbe/vault 2>/dev/null || true)
+if [ -z "$VAULT_MODULE" ] || [ ! -f "$VAULT_MODULE/docs/goal-writing.md" ]; then
+	echo "❌ cannot locate docs/goal-writing.md in the github.com/bborbe/vault module (dir: ${VAULT_MODULE:-<none>})" >&2
+	exit 1
+fi
+
+# carrier_path <carrier> — the file holding a carrier. docs/goal-writing.md is read
+# from the vault module; every other carrier is repo-relative.
+carrier_path() {
+	case "$1" in
+	docs/goal-writing.md) printf '%s/docs/goal-writing.md' "$VAULT_MODULE" ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
 
 # Writers of goal `# Tasks` lines must emit the required form, or every goal
 # they create is flagged by the auditor that enforces it.
@@ -65,8 +84,8 @@ missing_cutoff() { # missing_cutoff <dir> -> prints carriers lacking the constan
 }
 
 for f in "${CARRIERS[@]}"; do
-	check "$f names closes SC<n>" yes "$(has "$f" 'closes SC')"
-	check "$f names CLOSES_SC_REQUIRED_AS_OF" yes "$(has "$f" 'CLOSES_SC_REQUIRED_AS_OF')"
+	check "$f names closes SC<n>" yes "$(has "$(carrier_path "$f")" 'closes SC')"
+	check "$f names CLOSES_SC_REQUIRED_AS_OF" yes "$(has "$(carrier_path "$f")" 'CLOSES_SC_REQUIRED_AS_OF')"
 done
 
 check "goal-auditor flags missing reference" yes "$(has agents/goal-auditor.md 'names no Success Criterion')"
@@ -83,7 +102,10 @@ for w in "${WRITERS[@]}"; do
 done
 
 # Single source for the cutoff date: exactly one carrier holds it.
-date_carriers=$(grep -lE 'CLOSES_SC_REQUIRED_AS_OF.{0,60}2026-10-08|2026-10-08.{0,60}CLOSES_SC_REQUIRED_AS_OF' "${CARRIERS[@]}" | tr '\n' ' ')
+date_carriers=""
+for f in "${CARRIERS[@]}"; do
+	grep -qE 'CLOSES_SC_REQUIRED_AS_OF.{0,60}2026-10-08|2026-10-08.{0,60}CLOSES_SC_REQUIRED_AS_OF' "$(carrier_path "$f")" && date_carriers="$date_carriers$f "
+done
 check "cutoff date held by goal-auditor alone" "agents/goal-auditor.md " "$date_carriers"
 
 old_form=$(grep -rlF -- '(→ SC' docs agents commands | tr '\n' ' ')
@@ -94,7 +116,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 for f in "${CARRIERS[@]}"; do
 	mkdir -p "$tmp/$(dirname "$f")"
-	cp "$f" "$tmp/$f"
+	cp "$(carrier_path "$f")" "$tmp/$f"
 done
 sed -i.bak 's/CLOSES_SC_REQUIRED_AS_OF/REMOVED/g' "$tmp/docs/goal-writing.md"
 check "self-check reports exactly the stripped carrier" "docs/goal-writing.md" "$(missing_cutoff "$tmp")"

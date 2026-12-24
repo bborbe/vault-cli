@@ -54,7 +54,7 @@ vault-cli task get "<name>" status --output json
 vault-cli task get "<name>" phase --output json
 ```
 
-**Ownership gate.** Classify the task's `claude_session_id` per [`docs/session-liveness.md`](../docs/session-liveness.md) — the single liveness definition; do not restate it here.
+**Ownership gate.** Classify the task's `claude_session_id` per [`docs/session-liveness.md`](https://github.com/bborbe/vault/blob/master/docs/session-liveness.md) — the single liveness definition; do not restate it here.
 
 - Owner is `live` **and** names a session other than this one → stop before any mutation:
   - **ASK mode** → surface the owner and require an explicit answer before continuing.

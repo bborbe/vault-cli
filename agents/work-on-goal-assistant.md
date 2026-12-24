@@ -185,7 +185,7 @@ When the recommended task itself reads `role: human` (`vault-cli task get "<name
 
 For the recommended task (skip if the recommendation is "mark goal complete"), classify its session state from the task's `claude_session_id` frontmatter. This is the goal session's handoff signal (Start / Resume / leave-alone) — it is NEVER the task's `status` field.
 
-**The rule lives in [`docs/session-liveness.md`](../docs/session-liveness.md)** — the single definition of `live` / `quiet` / `indeterminate` / `none`. Read it there; do not restate it here. The state that matters most for this handoff is `indeterminate` (a fresh transcript with no process, or an id with no transcript): it cannot be proven dead, so surface it rather than offering a Start that would collide.
+**The rule lives in [`docs/session-liveness.md`](https://github.com/bborbe/vault/blob/master/docs/session-liveness.md)** — the single definition of `live` / `quiet` / `indeterminate` / `none`. Read it there; do not restate it here. The state that matters most for this handoff is `indeterminate` (a fresh transcript with no process, or an id with no transcript): it cannot be proven dead, so surface it rather than offering a Start that would collide.
 
 Report the state in the output format as `🔌 Session state: <live|quiet|indeterminate|none>`.
 

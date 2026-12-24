@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- docs: move the vault-system writing guides (`task-writing`, `goal-writing`, `objective-writing`, `theme-writing`, `vision-writing`, `daily-notes`, `park-watches`, `session-liveness`, `a2a-default-cluster`, `worker-manager-launchers`, `baseline-file`) to `github.com/bborbe/vault` `docs/`, and point the remaining links at the library pages
+
 ## v0.229.2
 
 - refactor: move `pkg/domain`, `pkg/config` and `pkg/attention` to `github.com/bborbe/vault` (v0.2.0); the old `vault-cli` import paths stay as type aliases and `vault-cli/mocks` re-exports the moved config mocks, so consumers switch one at a time

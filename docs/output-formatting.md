@@ -69,7 +69,7 @@ Two or three lines, not a paragraph:
 - `MINE` = `$CLAUDE_CODE_SESSION_ID` (harness-set), kept only when the transcript `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<enc-session-project-dir>/<MINE>.jsonl` exists (transcript dir name is canonical, per `session-close.md`).
 - `IDS` = the linked file's `claude_session_id` ∪ `metrics_sessions[].session_id` frontmatter values.
 - Always render `, session <MINE8> (this one)` when `MINE` is set; when unset, render `, session <first id8>` (no "(this one)" — can't identify self).
-- **Peer clause** — append ` · ⚠️ also claimed by peer <id8>` for each `IDS` id ≠ `MINE` whose session state is `live`. Liveness per [`session-liveness.md`](session-liveness.md) — the single definition; do not restate it inline. Comma-join multiple peers.
+- **Peer clause** — append ` · ⚠️ also claimed by peer <id8>` for each `IDS` id ≠ `MINE` whose session state is `live`. Liveness per [`session-liveness.md`](https://github.com/bborbe/vault/blob/master/docs/session-liveness.md) — the single definition; do not restate it inline. Comma-join multiple peers.
 
 ### Counts
 
@@ -80,7 +80,7 @@ Two or three lines, not a paragraph:
 
 ### Conditional segments
 
-- ` · binding: <value>` — only when goal frontmatter has a `binding:` field (see `docs/goal-writing.md` § Frontmatter).
+- ` · binding: <value>` — only when goal frontmatter has a `binding:` field (see [`docs/goal-writing.md`](https://github.com/bborbe/vault/blob/master/docs/goal-writing.md) § Frontmatter).
 - `📌 Task:` for `goal-status` names the goal's next open task (leading-`[[...]]` walk per `execute-goal.md` step 7, first status ∉ {completed, aborted}); none open → `📌 Task: none — all tasks complete`. **A struck row — `- [ ] ~~[[Task]]~~` — is skipped by the walk**, on the same rule as § Counts. The walk keys on list items, not on checkboxes, and a struck row is still a list item with a leading wikilink, so without the exclusion it resolves and wins. Naming it points the reader at a task its owner has already retired, which is the failure the struck-row convention exists to prevent.
 - `task-status` with no `goals:` frontmatter → `🎯 Goal: (no goal linked)`; goal file missing → `🎯 Goal: <title> — (goal file missing)`. The pair is still emitted.
 
@@ -103,7 +103,7 @@ Two or three lines, not a paragraph:
 
 Every `list --output json` command (`task`, `goal`, `topic`, `theme`, `objective`, `vision`) shares one read model, so a field added there surfaces on all six.
 
-- `claude_session_id` — emitted verbatim when the page's frontmatter carries the key, omitted when it does not. On a goal or topic page it records the manager session that armed the page; on a task page, the session working it. It is written by the producer (claude-supervisor) through the generic `goal set` / `topic set` verbs. The list model only reads it: nothing derives, normalizes, or writes it back, and no CLI flag sets it. The retired second session field is no longer surfaced, and nothing reads it any more — both vaults are migrated and no writer emits it. See [`goal-writing.md`](goal-writing.md) § Session (`claude_session_id`).
+- `claude_session_id` — emitted verbatim when the page's frontmatter carries the key, omitted when it does not. On a goal or topic page it records the manager session that armed the page; on a task page, the session working it. It is written by the producer (claude-supervisor) through the generic `goal set` / `topic set` verbs. The list model only reads it: nothing derives, normalizes, or writes it back, and no CLI flag sets it. The retired second session field is no longer surfaced, and nothing reads it any more — both vaults are migrated and no writer emits it. See [`goal-writing.md`](https://github.com/bborbe/vault/blob/master/docs/goal-writing.md) § Session (`claude_session_id`).
 
 ## Anti-patterns
 

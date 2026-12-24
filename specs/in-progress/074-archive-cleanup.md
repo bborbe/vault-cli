@@ -1,12 +1,9 @@
 ---
-status: completed
+status: prompted
 approved: "2026-12-23T21:10:32Z"
 generating: "2026-12-23T21:32:54Z"
 prompted: "2026-12-23T21:32:54Z"
-verifying: "2026-12-24T10:58:33Z"
-completed: "2026-12-24T10:58:39Z"
 branch: dark-factory/archive-cleanup
-task: 65b2a010-a8fb-5c11-b58c-a6e3a81f94d8
 ---
 
 ## Summary

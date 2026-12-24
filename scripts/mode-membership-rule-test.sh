@@ -186,7 +186,7 @@ check "mode-3 header does not read as an outright exclusion" "" \
 # --- the mode-2 closer must carry NO operator menu. The panel used to end on
 # `pick any — 1. /vault-cli:reflect · 2. /coding:self-improve · 3. review the
 # runbook gap · 4. nothing — close`. That menu minted an attention card, and
-# `session-self-exit.py` refuses while a card is open for the session, so a
+# `claude-wrapper self-exit` refuses while a card is open for the session, so a
 # finished worker held its pane open until a human answered — the gate this
 # whole change removes. Membership is the WRONG assertion for this surface: the
 # old menu named all three signals and was still the defect, so the pin is its
@@ -212,7 +212,7 @@ check "self-exit gate does not admit mode 3" "" \
 # two questions when run bare (which learnings, then `Proceed?`), so an
 # interactive invocation replaces the removed gate with a worse one: it blocks
 # before the exit this phase exists to reach, and mints the card that makes
-# `session-self-exit.py` refuse. The flag is the whole fix, so it is pinned.
+# `claude-wrapper self-exit` refuse. The flag is the whole fix, so it is pinned.
 check "mode-2 default invokes reflect with --non-interactive" "found" \
 	"$(between "$TARGET" '### Phase 9.4' '### Phase 9.5' | grep -F 'vault-cli:reflect --non-interactive' >/dev/null && echo found)"
 

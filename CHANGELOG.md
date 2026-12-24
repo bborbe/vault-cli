@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- refactor: `/vault-cli:session-close` ends a finished session with `claude-wrapper self-exit` (claude-supervisor) and `scripts/session-self-exit.py` with its test is deleted. The Python only closed the WezTerm pane, which leaves a dtach-held session running without a terminal; it then asked the operator to type `/exit` where nobody can. `session-close` now also says never to hand `/exit` over. Needs a claude-wrapper that has the `self-exit` subcommand
+
 ## v0.228.2
 
 - fix: `/vault-cli:complete-task` counts the open Success Criteria and Definition of Done boxes through `scripts/gating-box-count.sh`. The inline awk used `$0`, which the harness replaced with the task name, so the check could not run when a task name was passed. A test now rejects shell positionals in every command that takes arguments.

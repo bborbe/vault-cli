@@ -1,6 +1,6 @@
 # Park watches
 
-A **park** is a session that ends its own pane while its task stays `in_progress` with a future `defer_date`. A **park watch** is the record that says who will wake it. This page is the contract between the two plugins that share it: `claude-supervisor` produces and reads park watches, and `vault-cli`'s `session-self-exit.py` reads them to decide whether a park may proceed.
+A **park** is a session that ends itself while its task stays `in_progress` with a future `defer_date`. A **park watch** is the record that says who will wake it. `claude-supervisor` owns both sides: `park-event` writes the watches, and `claude-wrapper self-exit` reads them to decide whether a park may proceed. `/vault-cli:session-close` relies on that contract, which is why it is described here.
 
 The rule this page exists for: **a park with no watch never wakes.** A session that exits into silence is indistinguishable from one that finished, so the exit is refused instead.
 
@@ -8,7 +8,7 @@ The rule this page exists for: **a park with no watch never wakes.** A session t
 
 `$PARK_EVENT_STATE_DIR`, defaulting to `~/.claude/state/park-events/`. One JSON file per event key, plus `*.lock` files that are normal during a concurrent `register`.
 
-The store path is fixed by its producer and is **never** derived from `CLAUDE_CONFIG_DIR`. `park-event.py` honours only `PARK_EVENT_STATE_DIR` and `Path.home()`, so a store derived from the config dir would read an empty directory under every verify or fleet session and refuse parks that are in fact registered. The producer's *location* and the store's *path* resolve by different rules — do not conflate them.
+The store path is **never** derived from `CLAUDE_CONFIG_DIR`.
 
 ## Record schema
 
@@ -25,13 +25,11 @@ The store path is fixed by its producer and is **never** derived from `CLAUDE_CO
 
 ## The guard
 
-`scripts/session-self-exit.py` consults the store at both accept points — a parked **task** and a parked **goal/topic** page — and on the decision path, so the real exit is guarded exactly as `--dry-run` is. It is **read-only**: it never writes, creates or deletes anything under the store, and it never imports or shells out to `park-event.py`, because vault-cli must keep working when claude-supervisor is not installed.
+`claude-wrapper self-exit` consults the store for a parked **task** and a parked **goal/topic** page, for the real exit exactly as for `--dry-run`. It is **read-only**.
 
 | Condition | Behaviour |
 |---|---|
-| No `park-event.py` under the resolved plugin-cache root | **Fail open** — exit 0 with one warning. The host has no park mechanism, so a refusal would block every park on a mechanism it does not have. |
-| Producer present, store directory absent | **Refuse.** A missing directory is "no watch", not "fail open" — a fresh install creates it on the first `register`, and conflating the two would let any host whose store was never created bypass the guard. |
-| Producer absent, store present and readable | Fail open, one warning. Readability is not the test; a stale directory outlives its plugin and is inert. |
+| Store directory absent | **Refuse.** A missing directory is "no watch"; the first `register` creates it. |
 | A record naming this session | **Allow** — `parked until <defer_date>`, exit 0. |
 | Records naming only other sessions | **Refuse**, naming the session and the missing watch. |
 | A malformed record | Skipped, one warning naming the file; the remaining records are still consulted. |
@@ -43,10 +41,10 @@ The refusal is distinguishable from the existing "`defer_date` already elapsed" 
 ## Registering and inspecting
 
 ```bash
-python3 ~/.claude/plugins/cache/claude-supervisor/supervisor/*/scripts/park-event.py register \
+park-event register \
   --task "<task name>" --event "<what it waits on>" --recheck "<ISO instant>"
-python3 .../park-event.py list    # every watch
-python3 .../park-event.py due     # watches whose recheck instant has passed
+park-event list    # every watch
+park-event due     # watches whose recheck instant has passed
 ```
 
 `commands/session-close.md` Phase 4.5 names registration as a precondition of parking, so a session following the doctrine does not hit the refusal blind.

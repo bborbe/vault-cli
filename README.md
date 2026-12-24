@@ -24,7 +24,7 @@ vault-cli is the **operator-side surface** for the bborbe task / agent system:
 
 vault-cli reads and mutates the vault that the pipeline materializes. Its only pipeline write is opt-in and narrow: when the config file names brokers, clearing a task's assignee publishes one `agent-escalation` notification into the shared notification core, so a park performed by hand tells the agent side what happened.
 
-Full system map: [recurring-task-creator/docs/system-map.md](https://github.com/bborbe/recurring-task-creator/blob/master/docs/system-map.md).
+End-to-end overview: [From Vault Task to Agent and Back](https://github.com/bborbe/agent/blob/master/docs/task-to-agent-and-back.md).
 
 ## Installation
 

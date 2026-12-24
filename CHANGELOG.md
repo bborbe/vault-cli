@@ -8,9 +8,8 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## v0.229.1
+## Unreleased
 
-- docs: link the end-to-end task overview in the README instead of the old system map
 - feat: `archive cleanup` keeps a finished page live while an open task, goal or topic names it in `blocked_by` or `goals` (operator, 2026-12-24, card b137b7244bd18a5bd390f7de736d7c19), reporting it as `kept <name>: <reason>` (JSON `kept`) without making the run exit 1; a finished referrer does not keep the page and the referenced names are computed once per run
 - fix: `archive cleanup` skips a live page whose archive destination already exists — the same archive path, or any archived page with the same filename — and reports it as skipped, so a move never overwrites an archived page and never leaves two archive copies with one name
 - feat: `vault-cli task check-name <name>` reports whether a task filename stem or `task_identifier` already exists live or in the archive, printing the existing path and exiting non-zero on a hit; the task creator agent runs it before writing so an archived page no longer produces a duplicate
@@ -19,6 +18,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 - feat: `archive cleanup` now enforces the eligibility rules (terminal status, age, live lock, finished goals, non-recurring), resolves a missing `completed_date` in one history pass, moves pages in plumbing-built batched commits pushed as fast-forwards, and retries rejected pushes with a bounded random wait before reporting skipped pages
 - feat: `task list --archived` lists archived task pages under `<tasks_dir>/archive` and emits their `archive_path` in JSON; goal task link sync (`--sync-boxes` and `--goal`) now includes archived tasks
 - feat: per-vault `archive` setting (off by default) and `vault-cli archive cleanup` move eligible finished task pages to `<tasks_dir>/archive/YYYY/MM/DD/<name>.md` in batched guarded commits pushed fast-forward only from the tool's own cache clone, with a dry run, bounded retries and skipped-page reporting; `task list --archived`, archive-aware goal task link sync, `task check-name` and move-back on write cover archived pages. Archiving must not be switched on for a vault until the vault-api archive-aware index and every tool fix the compatibility check names are released and deployed before switching the vault on; the agent vault is switched on only after a measurement on a copy
+
+## v0.229.1
+
+- docs: link the end-to-end task overview in the README instead of the old system map
 
 ## v0.229.0
 

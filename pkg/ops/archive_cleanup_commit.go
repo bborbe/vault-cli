@@ -12,6 +12,7 @@ import (
 	"math/rand"
 	"os"
 	"os/exec"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -80,6 +81,59 @@ func validateArchiveMovePaths(
 		return errors.Errorf(ctx, "archive source path %q escapes tasks_dir", livePath)
 	}
 	return nil
+}
+
+// archiveCollision is one page dropped from a batch because moving it would
+// overwrite or duplicate a page already in the archive.
+type archiveCollision struct {
+	name   string
+	reason string
+}
+
+// archiveDropArchiveCollisions removes pages whose archive destination would
+// collide with a page already under <tasks_dir>/archive/ in the fetched head:
+// either the exact destination path exists, or any archived page already
+// carries the same filename. A move therefore never overwrites an archived page
+// and never leaves two archive copies with one filename; the dropped pages are
+// reported as skipped.
+func archiveDropArchiveCollisions(
+	snapshot *archiveSnapshot,
+	tasksDir string,
+	pages []archiveEligiblePage,
+) ([]archiveEligiblePage, []archiveCollision) {
+	prefix := archiveDirPrefix(tasksDir)
+	archiveBase := prefix + "archive/"
+	existingByBase := make(map[string]string)
+	for entryPath, entry := range snapshot.entries {
+		if entry.Type != "blob" || !strings.HasPrefix(entryPath, archiveBase) {
+			continue
+		}
+		base := path.Base(entryPath)
+		if _, seen := existingByBase[base]; !seen {
+			existingByBase[base] = entryPath
+		}
+	}
+	kept := make([]archiveEligiblePage, 0, len(pages))
+	collided := make([]archiveCollision, 0)
+	for _, page := range pages {
+		dest := archiveBase + page.Finish.UTC().Format("2006/01/02") + "/" + page.Name + ".md"
+		if _, exists := snapshot.entries[dest]; exists {
+			collided = append(collided, archiveCollision{
+				name:   page.Name,
+				reason: "archive destination already exists: " + dest,
+			})
+			continue
+		}
+		if existing, exists := existingByBase[page.Name+".md"]; exists {
+			collided = append(collided, archiveCollision{
+				name:   page.Name,
+				reason: "archive page with the same name already exists: " + existing,
+			})
+			continue
+		}
+		kept = append(kept, page)
+	}
+	return kept, collided
 }
 
 // archiveBuildCommit builds one commit with git plumbing against a temporary

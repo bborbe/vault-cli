@@ -88,6 +88,17 @@ func (o *archiveCleanupOperation) archiveProcessBatch(
 		if len(remaining) == 0 {
 			return snapshot, needFullRecheck, nil
 		}
+		var collided []archiveCollision
+		remaining, collided = archiveDropArchiveCollisions(snapshot, options.TasksDir, remaining)
+		for _, c := range collided {
+			result.Skipped = append(result.Skipped, ArchiveSkipped{
+				Name:   c.name,
+				Reason: c.reason,
+			})
+		}
+		if len(remaining) == 0 {
+			return snapshot, needFullRecheck, nil
+		}
 		commitSHA, moves, err := o.archivePrepareCommit(
 			ctx, cloneDir, snapshot.head, options.TasksDir, remaining,
 		)

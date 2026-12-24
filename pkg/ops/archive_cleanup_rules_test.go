@@ -420,6 +420,71 @@ var _ = Describe("Archive cleanup eligibility rules", func() {
 		})
 	})
 
+	Context("Archive destination collision", func() {
+		It("Archive skips live page when the archive already holds a page of the same name", func() {
+			f := newArchiveRulesFixture(ctx)
+			archivedContent := "---\nstatus: completed\ncompleted_date: 2026-12-01\n---\n# done\n\nold archived body\n"
+			archiveWriteFile(
+				filepath.Join(f.checkoutDir, "25 Tasks", "archive", "2026", "12", "15", "done.md"),
+				archivedContent,
+			)
+			liveContent := f.writePage("done", "status: completed\ncompleted_date: 2026-12-15\n")
+			f.commit(ctx, "2026-12-20T10:00:00Z", "seed")
+			f.push(ctx)
+			beforeHead := archiveRemoteHead(ctx, f.remoteDir)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(0))
+			Expect(result.Pushes).To(Equal(0))
+			Expect(result.Skipped).To(HaveLen(1))
+			Expect(result.Skipped[0].Name).To(Equal("done"))
+			Expect(result.Skipped[0].Reason).To(ContainSubstring("already exists"))
+
+			Expect(archiveRemoteHead(ctx, f.remoteDir)).To(Equal(beforeHead))
+			paths := archiveRemotePaths(ctx, f.remoteDir)
+			Expect(paths).To(ContainElement("25 Tasks/done.md"))
+			liveBlob, ok := archiveRemoteBlob(ctx, f.remoteDir, "25 Tasks/done.md")
+			Expect(ok).To(BeTrue())
+			Expect(liveBlob).To(Equal(liveContent))
+			archivedBlob, ok := archiveRemoteBlob(ctx, f.remoteDir, "25 Tasks/archive/2026/12/15/done.md")
+			Expect(ok).To(BeTrue())
+			Expect(string(archivedBlob)).To(Equal(archivedContent))
+		})
+
+		It("Archive skips live page when another archive folder holds the same name", func() {
+			f := newArchiveRulesFixture(ctx)
+			archivedContent := "---\nstatus: completed\ncompleted_date: 2026-11-01\n---\n# done\n\nolder archived body\n"
+			archiveWriteFile(
+				filepath.Join(f.checkoutDir, "25 Tasks", "archive", "2026", "11", "01", "done.md"),
+				archivedContent,
+			)
+			liveContent := f.writePage("done", "status: completed\ncompleted_date: 2026-12-15\n")
+			f.commit(ctx, "2026-12-20T10:00:00Z", "seed")
+			f.push(ctx)
+			beforeHead := archiveRemoteHead(ctx, f.remoteDir)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(0))
+			Expect(result.Pushes).To(Equal(0))
+			Expect(result.Skipped).To(HaveLen(1))
+			Expect(result.Skipped[0].Name).To(Equal("done"))
+			Expect(result.Skipped[0].Reason).To(ContainSubstring("same name"))
+
+			Expect(archiveRemoteHead(ctx, f.remoteDir)).To(Equal(beforeHead))
+			paths := archiveRemotePaths(ctx, f.remoteDir)
+			Expect(paths).To(ContainElement("25 Tasks/done.md"))
+			Expect(paths).NotTo(ContainElement("25 Tasks/archive/2026/12/15/done.md"))
+			liveBlob, ok := archiveRemoteBlob(ctx, f.remoteDir, "25 Tasks/done.md")
+			Expect(ok).To(BeTrue())
+			Expect(liveBlob).To(Equal(liveContent))
+			archivedBlob, ok := archiveRemoteBlob(ctx, f.remoteDir, "25 Tasks/archive/2026/11/01/done.md")
+			Expect(ok).To(BeTrue())
+			Expect(string(archivedBlob)).To(Equal(archivedContent))
+		})
+	})
+
 	Context("Archive history fallback", func() {
 		It("Archive uses the status-setting commit date when a later edit exists", func() {
 			f := newArchiveRulesFixture(ctx)

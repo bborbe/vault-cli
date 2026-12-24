@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.229.1
 
 - docs: link the end-to-end task overview in the README instead of the old system map
 - feat: `archive cleanup` keeps a finished page live while an open task, goal or topic names it in `blocked_by` or `goals` (operator, 2026-12-24, card b137b7244bd18a5bd390f7de736d7c19), reporting it as `kept <name>: <reason>` (JSON `kept`) without making the run exit 1; a finished referrer does not keep the page and the referenced names are computed once per run

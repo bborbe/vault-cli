@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [074-archive-cleanup]
+summary: Documented the archive layout, eligibility rules, batching safety, rollout precondition and command help in docs/archive.md, README.md, pkg/cli/archive.go and CHANGELOG.md
+execution_id: 54b2c11c-1cb5-5ebe-8e7c-ce33000d94d6-exec-307-spec-074-archive-docs-changelog
+dark-factory-version: dev
 created: "2026-12-23T22:45:00Z"
 queued: "2026-12-23T21:41:55Z"
+started: "2026-12-24T12:34:42Z"
+completed: "2026-12-24T12:41:50Z"
 ---
 
 # Document the archive layout, eligibility rules and rollout precondition

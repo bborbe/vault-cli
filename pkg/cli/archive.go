@@ -21,16 +21,38 @@ import (
 const archiveCleanupLong = `Move eligible finished task pages into dated archive folders.
 
 Archive layout: <tasks_dir>/archive/YYYY/MM/DD/<name>.md
+Folder dates are UTC; the filename never changes and the page content is
+byte-identical to the live page.
+
+A page is eligible when its status is completed or aborted, its finish instant
+is strictly more than after_days before now (completed_date when present and
+parseable, otherwise the page's last commit date in UTC), it has no live lock,
+every declared goal is completed or aborted, and it is not recurring. Pages
+already under archive/ are never candidates.
+
+The command works in its own cache clone
+($XDG_CACHE_HOME/vault-cli/archive/<vault-name>, default
+~/.cache/vault-cli/archive/<vault-name>) and never modifies the vault checkout.
+Moves are committed in batches with archive: move messages and pushed
+fast-forward only; a rejected push is re-checked before retrying and skipped
+pages make the run exit 1.
 
 Flags:
   --dry-run                  print the plan without writing, committing or pushing
   --max-pages-per-commit N   cap the pages moved per commit (default 200)
   --max-pages-per-run N      cap the pages moved per run (default 1000)
-  --max-attempts N           cap push attempts (default 5)
+  --max-attempts N           cap push attempts per batch (default 5)
 
-A vault with archiving disabled does nothing and exits 0.
+A vault with archiving disabled prints "archive: disabled" and exits 0.
+A dry run prints "would move <name> -> archive/YYYY/MM/DD/<name>.md" per move.
+A real run prints "moved=<n> pushes=<n> attempts=<n> elapsed=<s>s".
 
-See docs/archive.md for the archive layout reference.`
+Rollout precondition: archiving must not be switched on for a vault until the
+vault-api archive-aware index and every tool fix the compatibility check names
+are released and deployed before switching the vault on. The agent vault is
+switched on only after a measurement on a copy.
+
+See docs/archive.md for the full reference.`
 
 // createArchiveCommands returns the parent "archive" command.
 func createArchiveCommands(

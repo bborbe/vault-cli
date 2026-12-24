@@ -1,10 +1,12 @@
 ---
-task: 54b2c11c-1cb5-5ebe-8e7c-ce33000d94d6
-status: prompted
+status: completed
 approved: "2026-12-23T21:10:32Z"
 generating: "2026-12-23T21:32:54Z"
 prompted: "2026-12-23T21:32:54Z"
+verifying: "2026-12-24T12:41:50Z"
+completed: "2026-12-24T12:41:57Z"
 branch: dark-factory/archive-cleanup
+task: 54b2c11c-1cb5-5ebe-8e7c-ce33000d94d6
 ---
 
 ## Summary

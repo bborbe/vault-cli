@@ -47,7 +47,8 @@ format:
 
 .PHONY: generate
 generate:
-	rm -rf mocks avro
+	find mocks -type f -name '*.go' ! -name 'aliases.go' -delete 2>/dev/null || true
+	rm -rf avro
 	mkdir -p mocks
 	echo "package mocks" > mocks/mocks.go
 	go generate -mod=mod ./...

@@ -292,7 +292,7 @@ func (c *completeOperation) setCompletedStatus(
 			}, errors.Wrap(ctx, err, "set gate_successor")
 		}
 	}
-	if err := task.SetStatus(domain.TaskStatusCompleted); err != nil {
+	if err := task.SetStatus(ctx, domain.TaskStatusCompleted); err != nil {
 		return MutationResult{
 			Success: false,
 			Error:   err.Error(),

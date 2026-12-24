@@ -148,7 +148,7 @@ func (d *deferOperation) findAndDeferTask(
 	// visibility gate, so a paused task stays paused when its date is set.
 	if status := task.Status(); status == domain.TaskStatusNext ||
 		status == domain.TaskStatusBacklog {
-		if err := task.SetStatus(domain.TaskStatusInProgress); err != nil {
+		if err := task.SetStatus(ctx, domain.TaskStatusInProgress); err != nil {
 			return nil, errors.Wrap(ctx, err, "set status to in_progress")
 		}
 	}

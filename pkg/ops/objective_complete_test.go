@@ -70,7 +70,7 @@ var _ = Describe("ObjectiveCompleteOperation", func() {
 
 	Context("objective already completed", func() {
 		BeforeEach(func() {
-			_ = objective.SetStatus(domain.ObjectiveStatusCompleted)
+			_ = objective.SetStatus(ctx, domain.ObjectiveStatusCompleted)
 			mockObjectiveStorage.FindObjectiveByNameReturns(objective, nil)
 		})
 

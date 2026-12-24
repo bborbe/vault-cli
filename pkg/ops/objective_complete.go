@@ -65,7 +65,7 @@ func (o *objectiveCompleteOperation) Execute(
 		return MutationResult{Success: false, Error: msg}, errors.Errorf(ctx, "%s", msg)
 	}
 
-	_ = objective.SetStatus(domain.ObjectiveStatusCompleted)
+	_ = objective.SetStatus(ctx, domain.ObjectiveStatusCompleted)
 	objective.SetCompleted(libtime.ToDate(o.currentDateTime.Now().Time()).Ptr())
 
 	if err := o.objectiveStorage.WriteObjective(ctx, objective); err != nil {

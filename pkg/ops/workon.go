@@ -117,7 +117,7 @@ func (w *workOnOperation) Execute(
 		return MutationResult{Success: false, Error: err.Error()}, err
 	}
 
-	_ = task.SetStatus(domain.TaskStatusInProgress)
+	_ = task.SetStatus(ctx, domain.TaskStatusInProgress)
 
 	if w := applyAssigneeMatrix(task, assignee); w != "" {
 		warnings = append(warnings, w)

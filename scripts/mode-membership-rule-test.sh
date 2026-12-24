@@ -213,6 +213,8 @@ check "self-exit gate does not admit mode 3" "" \
 # denied under the command's permission set.
 check "session-close.md permits Bash(claude-wrapper:*)" "found" \
 	"$(awk '/^---$/{n++; next} n==1' "$ROOT/$TARGET" | grep -F 'Bash(claude-wrapper:*)' >/dev/null && echo found)"
+check "session-close.md permits Bash(park-event:*)" "found" \
+	"$(awk '/^---$/{n++; next} n==1' "$ROOT/$TARGET" | grep -F 'Bash(park-event:*)' >/dev/null && echo found)"
 check "Phase 9.5 runs claude-wrapper self-exit" "found" \
 	"$(between "$TARGET" '### Phase 9.5' '### Closer panel' | grep -F 'claude-wrapper self-exit' >/dev/null && echo found)"
 

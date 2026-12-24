@@ -568,6 +568,7 @@ func (o *archiveCleanupOperation) readArchiveHistory(
 		"--format=commit:%ct",
 		"--raw",
 		"--no-renames",
+		"-z",
 		head,
 		"--",
 		tasksDirArg,
@@ -584,8 +585,10 @@ func (o *archiveCleanupOperation) readArchiveHistory(
 	return parseArchiveHistory(ctx, stdout, pathSet)
 }
 
-// parseArchiveHistory parses `git log --format=commit:%ct --raw --no-renames`
-// output and keeps only entries for paths in pathSet.
+// parseArchiveHistory parses `git log --format=commit:%ct --raw --no-renames -z`
+// output and keeps only entries for paths in pathSet. With -z every record is
+// NUL-terminated and paths are emitted verbatim (never quoted by core.quotePath),
+// so a non-ASCII filename matches the pathSet built from `ls-tree -z` exactly.
 func parseArchiveHistory(
 	ctx context.Context,
 	output []byte,
@@ -594,26 +597,32 @@ func parseArchiveHistory(
 	history := make(map[string][]archiveHistoryEntry, len(pathSet))
 	var commitTime time.Time
 	hasTime := false
-	for _, rawLine := range strings.Split(string(output), "\n") {
-		line := strings.TrimSuffix(rawLine, "\r")
-		if strings.HasPrefix(line, "commit:") {
+	tokens := strings.Split(string(output), "\x00")
+	for i := 0; i < len(tokens); i++ {
+		token := strings.TrimLeft(tokens[i], "\r\n")
+		if token == "" {
+			continue
+		}
+		if strings.HasPrefix(token, "commit:") {
 			seconds, parseErr := strconv.ParseInt(
-				strings.TrimPrefix(line, "commit:"), 10, 64,
+				strings.TrimPrefix(token, "commit:"), 10, 64,
 			)
 			if parseErr != nil {
-				return nil, errors.Wrapf(ctx, parseErr, "parse commit timestamp %q", line)
+				return nil, errors.Wrapf(ctx, parseErr, "parse commit timestamp %q", token)
 			}
 			commitTime = time.Unix(seconds, 0).UTC()
 			hasTime = true
 			continue
 		}
-		if !hasTime || !strings.HasPrefix(line, ":") {
+		if !hasTime || !strings.HasPrefix(token, ":") {
 			continue
 		}
-		entryPath, oldSHA, newSHA, ok := parseArchiveRawLine(line)
-		if !ok {
+		oldSHA, newSHA, ok := parseArchiveRawMeta(token)
+		if !ok || i+1 >= len(tokens) {
 			continue
 		}
+		i++
+		entryPath := tokens[i]
 		if _, wanted := pathSet[entryPath]; !wanted {
 			continue
 		}
@@ -626,18 +635,14 @@ func parseArchiveHistory(
 	return history, nil
 }
 
-// parseArchiveRawLine parses one `:oldmode newmode oldsha newsha status<TAB>path`
-// raw diff line.
-func parseArchiveRawLine(line string) (string, string, string, bool) {
-	tab := strings.IndexByte(line, '\t')
-	if tab < 0 {
-		return "", "", "", false
-	}
-	meta := strings.Fields(line[:tab])
+// parseArchiveRawMeta parses the `:oldmode newmode oldsha newsha status` token
+// of one -z raw diff record (the path is the following NUL-terminated token).
+func parseArchiveRawMeta(token string) (string, string, bool) {
+	meta := strings.Fields(token)
 	if len(meta) < 5 {
-		return "", "", "", false
+		return "", "", false
 	}
-	return line[tab+1:], meta[2], meta[3], true
+	return meta[2], meta[3], true
 }
 
 // collectArchiveHistorySHAs returns the unique non-zero old and new blob SHAs

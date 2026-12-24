@@ -17,6 +17,8 @@ import (
 	libtime "github.com/bborbe/time"
 )
 
+//counterfeiter:generate -o ../../mocks/archive-git-runner.go --fake-name ArchiveGitRunner . ArchiveGitRunner
+
 // ArchiveGitRunner runs git with a literal argv (never through a shell).
 // dir is the working directory; env is appended to os.Environ(); stdin is
 // passed to the command. stdout and stderr are returned separately even on
@@ -109,6 +111,8 @@ type ArchiveCleanupResult struct {
 	Kept []ArchiveSkipped `json:"kept,omitempty"`
 }
 
+//counterfeiter:generate -o ../../mocks/archive-cleanup-operation.go --fake-name ArchiveCleanupOperation . ArchiveCleanupOperation
+
 // ArchiveCleanupOperation moves eligible finished task pages into dated archive folders.
 type ArchiveCleanupOperation interface {
 	Execute(ctx context.Context, options ArchiveCleanupOptions) (ArchiveCleanupResult, error)
@@ -146,8 +150,8 @@ func (o *archiveCleanupOperation) Execute(
 		return ArchiveCleanupResult{}, err
 	}
 
-	started := time.Now()
 	now := o.currentDateTime.Now().Time()
+	started := now
 
 	branch, cloneDir, err := o.archivePrepareCache(ctx, options)
 	if err != nil {

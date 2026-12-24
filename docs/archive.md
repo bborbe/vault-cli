@@ -29,7 +29,7 @@ A vault entry in the vault-cli config may carry an optional `archive` block:
 vaults:
   personal:
     name: personal
-    path: ~/vaults/private-personal
+    path: <your-vault-path>
     archive:
       enabled: false   # switch on only after the rollout precondition below
       after_days: 30
@@ -52,8 +52,8 @@ fetched snapshot:
   The finish instant is taken from `completed_date` when present and parseable
   (a date-only value uses that calendar date as written); otherwise it is the
   last commit date of the page, in UTC.
-- **No live lock**: either `lock_id` is empty, or `lock_valid_until` is missing,
-  unparseable, or more than 2 minutes in the past. A `lock_id` with a missing or
+- **No live lock**: either `lock_id` is empty, or `lock_valid_until` is present,
+  parseable, and more than 2 minutes in the past. A `lock_id` with a missing or
   unparseable `lock_valid_until` counts as a live lock.
 - **Goals finished**: every goal declared in `goals:` is `completed` or
   `aborted` in the same fetched snapshot. A goal that cannot be resolved,
@@ -76,8 +76,8 @@ fetched snapshot:
 
 `vault-cli archive cleanup` never writes to the operator's vault checkout. It
 works in its own cache clone at
-`$XDG_CACHE_HOME/vault-cli/archive/<vault-name>` (default
-`~/.cache/vault-cli/archive/<vault-name>`). Uncommitted edits and unpushed
+`$XDG_CACHE_HOME/vault-cli/archive/<vault-name>` (or
+`<home>/.cache/vault-cli/archive/<vault-name>` when `XDG_CACHE_HOME` is unset). Uncommitted edits and unpushed
 commits in the checkout are untouched; the checkout sees the moves after its
 normal pull.
 

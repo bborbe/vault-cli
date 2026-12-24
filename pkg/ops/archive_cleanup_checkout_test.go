@@ -197,15 +197,7 @@ var _ = Describe("Archive cleanup checkout safety", func() {
 		f := newArchiveCheckoutFixture(ctx)
 		f.seedDirtyCheckout(ctx)
 
-		beforeStatus := archiveRunGit(ctx, f.checkoutDir, "status", "--porcelain")
-		beforeLog := archiveRunGit(ctx, f.checkoutDir, "log", "--oneline")
-		beforeFiles := map[string][]byte{
-			filepath.Join(f.checkoutDir, "Tasks", "other.md"):  archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "other.md")),
-			filepath.Join(f.checkoutDir, "Tasks", "local.md"):  archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "local.md")),
-			filepath.Join(f.checkoutDir, "Tasks", "done.md"):   archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "done.md")),
-			filepath.Join(f.checkoutDir, "Goals", "Goal A.md"): archiveFileBytes(filepath.Join(f.checkoutDir, "Goals", "Goal A.md")),
-		}
-		originalDone := beforeFiles[filepath.Join(f.checkoutDir, "Tasks", "done.md")]
+		beforeStatus, beforeLog, beforeFiles, originalDone := archiveCaptureCheckoutState(ctx, f)
 
 		result, err := f.operation().Execute(ctx, f.options())
 		Expect(err).To(BeNil())
@@ -222,15 +214,7 @@ var _ = Describe("Archive cleanup checkout safety", func() {
 		f.seedDirtyCheckout(ctx)
 		archiveInstallRejectFirstPushHook(ctx, f)
 
-		beforeStatus := archiveRunGit(ctx, f.checkoutDir, "status", "--porcelain")
-		beforeLog := archiveRunGit(ctx, f.checkoutDir, "log", "--oneline")
-		beforeFiles := map[string][]byte{
-			filepath.Join(f.checkoutDir, "Tasks", "other.md"):  archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "other.md")),
-			filepath.Join(f.checkoutDir, "Tasks", "local.md"):  archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "local.md")),
-			filepath.Join(f.checkoutDir, "Tasks", "done.md"):   archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "done.md")),
-			filepath.Join(f.checkoutDir, "Goals", "Goal A.md"): archiveFileBytes(filepath.Join(f.checkoutDir, "Goals", "Goal A.md")),
-		}
-		originalDone := beforeFiles[filepath.Join(f.checkoutDir, "Tasks", "done.md")]
+		beforeStatus, beforeLog, beforeFiles, originalDone := archiveCaptureCheckoutState(ctx, f)
 
 		result, err := f.operation().Execute(ctx, f.options())
 		Expect(err).To(BeNil())
@@ -243,3 +227,21 @@ var _ = Describe("Archive cleanup checkout safety", func() {
 		archiveExpectCheckoutPulled(ctx, f, originalDone)
 	})
 })
+
+// archiveCaptureCheckoutState captures the checkout's status, log and seeded
+// file bytes, and the original done page, so both untouched-checkout tests
+// compare against the same snapshot.
+func archiveCaptureCheckoutState(
+	ctx context.Context,
+	f *archiveCheckoutFixture,
+) (string, string, map[string][]byte, []byte) {
+	beforeStatus := archiveRunGit(ctx, f.checkoutDir, "status", "--porcelain")
+	beforeLog := archiveRunGit(ctx, f.checkoutDir, "log", "--oneline")
+	beforeFiles := map[string][]byte{
+		filepath.Join(f.checkoutDir, "Tasks", "other.md"):  archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "other.md")),
+		filepath.Join(f.checkoutDir, "Tasks", "local.md"):  archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "local.md")),
+		filepath.Join(f.checkoutDir, "Tasks", "done.md"):   archiveFileBytes(filepath.Join(f.checkoutDir, "Tasks", "done.md")),
+		filepath.Join(f.checkoutDir, "Goals", "Goal A.md"): archiveFileBytes(filepath.Join(f.checkoutDir, "Goals", "Goal A.md")),
+	}
+	return beforeStatus, beforeLog, beforeFiles, beforeFiles[filepath.Join(f.checkoutDir, "Tasks", "done.md")]
+}

@@ -109,7 +109,7 @@ var _ = Describe("Archive cleanup batch caps", func() {
 		for _, commit := range commits {
 			renames := archiveCountRenames(ctx, f.remoteDir, commit)
 			GinkgoWriter.Printf("Archive commit %s renames=%d\n", commit, renames)
-			Expect(renames).To(BeNumerically("<=", 200))
+			Expect(renames).To(Equal(200))
 		}
 	})
 })

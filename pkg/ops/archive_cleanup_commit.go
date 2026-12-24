@@ -109,7 +109,9 @@ func archiveDropArchiveCollisions(
 			continue
 		}
 		base := path.Base(entryPath)
-		if _, seen := existingByBase[base]; !seen {
+		// Keep the lexicographically smallest path per base so the reported
+		// collision reason is stable across runs (snapshot.entries is a map).
+		if existing, seen := existingByBase[base]; !seen || entryPath < existing {
 			existingByBase[base] = entryPath
 		}
 	}

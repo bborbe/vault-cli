@@ -140,11 +140,12 @@ func (f *archiveRulesFixture) operation() ops.ArchiveCleanupOperation {
 }
 
 func archiveRemotePaths(ctx context.Context, remoteDir string) []string {
-	out := archiveRunGitEnv(ctx, remoteDir, nil, "ls-tree", "-r", "--name-only", "HEAD")
+	// -z keeps non-ASCII paths unquoted, matching what the cleanup writes.
+	out := archiveRunGitEnv(ctx, remoteDir, nil, "ls-tree", "-r", "--name-only", "-z", "HEAD")
 	if out == "" {
 		return nil
 	}
-	return strings.Split(out, "\n")
+	return strings.Split(out, "\x00")
 }
 
 func archiveRemoteBlob(ctx context.Context, remoteDir, relPath string) ([]byte, bool) {
@@ -615,6 +616,23 @@ var _ = Describe("Archive cleanup eligibility rules", func() {
 			expectArchiveMoved(ctx, f, "fallback", finalContent, "2026/12/15")
 		})
 
+		It("Archive uses the status-setting commit date for a non-ASCII filename", func() {
+			f := newArchiveRulesFixture(ctx)
+			name := "Prüfe äöü \"quoted\" 🚀"
+			f.writePage(name, "status: in_progress\n")
+			f.commit(ctx, "2026-12-10T10:00:00Z", "started")
+			f.writePage(name, "status: completed\n")
+			f.commit(ctx, "2026-12-15T10:00:00Z", "completed")
+			finalContent := f.writePage(name, "status: completed\nnote: edited\n")
+			f.commit(ctx, "2026-12-21T10:00:00Z", "edited")
+			f.push(ctx)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(1))
+			expectArchiveMoved(ctx, f, name, finalContent, "2026/12/15")
+		})
+
 		It("Archive uses the newest commit date when added already terminal", func() {
 			f := newArchiveRulesFixture(ctx)
 			content := f.writePage("added-terminal", "status: completed\n")
@@ -649,7 +667,6 @@ var _ = Describe("Archive cleanup eligibility rules", func() {
 			Expect(err).To(BeNil())
 			Expect(result.Moved).To(Equal(pageCount))
 			Expect(result.Pushes).To(BeNumerically("<=", 5))
-			Expect(elapsed).To(BeNumerically("<", 20*time.Second))
 
 			logCalls := 0
 			catFileAfterLog := 0

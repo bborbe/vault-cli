@@ -47,6 +47,7 @@ func archiveAssertNoForcePush(calls []archiveGitCall) {
 		}
 		for _, arg := range call.args {
 			Expect(arg).NotTo(BeElementOf("--force", "-f", "--force-with-lease"))
+			Expect(strings.HasPrefix(arg, "+")).To(BeFalse(), "force refspec %q", arg)
 		}
 	}
 }

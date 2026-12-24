@@ -360,14 +360,15 @@ func (p *pageIndex) ListPages(
 }
 
 // ListArchivedPages returns every page under <pagesDir>/archive/** by delegating
-// to a fresh storage reader. Archived pages are never added to the in-memory
-// index.
+// to the injected page reader's storage, so archived pages are read with the
+// same storage and configuration the live pages use. Archived pages are never
+// added to the in-memory index.
 func (p *pageIndex) ListArchivedPages(
 	ctx context.Context,
 	vaultPath string,
 	pagesDir string,
 ) ([]*domain.Page, error) {
-	return storage.NewPageStorage(nil).ListArchivedPages(ctx, vaultPath, pagesDir)
+	return p.reader.ListArchivedPages(ctx, vaultPath, pagesDir)
 }
 
 // ListEntries returns the key's entries from the in-memory snapshot, under the

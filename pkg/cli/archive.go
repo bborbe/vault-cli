@@ -27,8 +27,10 @@ byte-identical to the live page.
 A page is eligible when its status is completed or aborted, its finish instant
 is strictly more than after_days before now (completed_date when present and
 parseable, otherwise the page's last commit date in UTC), it has no live lock,
-every declared goal is completed or aborted, and it is not recurring. Pages
-already under archive/ are never candidates.
+every declared goal is completed or aborted, it is not recurring, and no open
+task, goal or topic names it in blocked_by or goals (operator rule 2026-12-24).
+Pages already under archive/ are never candidates. A page kept because an open
+page names it is reported as "kept <name>: <reason>".
 
 The command works in its own cache clone
 ($XDG_CACHE_HOME/vault-cli/archive/<vault-name>, default
@@ -101,6 +103,7 @@ func createArchiveCleanupCommand(
 				VaultName:         vault.Name,
 				TasksDir:          vault.GetTasksDir(),
 				GoalsDir:          vault.GetGoalsDir(),
+				TopicsDir:         vault.GetTopicsDir(),
 				Enabled:           vault.Archive != nil && vault.Archive.Enabled,
 				DryRun:            dryRun,
 				MaxPagesPerCommit: maxPagesPerCommit,
@@ -180,11 +183,17 @@ func formatArchiveCleanupPlain(result ops.ArchiveCleanupResult) string {
 		for _, move := range result.Moves {
 			fmt.Fprintf(&builder, "would move %s -> %s\n", move.Name, move.To)
 		}
+		for _, kept := range result.Kept {
+			fmt.Fprintf(&builder, "kept %s: %s\n", kept.Name, kept.Reason)
+		}
 		fmt.Fprintf(&builder, "would move count=%d\n", len(result.Moves))
 		return builder.String()
 	}
 	for _, skipped := range result.Skipped {
 		fmt.Fprintf(&builder, "skipped %s: %s\n", skipped.Name, skipped.Reason)
+	}
+	for _, kept := range result.Kept {
+		fmt.Fprintf(&builder, "kept %s: %s\n", kept.Name, kept.Reason)
 	}
 	fmt.Fprintf(
 		&builder,

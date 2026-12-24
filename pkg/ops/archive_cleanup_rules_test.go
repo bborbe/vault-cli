@@ -125,6 +125,7 @@ func (f *archiveRulesFixture) options() ops.ArchiveCleanupOptions {
 		VaultName:         "test",
 		TasksDir:          "25 Tasks",
 		GoalsDir:          "24 Goals",
+		TopicsDir:         "23 Topics",
 		Enabled:           true,
 		AfterDays:         7,
 		MaxPagesPerCommit: 200,
@@ -482,6 +483,115 @@ var _ = Describe("Archive cleanup eligibility rules", func() {
 			archivedBlob, ok := archiveRemoteBlob(ctx, f.remoteDir, "25 Tasks/archive/2026/11/01/done.md")
 			Expect(ok).To(BeTrue())
 			Expect(string(archivedBlob)).To(Equal(archivedContent))
+		})
+	})
+
+	Context("Archive open-page references", func() {
+		It("Archive keeps a page named as blocker by an open task", func() {
+			f := newArchiveRulesFixture(ctx)
+			content := f.writePage("done", "status: completed\ncompleted_date: 2026-12-15\n")
+			f.writePage("open-blocked", "status: next\nblocked_by:\n  - \"[[done]]\"\n")
+			f.commit(ctx, "2026-12-20T10:00:00Z", "seed")
+			f.push(ctx)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(0))
+			Expect(result.Kept).To(HaveLen(1))
+			Expect(result.Kept[0].Name).To(Equal("done"))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("blocked_by"))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("open task"))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("open-blocked"))
+			expectArchiveNotMoved(ctx, f, "done", content)
+		})
+
+		It("Archive keeps a page named as parent goal by an open task", func() {
+			f := newArchiveRulesFixture(ctx)
+			content := f.writePage("done", "status: completed\ncompleted_date: 2026-12-15\n")
+			f.writePage("open-goal-task", "status: in_progress\ngoals:\n  - \"[[done]]\"\n")
+			f.commit(ctx, "2026-12-20T10:00:00Z", "seed")
+			f.push(ctx)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(0))
+			Expect(result.Kept).To(HaveLen(1))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("goals"))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("open task"))
+			expectArchiveNotMoved(ctx, f, "done", content)
+		})
+
+		It("Archive moves a page named only by a finished task", func() {
+			f := newArchiveRulesFixture(ctx)
+			content := f.writePage("done", "status: completed\ncompleted_date: 2026-12-15\n")
+			f.writePage(
+				"finished-referrer",
+				"status: completed\ncompleted_date: 2026-12-20\nblocked_by:\n  - \"[[done]]\"\n",
+			)
+			f.commit(ctx, "2026-12-20T10:00:00Z", "seed")
+			f.push(ctx)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(1))
+			Expect(result.Kept).To(BeEmpty())
+			expectArchiveMoved(ctx, f, "done", content, "2026/12/15")
+		})
+
+		It("Archive keeps a page named with a path or alias in the link", func() {
+			f := newArchiveRulesFixture(ctx)
+			content := f.writePage("done", "status: completed\ncompleted_date: 2026-12-15\n")
+			f.writePage(
+				"open-path-alias",
+				"status: next\nblocked_by:\n  - \"[[25 Tasks/done|Done]]\"\n",
+			)
+			f.commit(ctx, "2026-12-20T10:00:00Z", "seed")
+			f.push(ctx)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(0))
+			Expect(result.Kept).To(HaveLen(1))
+			Expect(result.Kept[0].Name).To(Equal("done"))
+			expectArchiveNotMoved(ctx, f, "done", content)
+		})
+
+		It("Archive keeps a page named by an open goal in another folder", func() {
+			f := newArchiveRulesFixture(ctx)
+			content := f.writePage("done", "status: completed\ncompleted_date: 2026-12-15\n")
+			archiveWriteFile(
+				filepath.Join(f.checkoutDir, "24 Goals", "Goal Ref.md"),
+				"---\nstatus: in_progress\nblocked_by:\n  - \"[[done]]\"\n---\n# Goal Ref\n",
+			)
+			f.commit(ctx, "2026-12-20T10:00:00Z", "seed")
+			f.push(ctx)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(0))
+			Expect(result.Kept).To(HaveLen(1))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("open goal"))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("Goal Ref"))
+			expectArchiveNotMoved(ctx, f, "done", content)
+		})
+
+		It("Archive keeps a page named by an open topic in another folder", func() {
+			f := newArchiveRulesFixture(ctx)
+			content := f.writePage("done", "status: completed\ncompleted_date: 2026-12-15\n")
+			archiveWriteFile(
+				filepath.Join(f.checkoutDir, "23 Topics", "Topic Ref.md"),
+				"---\nstatus: in_progress\ngoals:\n  - \"[[done]]\"\n---\n# Topic Ref\n",
+			)
+			f.commit(ctx, "2026-12-20T10:00:00Z", "seed")
+			f.push(ctx)
+
+			result, err := f.operation().Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(result.Moved).To(Equal(0))
+			Expect(result.Kept).To(HaveLen(1))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("open topic"))
+			Expect(result.Kept[0].Reason).To(ContainSubstring("Topic Ref"))
+			expectArchiveNotMoved(ctx, f, "done", content)
 		})
 	})
 

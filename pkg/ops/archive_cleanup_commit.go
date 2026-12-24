@@ -300,7 +300,7 @@ func (o *archiveCleanupOperation) archiveRecheckBatch(
 	batch []archiveEligiblePage,
 	options ArchiveCleanupOptions,
 	now time.Time,
-) ([]archiveEligiblePage, error) {
+) ([]archiveEligiblePage, []ArchiveSkipped, error) {
 	kept := make([]archiveEligiblePage, 0, len(batch))
 	changedPaths := make([]string, 0)
 	for _, page := range batch {
@@ -315,14 +315,16 @@ func (o *archiveCleanupOperation) archiveRecheckBatch(
 		}
 		changedPaths = append(changedPaths, page.Path)
 	}
+	var protected []ArchiveSkipped
 	if len(changedPaths) > 0 {
-		reevaluated, err := o.evaluateEligible(
+		reevaluated, reevaluatedProtected, err := o.evaluateEligible(
 			ctx, cloneDir, snapshot, changedPaths, options, now,
 		)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		kept = append(kept, reevaluated...)
+		protected = append(protected, reevaluatedProtected...)
 	}
 	sort.Slice(kept, func(i, j int) bool {
 		if kept[i].Name != kept[j].Name {
@@ -330,7 +332,7 @@ func (o *archiveCleanupOperation) archiveRecheckBatch(
 		}
 		return kept[i].Path < kept[j].Path
 	})
-	return kept, nil
+	return kept, protected, nil
 }
 
 // archiveIsExitError reports whether err is a non-zero command exit (a push

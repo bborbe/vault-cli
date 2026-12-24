@@ -59,7 +59,18 @@ fetched snapshot:
   `aborted` in the same fetched snapshot. A goal that cannot be resolved,
   is missing, or is unreadable blocks the move.
 - **Not recurring**: `recurring:` is absent or empty.
+- **Not named by an open page** (operator, 2026-12-24, card
+  b137b7244bd18a5bd390f7de736d7c19): no open task, goal or topic names the
+  page in its `blocked_by` or `goals` frontmatter. A referrer is open unless its
+  status is `completed` or `aborted`; a finished referrer does not keep the
+  page. Links are normalised for brackets, alias, heading, path prefix and
+  `.md`; referrers are the live top-level tasks, the goals under `goals_dir`
+  and the topics under `topics_dir`, read once per run. A page kept by this
+  rule stays live and is reported as `kept <name>: <reason>`.
 - **Not already archived**: pages already under `archive/` are never candidates.
+- **No archive name collision**: a page whose archive destination already exists
+  (same path, or any archived page with the same filename) is skipped and
+  reported, so a move never overwrites an archived page.
 
 ## Batching and safety
 
@@ -96,10 +107,13 @@ Plain output:
 
 - A vault with archiving disabled prints `archive: disabled` and exits `0`.
 - A dry run prints one line per planned move,
-  `would move <name> -> archive/YYYY/MM/DD/<name>.md`.
+  `would move <name> -> archive/YYYY/MM/DD/<name>.md`, then one
+  `kept <name>: <reason>` line per page kept live by an open-page reference,
+  then `would move count=<n>`.
 - A real run prints a summary line
   `moved=<n> pushes=<n> attempts=<n> elapsed=<s>s`, preceded by a `skipped ...`
-  line for each page it could not place.
+  line for each page it could not place and a `kept ...` line for each page
+  kept live by an open-page reference (kept pages do not make the run exit 1).
 
 ## Rollout precondition
 

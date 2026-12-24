@@ -10,6 +10,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+- feat: `archive cleanup` keeps a finished page live while an open task, goal or topic names it in `blocked_by` or `goals` (operator, 2026-12-24, card b137b7244bd18a5bd390f7de736d7c19), reporting it as `kept <name>: <reason>` (JSON `kept`) without making the run exit 1; a finished referrer does not keep the page and the referenced names are computed once per run
 - fix: `archive cleanup` skips a live page whose archive destination already exists — the same archive path, or any archived page with the same filename — and reports it as skipped, so a move never overwrites an archived page and never leaves two archive copies with one name
 - feat: `vault-cli task check-name <name>` reports whether a task filename stem or `task_identifier` already exists live or in the archive, printing the existing path and exiting non-zero on a hit; the task creator agent runs it before writing so an archived page no longer produces a duplicate
 - fix: writing to a task whose file lives under `<tasks_dir>/archive/` moves it back to the live tasks folder before writing, so reopening an archived task leaves exactly one copy at the live path

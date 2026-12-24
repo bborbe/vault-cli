@@ -65,6 +65,7 @@ type ArchiveCleanupOptions struct {
 	VaultName         string
 	TasksDir          string
 	GoalsDir          string
+	TopicsDir         string
 	Enabled           bool
 	AfterDays         int
 	DryRun            bool
@@ -102,6 +103,10 @@ type ArchiveCleanupResult struct {
 	ElapsedSeconds float64          `json:"elapsed_seconds"`
 	Moves          []ArchiveMove    `json:"moves,omitempty"`
 	Skipped        []ArchiveSkipped `json:"skipped,omitempty"`
+	// Kept lists eligible pages that stay live because an open task, goal or
+	// topic names them in blocked_by or goals. It is informational and does not
+	// make the run exit 1.
+	Kept           []ArchiveSkipped `json:"kept,omitempty"`
 }
 
 // ArchiveCleanupOperation moves eligible finished task pages into dated archive folders.
@@ -156,7 +161,7 @@ func (o *archiveCleanupOperation) Execute(
 	if err != nil {
 		return ArchiveCleanupResult{}, err
 	}
-	eligible, err := o.evaluateEligible(ctx, cloneDir, snapshot, nil, options, now)
+	eligible, kept, err := o.evaluateEligible(ctx, cloneDir, snapshot, nil, options, now)
 	if err != nil {
 		return ArchiveCleanupResult{}, err
 	}
@@ -167,6 +172,7 @@ func (o *archiveCleanupOperation) Execute(
 	result := ArchiveCleanupResult{
 		Enabled: true,
 		DryRun:  options.DryRun,
+		Kept:    kept,
 	}
 	if options.DryRun {
 		moves, buildErr := o.archiveBuildMoves(ctx, options.TasksDir, eligible)

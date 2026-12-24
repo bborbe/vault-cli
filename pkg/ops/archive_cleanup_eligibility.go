@@ -6,6 +6,8 @@ package ops
 
 import (
 	"context"
+	"fmt"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -57,7 +59,9 @@ type archiveFinishedPage struct {
 
 // evaluateEligible evaluates the eligibility rules against the fetched
 // snapshot. candidatePaths limits the evaluation to those live paths; nil means
-// every top-level task page in the snapshot.
+// every top-level task page in the snapshot. The second return lists pages that
+// are eligible by the move rules but stay live because an open task, goal or
+// topic names them in blocked_by or goals, with the reason for each.
 func (o *archiveCleanupOperation) evaluateEligible(
 	ctx context.Context,
 	cloneDir string,
@@ -65,25 +69,31 @@ func (o *archiveCleanupOperation) evaluateEligible(
 	candidatePaths []string,
 	options ArchiveCleanupOptions,
 	now time.Time,
-) ([]archiveEligiblePage, error) {
+) ([]archiveEligiblePage, []ArchiveSkipped, error) {
 	items, pageSHAs := collectArchiveCandidateItems(snapshot, candidatePaths)
 	if len(items) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	pageBlobs, err := o.readBlobs(ctx, cloneDir, pageSHAs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	parser := newArchiveFrontmatterParser(ctx, pageBlobs)
 	pending, goalPaths, goalSHAs := filterArchivePendingPages(snapshot, items, parser, now)
 	if len(pending) == 0 {
-		return nil, nil
+		return nil, nil, nil
+	}
+	// Computed once for the whole run, before the history pass, so the
+	// protected names never add a git read after the single history walk.
+	protected, err := o.archiveProtectedNames(ctx, cloneDir, snapshot, options)
+	if err != nil {
+		return nil, nil, err
 	}
 	goalTerminal, err := o.evaluateArchiveGoalStatuses(
 		ctx, cloneDir, snapshot, goalPaths, goalSHAs,
 	)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	finished, fallbackPages := splitArchiveFinishedPages(pending, goalTerminal)
 	if len(fallbackPages) > 0 {
@@ -95,7 +105,7 @@ func (o *archiveCleanupOperation) evaluateEligible(
 			ctx, cloneDir, snapshot.head, options.TasksDir, fallbackPaths,
 		)
 		if fallbackErr != nil {
-			return nil, fallbackErr
+			return nil, nil, fallbackErr
 		}
 		for _, pp := range fallbackPages {
 			finish, ok := finishes[pp.item.path]
@@ -105,7 +115,127 @@ func (o *archiveCleanupOperation) evaluateEligible(
 			finished = append(finished, archiveFinishedPage{item: pp.item, finish: finish})
 		}
 	}
-	return selectArchiveEligiblePages(finished, options.AfterDays, now), nil
+	eligible := selectArchiveEligiblePages(finished, options.AfterDays, now)
+	if len(protected) == 0 {
+		return eligible, nil, nil
+	}
+	keptEligible := make([]archiveEligiblePage, 0, len(eligible))
+	var keptSkipped []ArchiveSkipped
+	for _, page := range eligible {
+		if reason, ok := protected[page.Name]; ok {
+			keptSkipped = append(keptSkipped, ArchiveSkipped{
+				Name:   page.Name,
+				Reason: reason,
+			})
+			continue
+		}
+		keptEligible = append(keptEligible, page)
+	}
+	return keptEligible, keptSkipped, nil
+}
+
+// archiveProtectedNames computes once, for the whole run, the live task page
+// names that an open task, goal or topic names in its blocked_by or goals
+// frontmatter. Operator-approved rule (2026-12-24, card
+// b137b7244bd18a5bd390f7de736d7c19): a finished page stays in place as long as
+// an open task, goal or topic names it as a blocker or parent goal. A referrer
+// is open unless its status is completed or aborted; an unreadable referrer is
+// skipped. Links are normalised like goal links (brackets, alias, heading,
+// path prefix, .md). The map value is the reason reported for the kept page.
+func (o *archiveCleanupOperation) archiveProtectedNames(
+	ctx context.Context,
+	cloneDir string,
+	snapshot *archiveSnapshot,
+	options ArchiveCleanupOptions,
+) (map[string]string, error) {
+	tasksPrefix := snapshot.tasksPrefix
+	goalsPrefix := snapshot.goalPrefix
+	topicsPrefix := archiveDirPrefix(options.TopicsDir)
+	type referrer struct {
+		path string
+		sha  string
+	}
+	referrers := make([]referrer, 0)
+	shas := make([]string, 0)
+	seenSHA := make(map[string]struct{})
+	for entryPath, entry := range snapshot.entries {
+		if entry.Type != "blob" || !strings.HasSuffix(entryPath, ".md") {
+			continue
+		}
+		isReferrer := isTopLevelTaskPath(tasksPrefix, entryPath)
+		if !isReferrer && goalsPrefix != "" && strings.HasPrefix(entryPath, goalsPrefix) {
+			isReferrer = true
+		}
+		if !isReferrer && topicsPrefix != "" && strings.HasPrefix(entryPath, topicsPrefix) {
+			isReferrer = true
+		}
+		if !isReferrer {
+			continue
+		}
+		referrers = append(referrers, referrer{path: entryPath, sha: entry.SHA})
+		if _, seen := seenSHA[entry.SHA]; !seen {
+			seenSHA[entry.SHA] = struct{}{}
+			shas = append(shas, entry.SHA)
+		}
+	}
+	if len(referrers) == 0 {
+		return map[string]string{}, nil
+	}
+	blobs, err := o.readBlobs(ctx, cloneDir, shas)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(referrers, func(i, j int) bool { return referrers[i].path < referrers[j].path })
+	protected := make(map[string]string)
+	for _, ref := range referrers {
+		content, ok := blobs[ref.sha]
+		if !ok {
+			continue
+		}
+		data, parseErr := storage.ParseFrontmatterMap(ctx, content)
+		if parseErr != nil {
+			continue
+		}
+		fm := domain.NewFrontmatterMap(data)
+		if archiveStatusTerminal(fm.GetString("status")) {
+			continue
+		}
+		kind, name := archiveReferrerLabel(tasksPrefix, goalsPrefix, topicsPrefix, ref.path)
+		for _, field := range []string{"blocked_by", "goals"} {
+			for _, raw := range fm.GetStringSlice(field) {
+				target := archiveNormalizeGoalLink(raw)
+				if target == "" {
+					continue
+				}
+				if _, exists := protected[target]; exists {
+					continue
+				}
+				protected[target] = fmt.Sprintf(
+					"named by open %s %q (%s)", kind, name, field,
+				)
+			}
+		}
+	}
+	return protected, nil
+}
+
+// archiveReferrerLabel names the kind and title of a referrer page for the
+// kept reason.
+func archiveReferrerLabel(tasksPrefix, goalsPrefix, topicsPrefix, entryPath string) (string, string) {
+	if name := archivePageName(tasksPrefix, entryPath); name != "" {
+		return "task", name
+	}
+	base := path.Base(entryPath)
+	if strings.HasSuffix(base, ".md") {
+		base = strings.TrimSuffix(base, ".md")
+	}
+	if goalsPrefix != "" && strings.HasPrefix(entryPath, goalsPrefix) {
+		return "goal", base
+	}
+	if topicsPrefix != "" && strings.HasPrefix(entryPath, topicsPrefix) {
+		return "topic", base
+	}
+	return "page", base
 }
 
 // collectArchiveCandidateItems filters candidatePaths to live top-level task

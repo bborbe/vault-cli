@@ -78,12 +78,13 @@ func (o *archiveCleanupOperation) archiveProcessBatch(
 	remaining := batch
 	attemptsUsed := 0
 	for {
-		rechecked, err := o.archiveRecheckPages(
+		rechecked, kept, err := o.archiveRecheckPages(
 			ctx, cloneDir, snapshot, remaining, options, now, needFullRecheck,
 		)
 		if err != nil {
 			return snapshot, needFullRecheck, err
 		}
+		result.Kept = appendArchiveKept(result.Kept, kept)
 		remaining = rechecked
 		if len(remaining) == 0 {
 			return snapshot, needFullRecheck, nil
@@ -137,13 +138,33 @@ func (o *archiveCleanupOperation) archiveRecheckPages(
 	options ArchiveCleanupOptions,
 	now time.Time,
 	needFullRecheck bool,
-) ([]archiveEligiblePage, error) {
+) ([]archiveEligiblePage, []ArchiveSkipped, error) {
 	if needFullRecheck {
 		return o.evaluateEligible(
 			ctx, cloneDir, snapshot, archivePagePaths(remaining), options, now,
 		)
 	}
 	return o.archiveRecheckBatch(ctx, cloneDir, snapshot, remaining, options, now)
+}
+
+// appendArchiveKept appends kept entries without repeating a name already
+// recorded, so a re-check after a rejected push does not duplicate them.
+func appendArchiveKept(existing, added []ArchiveSkipped) []ArchiveSkipped {
+	if len(added) == 0 {
+		return existing
+	}
+	seen := make(map[string]struct{}, len(existing))
+	for _, entry := range existing {
+		seen[entry.Name] = struct{}{}
+	}
+	for _, entry := range added {
+		if _, ok := seen[entry.Name]; ok {
+			continue
+		}
+		seen[entry.Name] = struct{}{}
+		existing = append(existing, entry)
+	}
+	return existing
 }
 
 // archivePrepareCommit validates paths and builds the batch commit.

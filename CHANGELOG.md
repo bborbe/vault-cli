@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.229.2
 
 - refactor: move `pkg/domain`, `pkg/config` and `pkg/attention` to `github.com/bborbe/vault` (v0.2.0); the old `vault-cli` import paths stay as type aliases and `vault-cli/mocks` re-exports the moved config mocks, so consumers switch one at a time
 

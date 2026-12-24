@@ -8,6 +8,11 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: add the per-vault `archive` config block (off by default, `after_days` validated when enabled) and the `vault-cli archive cleanup` command skeleton with a bare cache clone, `--dry-run`, and batch flags
+- feat: `vault-cli archive cleanup` now moves eligible finished task pages (terminal status, old enough, unlocked, all declared goals finished, not recurring) into `<tasks_dir>/archive/YYYY/MM/DD/`, falling back to the status-setting commit date when `completed_date` is missing, in plumbing-built batches pushed as plain fast-forward commits with re-check, bounded retry and a dry-run plan
+
 ## v0.229.0
 
 - refactor: `/vault-cli:session-close` ends a finished session with `claude-wrapper self-exit` (claude-supervisor) and `scripts/session-self-exit.py` with its test is deleted. The Python only closed the WezTerm pane, which leaves a dtach-held session running without a terminal; it then asked the operator to type `/exit` where nobody can. `session-close` now also says never to hand `/exit` over. Needs a claude-wrapper that has the `self-exit` subcommand

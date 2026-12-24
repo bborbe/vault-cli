@@ -649,6 +649,7 @@ func createTaskListCommand(
 	var showAll bool
 	var assigneeFlag string
 	var goalFilter string
+	var archived bool
 
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -658,7 +659,8 @@ func createTaskListCommand(
 By default, shows only tasks with status "todo" or "in_progress".
 Use --status to filter by specific status, or --all to show all tasks.
 Use --assignee to filter by assignee.
-Use --goal to filter by goal name.`,
+Use --goal to filter by goal name.
+Use --archived to list archived task pages under <tasks_dir>/archive instead of live tasks.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			vaults, err := getVaults(ctx, configLoader, vaultName)
@@ -685,6 +687,7 @@ Use --goal to filter by goal name.`,
 					showAll,
 					assigneeFlag,
 					goalFilter,
+					archived,
 				)
 				if err != nil {
 					return err
@@ -711,6 +714,8 @@ Use --goal to filter by goal name.`,
 		"Show all tasks regardless of status")
 	cmd.Flags().StringVar(&assigneeFlag, "assignee", "", "Filter by assignee")
 	cmd.Flags().StringVar(&goalFilter, "goal", "", "Filter by goal name (exact match)")
+	cmd.Flags().BoolVar(&archived, "archived", false,
+		"List archived task pages under <tasks_dir>/archive instead of live tasks")
 
 	return cmd
 }
@@ -1007,7 +1012,7 @@ func createGenericListCommand(
 					statusFilters,
 					showAll,
 					assigneeFlag,
-					"",
+					"", false,
 				)
 				if err != nil {
 					return err

@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -148,7 +149,7 @@ func (o *goalTaskLinkSyncOperation) Execute(
 		if len(options.TaskFiles) > 0 {
 			return result, GoalTaskLinkInputError{Message: "error: --sync-boxes takes no --task"}
 		}
-		changes, err := gtlSyncAllBoxes(ctx, vaultPath, tasksPath, goalsDir, known, options.DryRun)
+		changes, err := gtlSyncAllBoxes(ctx, vaultPath, goalsDir, known, options.DryRun)
 		if err != nil {
 			return result, err
 		}
@@ -158,7 +159,7 @@ func (o *goalTaskLinkSyncOperation) Execute(
 		return result, nil
 	}
 
-	targets, scope, err := gtlTargets(ctx, vaultPath, tasksPath, goalsDir, known, options)
+	targets, scope, err := gtlTargets(ctx, vaultPath, goalsDir, known, options)
 	if err != nil {
 		return result, err
 	}
@@ -183,15 +184,14 @@ func (o *goalTaskLinkSyncOperation) Execute(
 func gtlTargets(
 	ctx context.Context,
 	vaultPath string,
-	tasksPath string,
 	goalsDir string,
-	known map[string]struct{},
+	known map[string]string,
 	options GoalTaskLinkSyncOptions,
 ) ([]string, string, error) {
 	if len(options.TaskFiles) > 0 {
 		return gtlTaskFileTargets(ctx, options.TaskFiles)
 	}
-	return gtlGoalTargets(ctx, vaultPath, tasksPath, goalsDir, known, options.Goal)
+	return gtlGoalTargets(ctx, vaultPath, goalsDir, known, options.Goal)
 }
 
 func gtlTaskFileTargets(ctx context.Context, taskFiles []string) ([]string, string, error) {
@@ -230,9 +230,8 @@ func gtlResolveTaskPath(ctx context.Context, raw string) (string, error) {
 func gtlGoalTargets(
 	ctx context.Context,
 	vaultPath string,
-	tasksPath string,
 	goalsDir string,
-	known map[string]struct{},
+	known map[string]string,
 	goal string,
 ) ([]string, string, error) {
 	if goal == "" {
@@ -254,7 +253,7 @@ func gtlGoalTargets(
 		if err := gtlCheckCancelled(ctx); err != nil {
 			return nil, "", err
 		}
-		p := filepath.Join(tasksPath, stem+".md")
+		p := known[stem]
 		fm, ok, err := gtlReadFrontmatter(ctx, p)
 		if err != nil {
 			return nil, "", err
@@ -275,18 +274,39 @@ func gtlCheckCancelled(ctx context.Context) error {
 	}
 }
 
-func gtlKnownStems(ctx context.Context, tasksPath string) (map[string]struct{}, error) {
-	entries, err := os.ReadDir(tasksPath)
+// gtlKnownStems walks tasksPath recursively and maps every markdown file's
+// stem to its full path, including pages under archive/. When the same stem
+// exists both live (directly under tasksPath) and archived, the live path wins.
+func gtlKnownStems(ctx context.Context, tasksPath string) (map[string]string, error) {
+	known := make(map[string]string)
+	err := filepath.WalkDir(
+		tasksPath,
+		func(path string, entry fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			if err := gtlCheckCancelled(ctx); err != nil {
+				return err
+			}
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+				return nil
+			}
+			stem := strings.TrimSuffix(entry.Name(), ".md")
+			if existing, ok := known[stem]; ok {
+				if filepath.Dir(existing) == tasksPath {
+					return nil
+				}
+				if filepath.Dir(path) == tasksPath {
+					known[stem] = path
+				}
+				return nil
+			}
+			known[stem] = path
+			return nil
+		},
+	)
 	if err != nil {
-		return nil, errors.Wrapf(ctx, err, "read tasks dir %s", tasksPath)
-	}
-	known := make(map[string]struct{}, len(entries))
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".md") {
-			continue
-		}
-		known[strings.TrimSuffix(name, ".md")] = struct{}{}
+		return nil, errors.Wrapf(ctx, err, "walk tasks dir %s", tasksPath)
 	}
 	return known, nil
 }
@@ -333,7 +353,7 @@ func gtlNormalise(link string) string {
 	return gtlStripQuotes(s)
 }
 
-func gtlResolve(link string, known map[string]struct{}) string {
+func gtlResolve(link string, known map[string]string) string {
 	literal := gtlStripQuotes(link)
 	if _, ok := known[literal]; ok {
 		return literal
@@ -411,7 +431,7 @@ func gtlParseRows(goalText string) ([]string, []string) {
 	return links, skipped
 }
 
-func gtlGoalMembers(goalText string, known map[string]struct{}) map[string]struct{} {
+func gtlGoalMembers(goalText string, known map[string]string) map[string]struct{} {
 	links, _ := gtlParseRows(goalText)
 	members := make(map[string]struct{}, len(links))
 	for _, link := range links {
@@ -558,7 +578,7 @@ func gtlLeadingWikilink(rest string) (string, bool) {
 func gtlTickRows(
 	goalText string,
 	shouldTick func(string) bool,
-	known map[string]struct{},
+	known map[string]string,
 ) (string, int) {
 	lines := strings.Split(goalText, "\n")
 	inTasks := false
@@ -605,7 +625,7 @@ func gtlSyncTask(
 	taskFile string,
 	vaultPath string,
 	goalsDir string,
-	known map[string]struct{},
+	known map[string]string,
 	dryRun bool,
 ) ([]string, error) {
 	changes := make([]string, 0)
@@ -637,7 +657,7 @@ func gtlSyncTaskGoal(
 	status string,
 	vaultPath string,
 	goalsDir string,
-	known map[string]struct{},
+	known map[string]string,
 	dryRun bool,
 ) ([]string, error) {
 	if title == "" || title == "." || title == ".." || strings.ContainsAny(title, `/\`) {
@@ -685,7 +705,7 @@ func gtlTickTaskGoal(
 	goalText string,
 	title string,
 	stem string,
-	known map[string]struct{},
+	known map[string]string,
 	dryRun bool,
 ) (string, []string, error) {
 	tickedText, ticked := gtlTickRows(goalText, func(s string) bool { return s == stem }, known)
@@ -703,12 +723,11 @@ func gtlTickTaskGoal(
 func gtlSyncAllBoxes(
 	ctx context.Context,
 	vaultPath string,
-	tasksPath string,
 	goalsDir string,
-	known map[string]struct{},
+	known map[string]string,
 	dryRun bool,
 ) ([]string, error) {
-	statusByStem, err := gtlStatusByStem(ctx, tasksPath, known)
+	statusByStem, err := gtlStatusByStem(ctx, known)
 	if err != nil {
 		return nil, err
 	}
@@ -740,15 +759,14 @@ func gtlSyncAllBoxes(
 
 func gtlStatusByStem(
 	ctx context.Context,
-	tasksPath string,
-	known map[string]struct{},
+	known map[string]string,
 ) (map[string]string, error) {
 	statusByStem := make(map[string]string, len(known))
-	for stem := range known {
+	for stem, path := range known {
 		if err := gtlCheckCancelled(ctx); err != nil {
 			return nil, err
 		}
-		fm, ok, err := gtlReadFrontmatter(ctx, filepath.Join(tasksPath, stem+".md"))
+		fm, ok, err := gtlReadFrontmatter(ctx, path)
 		if err != nil {
 			return nil, err
 		}
@@ -763,7 +781,7 @@ func gtlSyncGoalBoxes(
 	goalsDir string,
 	entryName string,
 	statusByStem map[string]string,
-	known map[string]struct{},
+	known map[string]string,
 	dryRun bool,
 ) (string, error) {
 	goalFile := filepath.Join(vaultPath, goalsDir, entryName)

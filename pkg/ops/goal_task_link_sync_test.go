@@ -439,4 +439,57 @@ var _ = Describe("GoalTaskLinkSyncOperation", func() {
 			Expect(stderrors.As(err, &inputErr)).To(BeTrue())
 		})
 	})
+
+	Describe("Archive tasks in goal link sync", func() {
+		var (
+			vaultRoot string
+			goalFile  string
+		)
+
+		BeforeEach(func() {
+			vaultRoot = GinkgoT().TempDir()
+			archivedDir := filepath.Join(vaultRoot, "25 Tasks", "archive", "2026", "12", "15")
+			Expect(os.MkdirAll(archivedDir, 0o750)).To(Succeed())
+			Expect(os.WriteFile(
+				filepath.Join(archivedDir, "Archived Task.md"),
+				[]byte("---\nstatus: completed\ngoals:\n    - '[[G]]'\n---\n# Archived Task\n"),
+				0o600,
+			)).To(Succeed())
+			goalsDir := filepath.Join(vaultRoot, "24 Goals")
+			Expect(os.MkdirAll(goalsDir, 0o750)).To(Succeed())
+			goalFile = filepath.Join(goalsDir, "G.md")
+			Expect(os.WriteFile(
+				goalFile,
+				[]byte("---\nstatus: in_progress\n---\n# Tasks\n\n- [ ] [[Archived Task]]\n"),
+				0o600,
+			)).To(Succeed())
+		})
+
+		It("Archive --sync-boxes ticks an archived completed task and counts it", func() {
+			result, err := newGTLTestOperation().Execute(
+				context.Background(),
+				vaultRoot,
+				ops.GoalTaskLinkSyncOptions{SyncBoxes: true},
+			)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.TasksExamined).To(Equal(1))
+			content, err := os.ReadFile(goalFile)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(content)).To(ContainSubstring("- [x] [[Archived Task]]"))
+		})
+
+		It("Archive --goal finds an archived task that declares the goal", func() {
+			result, err := newGTLTestOperation().Execute(
+				context.Background(),
+				vaultRoot,
+				ops.GoalTaskLinkSyncOptions{Goal: "G"},
+			)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.TasksExamined).To(BeNumerically(">=", 1))
+			Expect(result.Changes).To(ContainElement("  x G  <- Archived Task"))
+			content, err := os.ReadFile(goalFile)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(content)).To(ContainSubstring("- [x] [[Archived Task]]"))
+		})
+	})
 })

@@ -121,6 +121,75 @@ func (p *pageStorage) ListPages(
 	return pages, nil
 }
 
+// ListArchivedPages returns every page under <pagesDir>/archive/** (recursively).
+// A missing archive directory returns an empty list and no error. An unreadable
+// page is skipped with the same warning cap as ListPages.
+func (p *pageStorage) ListArchivedPages(
+	ctx context.Context,
+	vaultPath string,
+	pagesDir string,
+) ([]*domain.Page, error) {
+	archiveDir := filepath.Join(vaultPath, pagesDir, "archive")
+	if _, err := os.Stat(archiveDir); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			slog.Debug(
+				"archive directory does not exist; returning empty list",
+				"dir",
+				archiveDir,
+			)
+			return nil, nil
+		}
+		return nil, errors.Wrap(ctx, err, fmt.Sprintf("stat archive directory %s", archiveDir))
+	}
+
+	pages := make([]*domain.Page, 0)
+	skipped := 0
+	err := filepath.WalkDir(
+		archiveDir,
+		func(filePath string, entry fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			select {
+			case <-ctx.Done():
+				return errors.Wrap(ctx, ctx.Err(), "context cancelled")
+			default:
+			}
+			if entry.IsDir() {
+				return nil
+			}
+			if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".md") {
+				return nil
+			}
+
+			fileName := strings.TrimSuffix(entry.Name(), ".md")
+			page, readErr := p.readPageFromPath(ctx, filePath, fileName, vaultPath)
+			if readErr != nil {
+				if skipped < maxUnreadablePageWarnings {
+					slog.Warn(
+						"skipping unreadable page",
+						"file", filePath,
+						"error", truncateCause(errors.Cause(readErr).Error()),
+					)
+				}
+				skipped++
+				return nil
+			}
+			pages = append(pages, page)
+			return nil
+		},
+	)
+	if err != nil {
+		return pages, err
+	}
+
+	if skipped >= maxUnreadablePageWarnings {
+		slog.Warn(fmt.Sprintf("skipping %d unreadable pages", skipped))
+	}
+
+	return pages, nil
+}
+
 // isBarePageName reports whether name is usable as a page base name: non-empty,
 // free of path separators (both `/` and `\`), and not a relative-path segment.
 func isBarePageName(name string) bool {

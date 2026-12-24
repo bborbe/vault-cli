@@ -1605,6 +1605,7 @@ func createTaskCommands(
 	cmd.AddCommand(createWorkOnCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskGetCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskSetCommand(ctx, configLoader, vaultName, outputFormat))
+	cmd.AddCommand(createTaskCheckNameCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskApproveCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskRequestReviewCommand(ctx, configLoader, vaultName, outputFormat))
 	cmd.AddCommand(createTaskAnswerCommand(ctx, configLoader, vaultName, outputFormat))

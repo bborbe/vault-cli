@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [074-archive-cleanup]
+summary: Added the `task check-name` collision check used by the task creator agent and move-back-on-write for archived tasks in `WriteTask`, with tests and CHANGELOG updates
+execution_id: 54b2c11c-1cb5-5ebe-8e7c-ce33000d94d6-exec-306-spec-074-archive-check-name-move-back
+dark-factory-version: dev
 created: "2026-12-23T22:45:00Z"
 queued: "2026-12-23T21:41:55Z"
+started: "2026-12-24T12:18:32Z"
+completed: "2026-12-24T12:34:41Z"
 ---
 
 # Add task name collision checking and move archived tasks back on write

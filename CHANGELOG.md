@@ -10,6 +10,8 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+- feat: `vault-cli task check-name <name>` reports whether a task filename stem or `task_identifier` already exists live or in the archive, printing the existing path and exiting non-zero on a hit; the task creator agent runs it before writing so an archived page no longer produces a duplicate
+- fix: writing to a task whose file lives under `<tasks_dir>/archive/` moves it back to the live tasks folder before writing, so reopening an archived task leaves exactly one copy at the live path
 - feat: per-vault `archive` config block (off by default, validated when enabled) and the `vault-cli archive cleanup` command skeleton, including its own bare cache clone, flags, defaults and dry-run/summary output
 - feat: `archive cleanup` now enforces the eligibility rules (terminal status, age, live lock, finished goals, non-recurring), resolves a missing `completed_date` in one history pass, moves pages in plumbing-built batched commits pushed as fast-forwards, and retries rejected pushes with a bounded random wait before reporting skipped pages
 - feat: `task list --archived` lists archived task pages under `<tasks_dir>/archive` and emits their `archive_path` in JSON; goal task link sync (`--sync-boxes` and `--goal`) now includes archived tasks

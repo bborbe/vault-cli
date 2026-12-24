@@ -477,6 +477,7 @@ var _ = Describe("vault-cli integration tests", func() {
 			Entry("task work-on", "task", "work-on"),
 			Entry("task get", "task", "get"),
 			Entry("task set", "task", "set"),
+			Entry("task check-name", "task", "check-name"),
 			Entry("task approve", "task", "approve"),
 			Entry("task request-review", "task", "request-review"),
 			Entry("task answer", "task", "answer"),

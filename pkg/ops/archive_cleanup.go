@@ -106,7 +106,7 @@ type ArchiveCleanupResult struct {
 	// Kept lists eligible pages that stay live because an open task, goal or
 	// topic names them in blocked_by or goals. It is informational and does not
 	// make the run exit 1.
-	Kept           []ArchiveSkipped `json:"kept,omitempty"`
+	Kept []ArchiveSkipped `json:"kept,omitempty"`
 }
 
 // ArchiveCleanupOperation moves eligible finished task pages into dated archive folders.

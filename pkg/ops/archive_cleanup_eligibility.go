@@ -148,75 +148,100 @@ func (o *archiveCleanupOperation) archiveProtectedNames(
 	snapshot *archiveSnapshot,
 	options ArchiveCleanupOptions,
 ) (map[string]string, error) {
-	tasksPrefix := snapshot.tasksPrefix
 	goalsPrefix := snapshot.goalPrefix
 	topicsPrefix := archiveDirPrefix(options.TopicsDir)
-	type referrer struct {
-		path string
-		sha  string
+	referrers := archiveReferrerEntries(snapshot, goalsPrefix, topicsPrefix)
+	if len(referrers) == 0 {
+		return map[string]string{}, nil
 	}
-	referrers := make([]referrer, 0)
-	shas := make([]string, 0)
-	seenSHA := make(map[string]struct{})
+	sort.Slice(referrers, func(i, j int) bool { return referrers[i].path < referrers[j].path })
+	blobs, err := o.readBlobs(ctx, cloneDir, archiveReferrerSHAs(referrers))
+	if err != nil {
+		return nil, err
+	}
+	protected := make(map[string]string)
+	for _, ref := range referrers {
+		archiveCollectReferrerLinks(
+			ctx, snapshot.tasksPrefix, goalsPrefix, topicsPrefix, ref, blobs, protected,
+		)
+	}
+	return protected, nil
+}
+
+// archiveReferrer is one live page that may name a finished task page.
+type archiveReferrer struct {
+	path string
+	sha  string
+}
+
+// archiveReferrerEntries returns the referrer pages of the snapshot: live
+// top-level tasks, the goals under goals_dir and the topics under topics_dir.
+func archiveReferrerEntries(
+	snapshot *archiveSnapshot,
+	goalsPrefix, topicsPrefix string,
+) []archiveReferrer {
+	referrers := make([]archiveReferrer, 0)
 	for entryPath, entry := range snapshot.entries {
 		if entry.Type != "blob" || !strings.HasSuffix(entryPath, ".md") {
 			continue
 		}
-		isReferrer := isTopLevelTaskPath(tasksPrefix, entryPath)
-		if !isReferrer && goalsPrefix != "" && strings.HasPrefix(entryPath, goalsPrefix) {
-			isReferrer = true
-		}
-		if !isReferrer && topicsPrefix != "" && strings.HasPrefix(entryPath, topicsPrefix) {
-			isReferrer = true
-		}
-		if !isReferrer {
-			continue
-		}
-		referrers = append(referrers, referrer{path: entryPath, sha: entry.SHA})
-		if _, seen := seenSHA[entry.SHA]; !seen {
-			seenSHA[entry.SHA] = struct{}{}
-			shas = append(shas, entry.SHA)
+		if isTopLevelTaskPath(snapshot.tasksPrefix, entryPath) ||
+			(goalsPrefix != "" && strings.HasPrefix(entryPath, goalsPrefix)) ||
+			(topicsPrefix != "" && strings.HasPrefix(entryPath, topicsPrefix)) {
+			referrers = append(referrers, archiveReferrer{path: entryPath, sha: entry.SHA})
 		}
 	}
-	if len(referrers) == 0 {
-		return map[string]string{}, nil
-	}
-	blobs, err := o.readBlobs(ctx, cloneDir, shas)
-	if err != nil {
-		return nil, err
-	}
-	sort.Slice(referrers, func(i, j int) bool { return referrers[i].path < referrers[j].path })
-	protected := make(map[string]string)
+	return referrers
+}
+
+// archiveReferrerSHAs returns the unique blob SHAs of the referrer pages.
+func archiveReferrerSHAs(referrers []archiveReferrer) []string {
+	shas := make([]string, 0, len(referrers))
+	seen := make(map[string]struct{}, len(referrers))
 	for _, ref := range referrers {
-		content, ok := blobs[ref.sha]
-		if !ok {
+		if _, ok := seen[ref.sha]; ok {
 			continue
 		}
-		data, parseErr := storage.ParseFrontmatterMap(ctx, content)
-		if parseErr != nil {
-			continue
-		}
-		fm := domain.NewFrontmatterMap(data)
-		if archiveStatusTerminal(fm.GetString("status")) {
-			continue
-		}
-		kind, name := archiveReferrerLabel(tasksPrefix, goalsPrefix, topicsPrefix, ref.path)
-		for _, field := range []string{"blocked_by", "goals"} {
-			for _, raw := range fm.GetStringSlice(field) {
-				target := archiveNormalizeGoalLink(raw)
-				if target == "" {
-					continue
-				}
-				if _, exists := protected[target]; exists {
-					continue
-				}
-				protected[target] = fmt.Sprintf(
-					"named by open %s %q (%s)", kind, name, field,
-				)
+		seen[ref.sha] = struct{}{}
+		shas = append(shas, ref.sha)
+	}
+	return shas
+}
+
+// archiveCollectReferrerLinks adds the blocked_by and goals targets of one open
+// referrer to protected, keeping the first reason recorded for a name.
+func archiveCollectReferrerLinks(
+	ctx context.Context,
+	tasksPrefix, goalsPrefix, topicsPrefix string,
+	ref archiveReferrer,
+	blobs map[string][]byte,
+	protected map[string]string,
+) {
+	content, ok := blobs[ref.sha]
+	if !ok {
+		return
+	}
+	data, parseErr := storage.ParseFrontmatterMap(ctx, content)
+	if parseErr != nil {
+		return
+	}
+	fm := domain.NewFrontmatterMap(data)
+	if archiveStatusTerminal(fm.GetString("status")) {
+		return
+	}
+	kind, name := archiveReferrerLabel(tasksPrefix, goalsPrefix, topicsPrefix, ref.path)
+	for _, field := range []string{"blocked_by", "goals"} {
+		for _, raw := range fm.GetStringSlice(field) {
+			target := archiveNormalizeGoalLink(raw)
+			if target == "" {
+				continue
 			}
+			if _, exists := protected[target]; exists {
+				continue
+			}
+			protected[target] = fmt.Sprintf("named by open %s %q (%s)", kind, name, field)
 		}
 	}
-	return protected, nil
 }
 
 // archiveReferrerLabel names the kind and title of a referrer page for the
@@ -225,10 +250,7 @@ func archiveReferrerLabel(tasksPrefix, goalsPrefix, topicsPrefix, entryPath stri
 	if name := archivePageName(tasksPrefix, entryPath); name != "" {
 		return "task", name
 	}
-	base := path.Base(entryPath)
-	if strings.HasSuffix(base, ".md") {
-		base = strings.TrimSuffix(base, ".md")
-	}
+	base := strings.TrimSuffix(path.Base(entryPath), ".md")
 	if goalsPrefix != "" && strings.HasPrefix(entryPath, goalsPrefix) {
 		return "goal", base
 	}

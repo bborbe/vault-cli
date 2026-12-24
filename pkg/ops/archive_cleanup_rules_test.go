@@ -645,6 +645,57 @@ var _ = Describe("Archive cleanup eligibility rules", func() {
 			expectArchiveMoved(ctx, f, "added-terminal", content, "2026/12/15")
 		})
 
+		It("Archive leaves a page live when a lock is taken after the snapshot and before the push", func() {
+			f := newArchiveRulesFixture(ctx)
+			name := "locked-late"
+			content := archivePageContent(
+				name,
+				"status: completed\ncompleted_date: 2026-12-15\n",
+			)
+			f.writeRawPage(name, content)
+			f.commit(ctx, "2026-12-20T10:00:00Z", "finished")
+			f.push(ctx)
+
+			triggered := false
+			trigger := &archiveTriggerPushRunner{
+				inner: f.runner,
+				trigger: func() {
+					if triggered {
+						return
+					}
+					triggered = true
+					locked := archivePageContent(
+						name,
+						"status: completed\ncompleted_date: 2026-12-15\n"+
+							"lock_id: abc\nlock_valid_until: 2026-12-23T13:00:00Z\n",
+					)
+					archiveWriteFile(
+						filepath.Join(f.checkoutDir, "25 Tasks", name+".md"),
+						locked,
+					)
+					archiveRunGit(ctx, f.checkoutDir, "add", "-A")
+					archiveRunGitEnv(ctx, f.checkoutDir, []string{
+						"GIT_AUTHOR_DATE=2026-12-23T11:00:00Z",
+						"GIT_COMMITTER_DATE=2026-12-23T11:00:00Z",
+					}, "commit", "-m", "lock taken")
+					archiveRunGit(ctx, f.checkoutDir, "push", "origin", "main")
+				},
+			}
+			operation := ops.NewArchiveCleanupOperation(f.clock, trigger)
+			result, err := operation.Execute(ctx, f.options())
+			Expect(err).To(BeNil())
+			Expect(triggered).To(BeTrue())
+			Expect(result.Moved).To(Equal(0))
+			Expect(result.Pushes).To(Equal(0))
+			Expect(result.Skipped).To(BeEmpty())
+
+			paths := archiveRemotePaths(ctx, f.remoteDir)
+			Expect(paths).To(ContainElement("25 Tasks/" + name + ".md"))
+			blob, ok := archiveRemoteBlob(ctx, f.remoteDir, "25 Tasks/"+name+".md")
+			Expect(ok).To(BeTrue())
+			Expect(string(blob)).To(ContainSubstring("lock_id: abc"))
+		})
+
 		It("Archive moves 1000 fallback pages in one history pass", func() {
 			f := newArchiveRulesFixture(ctx)
 			const pageCount = 1000

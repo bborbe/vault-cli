@@ -11,6 +11,7 @@ allowed-tools:
   - Bash(command -v:*)
   - Task
   - Skill
+  - WebFetch
 ---
 
 Quick "where was I?" recovery tool. Detects active task from the parent conversation, syncs any in-flight progress to disk first (via `/vault-cli:sync-progress` logic, inline), re-evaluates the task's phase and plan state against its `# Success Criteria` / `# Tasks` sections, then emits a grouped-checkbox status report.
@@ -83,7 +84,7 @@ GOAL_FILE="$VAULT_PATH/$GOALS_DIR/$GOAL_TITLE.md"
 - No `goals:` frontmatter → `🎯 Goal: (no goal linked)` (pair still emitted).
 - Goal file missing → `🎯 Goal: <title> — (goal file missing)`.
 
-**Session suffix + peer claim** — see `docs/output-formatting.md` § Anchor pair: `MINE` = `$CLAUDE_CODE_SESSION_ID` (kept only when the transcript `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<enc>/<MINE>.jsonl` exists), `IDS` = task's `claude_session_id` ∪ `metrics_sessions[].session_id`; `, session <MINE8> (this one)` always, ` · ⚠️ also claimed by peer <id8>` for each foreign id whose session state is `live` — per [`docs/session-liveness.md`](../docs/session-liveness.md), the single definition.
+**Session suffix + peer claim** — see `docs/output-formatting.md` § Anchor pair: `MINE` = `$CLAUDE_CODE_SESSION_ID` (kept only when the transcript `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<enc>/<MINE>.jsonl` exists), `IDS` = task's `claude_session_id` ∪ `metrics_sessions[].session_id`; `, session <MINE8> (this one)` always, ` · ⚠️ also claimed by peer <id8>` for each foreign id whose session state is `live` — per [`docs/session-liveness.md`](https://github.com/bborbe/vault/blob/v0.3.1/docs/session-liveness.md), the single definition.
 
 ## Phase 2.5: Re-evaluate phase & plan state
 

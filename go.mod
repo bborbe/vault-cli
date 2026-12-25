@@ -14,7 +14,7 @@ require (
 	github.com/bborbe/run v1.13.2
 	github.com/bborbe/time v1.27.33
 	github.com/bborbe/validation v1.5.15
-	github.com/bborbe/vault v0.2.0
+	github.com/bborbe/vault v0.3.1
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/google/uuid v1.6.0
 	github.com/onsi/ginkgo/v2 v2.40.2

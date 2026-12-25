@@ -8,6 +8,12 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- docs: move the vault-system writing guides (`task-writing`, `goal-writing`, `objective-writing`, `theme-writing`, `vision-writing`, `daily-notes`, `park-watches`, `session-liveness`, `a2a-default-cluster`, `worker-manager-launchers`, `baseline-file`) to `github.com/bborbe/vault` `docs/`, and point the remaining links at the library pages
+- chore: pin `github.com/bborbe/vault` to `v0.3.1` (carries the moved docs) so `scripts/closes-sc-rule-test.sh` reads `docs/goal-writing.md` from the pinned Go module
+- docs: repoint the remaining agent, command and fixture references to the moved guides at the tag-pinned `https://github.com/bborbe/vault/blob/v0.3.1/docs/` URLs, add `WebFetch` to the agents/commands that read them, and have `commands/read-guides.md` step 1 list the pinned `github.com/bborbe/vault` module docs via `ls "$(go env GOMODCACHE)/github.com/bborbe/vault@v0.3.1/docs/"*.md`
+
 ## v0.229.2
 
 - refactor: move `pkg/domain`, `pkg/config` and `pkg/attention` to `github.com/bborbe/vault` (v0.2.0); the old `vault-cli` import paths stay as type aliases and `vault-cli/mocks` re-exports the moved config mocks, so consumers switch one at a time

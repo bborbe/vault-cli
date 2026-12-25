@@ -212,17 +212,17 @@ vault-cli config set-a2a-default-cluster personal nukedev  # Name the cluster th
 The path passed to `config set-baseline` is vault-relative — an absolute path, or
 one whose cleaned form escapes the vault root, is refused. The value is written
 to the named vault's entry in the config file under the key `baseline`;
-`docs/baseline-file.md` documents the file's frontmatter contract.
+[docs/baseline-file.md](https://github.com/bborbe/vault/blob/v0.3.1/docs/baseline-file.md) documents the file's frontmatter contract.
 
 `config set-a2a-default-cluster` takes a cluster **name** (`nukedev`, not
 `k8s:nukedev`) and writes it under the key `a2a_default_cluster`, which
 `config list --output json` then emits for consumers. The name is validated as an
-RFC 1123 label on write and never on read; `docs/a2a-default-cluster.md` documents
+RFC 1123 label on write and never on read; [docs/a2a-default-cluster.md](https://github.com/bborbe/vault/blob/v0.3.1/docs/a2a-default-cluster.md) documents
 the contract.
 
 `config list --output json` also emits a vault's resolved `worker_launcher` and
 `manager_launcher`, derived from `claude_script` when the keys are unset;
-`docs/worker-manager-launchers.md` documents the derivation and the JSON
+[docs/worker-manager-launchers.md](https://github.com/bborbe/vault/blob/v0.3.1/docs/worker-manager-launchers.md) documents the derivation and the JSON
 contract consumers read.
 
 ### filename
@@ -278,7 +278,7 @@ stored figures are echoed exactly as the file holds them — never recomputed,
 rounded or rewritten — and a figure with no analogue (the unattended-delivery
 count, the stored total, the stored agent coverage) gets no delta row. A vault
 with no baseline configured prints exactly what it printed before.
-[docs/baseline-file.md](docs/baseline-file.md) carries the frontmatter contract
+[docs/baseline-file.md](https://github.com/bborbe/vault/blob/v0.3.1/docs/baseline-file.md) carries the frontmatter contract
 and the analogue mapping; `vault-cli config set-baseline <vault> <path>` records
 the vault-relative path of the file the rollup reads.
 

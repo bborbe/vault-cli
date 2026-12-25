@@ -62,7 +62,7 @@ If `status` is already `in_progress` → continue, no mutation.
 
 ### 5. Run plan-goal's 3 hard checks (re-check planning)
 
-Copy the *Hard* checks from `/vault-cli:plan-goal` § 5 — DO NOT factor into a shared helper yet (keeps both commands self-contained; lift to a `vault-cli goal verify-plan` CLI verb if a third caller appears). Read `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` as the canonical rule source.
+Copy the *Hard* checks from `/vault-cli:plan-goal` § 5 — DO NOT factor into a shared helper yet (keeps both commands self-contained; lift to a `vault-cli goal verify-plan` CLI verb if a third caller appears). Read `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` as the canonical rule source.
 
 Check (in order, collect ALL failures — don't short-circuit):
 
@@ -132,7 +132,7 @@ vault-cli task get "<Task Title>" status --output json
 - **Task completion is derived, not stored on the goal.** The goal's `# Tasks` list is wikilinks, not checkboxes; "done" is read from each linked task file's `status: completed`. This keeps a single source of truth (the task file) and means the goal auto-reflects task progress with no manual ticking.
 - **Hard checks duplicated, not shared.** The 3 plan-goal checks are re-implemented inline rather than factored into a shared verb. Keeps both commands self-contained; revisit if a third caller needs the same logic.
 - **Planning is non-skippable.** A goal in `status: in_progress, phase: todo` (or empty phase) is refused with a pointer to `/plan-goal`. Blocks, unlike `/work-on-goal`'s informational nudge. The one exception is an operator-flagged `todo` goal (§ 3), which the flag has already approved — it enters planning through `vault-cli goal work-on` and still has to pass the step 5 hard checks before it flips.
-- **Reads `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md`** as the canonical rule source for the 3 hard checks — same source `/plan-goal` and `goal-auditor` use.
+- **Reads `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md`** as the canonical rule source for the 3 hard checks — same source `/plan-goal` and `goal-auditor` use.
 
 ## Integration
 

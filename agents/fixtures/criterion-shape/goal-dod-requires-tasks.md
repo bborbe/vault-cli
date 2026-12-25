@@ -11,7 +11,7 @@ Tags: [[Goal]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real goal. Constructed input for the criterion-shape check
-     (agents/goal-auditor.md § 7a, $(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md § Criterion Shape).
+     (agents/goal-auditor.md § 7a, https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md § Criterion Shape).
      Every Success Criterion is compliant; DoD2 requires the goal's tasks to be
      completed (a child-required box).
 

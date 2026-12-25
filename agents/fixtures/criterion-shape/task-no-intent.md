@@ -11,7 +11,7 @@ Tags: [[Task]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real task. Constructed input for the criterion-shape check
-     (agents/task-auditor.md § 6a, $(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md § Criterion Shape).
+     (agents/task-auditor.md § 6a, https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md § Criterion Shape).
      SC1 carries its acceptance class but has NO intent clause ("so that …");
      SC2 is compliant.
 

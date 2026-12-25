@@ -83,7 +83,7 @@ Skip this step entirely in MODE=non_interactive.
 
 ## 5. Compose the title
 
-- Before proposing a title, apply the naming method in `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md` § Naming Method (read it at that path — the guide lives in the pinned `github.com/bborbe/vault` module, not in this repo) — list the symptoms, five whys to the root, name the end state, scope check, sniff test. The title names the problem or the observable outcome, not the first solution that comes to mind
+- Before proposing a title, apply the naming method in `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Naming Method (read it at that URL — the guide lives in the pinned `github.com/bborbe/vault` module (v0.3.1), not in this repo) — list the symptoms, five whys to the root, name the end state, scope check, sniff test. The title names the problem or the observable outcome, not the first solution that comes to mind
 - Apply Title Case: capitalize each significant word; preserve hyphens within compound words (e.g. `dashboard-ui` stays lowercase as a compound)
 - Trim trailing punctuation
 - Sanitize the filename stem by piping the title to `vault-cli filename sanitize -` and using its stdout verbatim — do not apply the character rules by hand. The title is untrusted, so it goes on stdin rather than into an argument, and the heredoc delimiter is quoted so the shell cannot expand anything in it; pick a delimiter string that does not occur in the title:
@@ -171,7 +171,7 @@ Apply the size test in claude-supervisor `docs/attention-and-delegation.md` § 4
 
 - **Passes the test** (card-sized) → one task. Keep the question in the agent task's body as a step that posts an attention card; no second file.
 - **Fails the test** → write **two files in this run**:
-  1. The **human review task** — body shaped per `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md` § Human review task (link, numbered questions, `Artifact:` line), frontmatter per this step with `role: human`, its own `task_identifier`, and the same `goals:` / `themes:` as the agent task.
+  1. The **human review task** — body shaped per `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Human review task (link, numbered questions, `Artifact:` line), frontmatter per this step with `role: human`, its own `task_identifier`, and the same `goals:` / `themes:` as the agent task.
   2. The **agent task** — the remainder, with `blocked_by:` as a YAML list naming the review task (`- '[[<review task title>]]'`), a one-line pointer in `# Tasks` where the operator step was, and a dated `# Progress` entry naming both tasks.
 - **The whole description is operator work** → one task, `role: human` (matrix Rule 1), body in the human-review shape.
 
@@ -193,7 +193,7 @@ Sections — emit all of them; their order follows the template when one is load
 8. `# Tasks` — actionable subtasks as checkboxes
 9. `# Progress` — dated log of work done, **opening with the necessity verdict from step 8** (`Necessity: …`)
 
-`# Open Questions` is optional and deliberately omitted from the list above; see `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md` § Required sections when a task is waiting on an answer.
+`# Open Questions` is optional and deliberately omitted from the list above; see `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Required sections when a task is waiting on an answer.
 
 **Do NOT emit `# Verification`.** It is not one of the canonical sections. Verification content belongs inside the DoD items or inside the relevant `# Tasks` subtask, where a reader encounters it in context.
 
@@ -268,7 +268,7 @@ question about the past, and leaves the ongoing class producing), repairing step
 (21 of 111, none of the ongoing class), a reconciliation sweep (re-repairs a denormalised copy
 forever), and a git hook on the autocommit path (it does reach Obsidian hand edits, but it puts
 a file-rewriting script on a ~1-minute cycle where a bug churns the whole vault). See
-`$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` for the shape and the vault's own writer for the mechanism.
+`https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` for the shape and the vault's own writer for the mechanism.
 
 ## 12. Audit (interactive only)
 

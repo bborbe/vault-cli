@@ -38,8 +38,8 @@ Read these from the Personal vault (`~/vaults/private-personal/50 Knowledge Base
 - `Vision Writing Guide.md`
 - `Theme Writing Guide.md`
 - `Objective Writing Guide.md`
-- `Goal Writing Guide.md` (vault examples; structural rules in `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md`)
-- `Task Writing Guide.md` (vault examples; structural rules in `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md`)
+- `Goal Writing Guide.md` (vault examples; structural rules in `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md`)
+- `Task Writing Guide.md` (vault examples; structural rules in `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md`)
 - `Guide Writing Guide.md` (meta — how to write guides)
 
 These provide example-rich context; the vault-cli and `bborbe/vault` docs in step 1 are the canonical structural contracts.

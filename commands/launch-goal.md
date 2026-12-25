@@ -9,8 +9,8 @@ Frame a goal through interview-driven discovery before drafting the file. Uses f
 </objective>
 
 <references>
-- `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` — generic contract (Title sniff test, Summary sniff test, Tasks as business-value milestones, Soak-time DoD anti-pattern, Evidence shape per SC, Adversarial Laziness Test, Scope Check, required sections)
-- `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md` — subtask hierarchy (linked Tasks → inline Subtasks)
+- `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` — generic contract (Title sniff test, Summary sniff test, Tasks as business-value milestones, Soak-time DoD anti-pattern, Evidence shape per SC, Adversarial Laziness Test, Scope Check, required sections)
+- `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` — subtask hierarchy (linked Tasks → inline Subtasks)
 - Per-vault writing-guide extension (if present in the vault's `knowledge_dir`) — vault-specific examples and conventions
 - `~/code/dark-factory/docs/rules/spec-writing.md` — source of evidence-shape vocab + Adversarial Laziness Test (borrowed concepts, not the whole framework)
 - `[[Goal Closure Checklist]]`, `[[Closure Patterns]]` — referenced from the Definition of Done section
@@ -82,7 +82,7 @@ Only when the goal references an external system the user can't characterize fro
 - **Lens B — system-state**: "Frame this goal as a before/after world state. Name what is true after that isn't now. No mechanism. ≤1 sentence."
 - **Lens C — theme-alignment**: "Given parent theme `<top theme candidate>`, frame this goal as the specific delta on that theme this goal will deliver. No mechanism. ≤1 sentence."
 
-Pass each subagent: the Phase 1 transcript + the Phase 2 context bundle + the outcome-vs-mechanism sniff-test rules from `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Summary.
+Pass each subagent: the Phase 1 transcript + the Phase 2 context bundle + the outcome-vs-mechanism sniff-test rules from `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Summary.
 
 **Fan-in** (main loop):
 - Discard any candidate that fails the sniff test (mechanism leak: "via", "by", "through", verb-first activity opening like "Build / Refactor / Set up / Migrate")
@@ -93,7 +93,7 @@ Pass each subagent: the Phase 1 transcript + the Phase 2 context bundle + the ou
 Present top 3 via AskUserQuestion (single-select), #1 recommended, with "Other (counter-propose)" implicit.
 
 - "Other" with counter-proposal → run through sniff test → if passes, lock; if fails, rewrite and re-confirm
-- **Tooling-category exception**: when the user counter-proposes a tool-existence-shaped framing ("I have an assistant that …" / "I have a proxy that …"), don't bounce back to outcome-only — accept it as a tooling goal (the artifact IS the outcome), tighten phrasing if needed, and lock. See `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Tooling-Category Exception.
+- **Tooling-category exception**: when the user counter-proposes a tool-existence-shaped framing ("I have an assistant that …" / "I have a proxy that …"), don't bounce back to outcome-only — accept it as a tooling goal (the artifact IS the outcome), tighten phrasing if needed, and lock. See `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Tooling-Category Exception.
 
 **Hard gate to Phase 4**: user confirmed an outcome sentence. **No silent advance.**
 
@@ -101,8 +101,8 @@ Present top 3 via AskUserQuestion (single-select), #1 recommended, with "Other (
 
 Derive from the locked outcome + Phase 1 transcript + Phase 2 context bundle.
 
-- **Title** — outcome-shaped, passes the Title sniff test from `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Title (mechanism table). Tooling-category exception accepted for artifact-shaped titles when the artifact IS the outcome.
-- **Success Criteria** — 3-5 binary checkboxes; each declares an **evidence shape** (one phrase, vocab from `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Evidence Shape per Success Criterion):
+- **Title** — outcome-shaped, passes the Title sniff test from `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Title (mechanism table). Tooling-category exception accepted for artifact-shaped titles when the artifact IS the outcome.
+- **Success Criteria** — 3-5 binary checkboxes; each declares an **evidence shape** (one phrase, vocab from `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Evidence Shape per Success Criterion):
 
   | Shape | Example |
   |---|---|
@@ -117,17 +117,17 @@ Derive from the locked outcome + Phase 1 transcript + Phase 2 context bundle.
 
   Not closure steps. Not "tests pass". Not "it works".
 
-- **Definition of Done** — ≥2 binary closure checkboxes. Reference `[[Goal Closure Checklist]]` + the matching `[[Closure Patterns]]` block for the artifact type (k8s service / CLI tool / docs). Add ≥2 project-specific extras inline. **Anti-pattern: avoid soak-time DoD** ("runs N hours/days without incident", "one real working day's worth of use", "no regressions for a week") for personal-laptop tools the operator drives interactively. The operator IS the runtime monitor and notices breakage immediately. Prefer **exercise-now** verification ("all paths reached in one session, evidence: log line per path") over time-based bake. Soak-time DoD is appropriate only for production services with silent-degradation risk (prod k8s, multi-user, trading hot path) — flag explicitly when used. See `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Soak-Time DoD Anti-Pattern.
+- **Definition of Done** — ≥2 binary closure checkboxes. Reference `[[Goal Closure Checklist]]` + the matching `[[Closure Patterns]]` block for the artifact type (k8s service / CLI tool / docs). Add ≥2 project-specific extras inline. **Anti-pattern: avoid soak-time DoD** ("runs N hours/days without incident", "one real working day's worth of use", "no regressions for a week") for personal-laptop tools the operator drives interactively. The operator IS the runtime monitor and notices breakage immediately. Prefer **exercise-now** verification ("all paths reached in one session, evidence: log line per path") over time-based bake. Soak-time DoD is appropriate only for production services with silent-degradation risk (prod k8s, multi-user, trading hot path) — flag explicitly when used. See `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Soak-Time DoD Anti-Pattern.
 
 - **Non-goals** — surface the Phase 1 scope-creep candidates via AskUserQuestion (multiSelect): *"Which of these are OUT of scope?"* Target 3-7 concrete deferrals. Link follow-up goals/tasks where the deferred work will live (use the Phase 2 adjacent-goal results to suggest links).
 
-- **Tasks** — **business-value milestones**, not code-change slices. Each task delivers a shippable improvement: "Allow Claude Code to pass through the proxy" YES; "Implement config-driven routing core" NO — that's a WBS slice. The 4-8 range from `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` is a soft cap, NOT a floor: **small goals can have 1 task** ("Implement the proxy"). Don't pad to hit a number. Each task visibly traces to ≥1 SC; foundation/skeleton work that enables but doesn't advance an SC is allowed if explicitly framed ("foundation; enables iteration"). **Decomposition hierarchy** (encode this when drafting):
+- **Tasks** — **business-value milestones**, not code-change slices. Each task delivers a shippable improvement: "Allow Claude Code to pass through the proxy" YES; "Implement config-driven routing core" NO — that's a WBS slice. The 4-8 range from `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` is a soft cap, NOT a floor: **small goals can have 1 task** ("Implement the proxy"). Don't pad to hit a number. Each task visibly traces to ≥1 SC; foundation/skeleton work that enables but doesn't advance an SC is allowed if explicitly framed ("foundation; enables iteration"). **Decomposition hierarchy** (encode this when drafting):
 
   ```
   Goal (file) → linked Tasks (wikilinks, separate files) → inline Subtasks (checkboxes inside the task file)
   ```
 
-  **Decision rule**: if each could be a shippable milestone → N separate tasks. If sequential steps within one milestone → 1 task with N inline subtasks. Implementation breakdown (schemas, adapters, refactors, types) lives as inline subtasks inside the task file (or in a dark-factory spec for code-heavy work) — **never as sibling task files**. Subtasks are atomic work units, no independent identity, no separate files. Don't recreate file-link hierarchy below the task level. See `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Tasks as Business-Value Milestones + `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md` § Subtask Hierarchy.
+  **Decision rule**: if each could be a shippable milestone → N separate tasks. If sequential steps within one milestone → 1 task with N inline subtasks. Implementation breakdown (schemas, adapters, refactors, types) lives as inline subtasks inside the task file (or in a dark-factory spec for code-heavy work) — **never as sibling task files**. Subtasks are atomic work units, no independent identity, no separate files. Don't recreate file-link hierarchy below the task level. See `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Tasks as Business-Value Milestones + `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Subtask Hierarchy.
 
   **Format rules:**
   - MUST render as `[[Wikilink Task Title]]` in the goal file body, NOT bold text + description
@@ -155,7 +155,7 @@ Derive from the locked outcome + Phase 1 transcript + Phase 2 context bundle.
 
    Mirrors `goal-creator` step 10 — collision guard is mandatory before any write.
 
-3. **Write `<goals_dir>/<Title>.md`** with all Phase 4 content, frontmatter `status: draft` (NOT `in_progress` yet — flipped on audit PASS in Phase 6). Canonical section order from `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Required sections:
+3. **Write `<goals_dir>/<Title>.md`** with all Phase 4 content, frontmatter `status: draft` (NOT `in_progress` yet — flipped on audit PASS in Phase 6). Canonical section order from `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Required sections:
    - Frontmatter: `status: draft`, `page_type: goal`, `themes:` (confirmed in Phase 4), `objective:` (confirmed in Phase 4), `created: <today>`, optional `category`, `priority`, `timeline`
    - `Tags: [[Goal]]` (+ theme tags)
    - Summary paragraph (the Phase 3 locked sentence + one optional quantification sentence)
@@ -181,7 +181,7 @@ Derive from the locked outcome + Phase 1 transcript + Phase 2 context bundle.
 
 **Fan-out**: in a single message, run 3 parallel forcing tests as `Task` calls (or inline if simpler):
 
-1. **Adversarial Laziness Test** — *"If the operator wrote `[x]` on every Success Criterion tomorrow without doing the actual work, would the goal feel done?"* If yes → list which SCs are under-specified. See `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Adversarial Laziness Test.
+1. **Adversarial Laziness Test** — *"If the operator wrote `[x]` on every Success Criterion tomorrow without doing the actual work, would the goal feel done?"* If yes → list which SCs are under-specified. See `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Adversarial Laziness Test.
 2. **Outcome traceability** — *"Does every Success Criterion verify the locked outcome sentence (Phase 3)?"* If no → list SCs that drifted off-target.
 3. **Hedge-word grep** — scan Summary + SCs + Tasks for `should / appropriate / reasonable / as needed / if necessary / proper / correct`. Distinguish deferral from descriptive use — flag only deferrals.
 
@@ -191,7 +191,7 @@ Derive from the locked outcome + Phase 1 transcript + Phase 2 context bundle.
 
 ### Scope check (linear, follows verify)
 
-After verify passes, run the Scope Check from `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Scope Check:
+After verify passes, run the Scope Check from `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Scope Check:
 - Task count ≤ 8 (soft cap, not floor — 1 task is fine for small goals)
 - Tasks-to-criteria ratio ≤ 2.5×
 - All tasks share one mental model (one operator outcome, one domain)

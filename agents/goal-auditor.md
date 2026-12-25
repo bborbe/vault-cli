@@ -25,7 +25,7 @@ Expert Obsidian goal auditor specializing in evaluating goal pages against the G
 
 <critical_workflow>
 1. **Read references first** - Before any evaluation:
-   - Read `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` (canonical structure + Non-goals + Goal Scope Fit smells)
+   - Read `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` (canonical structure + Non-goals + Goal Scope Fit smells)
    - Read `50 Knowledge Base/Goal Writing Guide.md` (vault-specific examples)
    - Read `90 Templates/Goal Template.md` for the scaffold template
 
@@ -63,7 +63,7 @@ Expert Obsidian goal auditor specializing in evaluating goal pages against the G
 - **Specific**: Clear what "done" looks like from title alone
 
 ### 5. Summary Quality (First Sentence)
-- **Outcome-shaped**: First sentence states what's true when the goal is done (the new state of the world), NOT what work is being done. Same sniff test as title, scoped to one sentence. See `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md#summary-first-sentence`.
+- **Outcome-shaped**: First sentence states what's true when the goal is done (the new state of the world), NOT what work is being done. Same sniff test as title, scoped to one sentence. See `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md#summary-first-sentence`.
 - **No mechanism leaks**: Watch for `via X` / `by doing Y` / `through Z` / `Split X / Build Y / Refactor Z` / `Refactor and ...` openings — these describe the *how*, not the *what*. The how belongs in `# Impact` as an "Approach" lead paragraph, never in the opening sentence.
 - **Specific**: States concrete deliverable or outcome
 - **Measurable**: Includes quantifiable target where possible
@@ -84,7 +84,7 @@ Expert Obsidian goal auditor specializing in evaluating goal pages against the G
 
 ### 7a. Criterion Shape (MAJOR)
 
-Every Success Criterion — and every `# Completion Gate` item on a topic page — carries an intent clause, an acceptance class, and (for an optimization target) a stopping rule. The canonical rule list and its rule names live in `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md` § Criterion Shape (goal-side application in `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Criterion Shape); cite it, never restate it. Report each failing item as **MAJOR**, naming the rule in the finding (e.g. `SC2 — rule: intent-clause`):
+Every Success Criterion — and every `# Completion Gate` item on a topic page — carries an intent clause, an acceptance class, and (for an optimization target) a stopping rule. The canonical rule list and its rule names live in `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Criterion Shape (goal-side application in `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Criterion Shape); cite it, never restate it. Report each failing item as **MAJOR**, naming the rule in the finding (e.g. `SC2 — rule: intent-clause`):
 
 - **`intent-clause`** — the criterion has no "so that …" intent clause naming the outcome it serves → MAJOR: "SC<n> lacks an intent clause — add 'so that …' naming the outcome it serves (rule: intent-clause)."
 - **`acceptance-class`** — the criterion declares neither **hard invariant** nor **optimization target** → MAJOR naming the rule.
@@ -101,9 +101,9 @@ The inline markers the check reads: `so that …` (intent clause), `Class: hard 
 **The ~7-criteria cap stays a NOTE, never MAJOR.** More than seven well-formed criteria gets a note citing the ~7 guidance ("Aim for about seven criteria per item") — never a MAJOR finding; the cap manufactures no findings.
 
 ### 8. Tasks Quality
-- **Count**: 1-8 major tasks. The 4-8 range is a soft cap, NOT a floor — small goals can have 1 task ("Implement the proxy"). Don't flag 1-3 tasks as under-count; only flag >8 as over-count. See `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Tasks as Business-Value Milestones.
+- **Count**: 1-8 major tasks. The 4-8 range is a soft cap, NOT a floor — small goals can have 1 task ("Implement the proxy"). Don't flag 1-3 tasks as under-count; only flag >8 as over-count. See `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Tasks as Business-Value Milestones.
 - **Linked as wikilinks (WARN if not)**: tasks MUST render as `[[Wikilink Task Title]]`, NOT bold text + description. Detect with `grep -nE '^\s*[0-9]+\.\s+\*\*[^[]' <file>` in the `# Tasks` section — any match is bold-text-task and disables Obsidian auto-create-on-click. Recommendation: "Convert bold-text task entries to `[[Wikilinks]]` so clicking in Obsidian auto-creates the task file."
-- **Business-value milestones (WARN if WBS-shaped)**: each task delivers a *shippable improvement*, not a code-change slice. Detect WBS-shaped titles by leading-verb pattern: titles starting with `Implement`, `Define`, `Add` (when followed by a noun like "schema", "field", "adapter"), `Refactor`, `Migrate`, `Wire`, `Configure` are likely WBS rows. If ≥3 of the goal's tasks fit this pattern, flag as WARN with: "Tasks read as code-change slices, not business-value milestones. Consider collapsing into 1-3 shippable-milestone tasks; move the code-change breakdown to inline subtasks inside each task file (see `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Tasks as Business-Value Milestones)."
+- **Business-value milestones (WARN if WBS-shaped)**: each task delivers a *shippable improvement*, not a code-change slice. Detect WBS-shaped titles by leading-verb pattern: titles starting with `Implement`, `Define`, `Add` (when followed by a noun like "schema", "field", "adapter"), `Refactor`, `Migrate`, `Wire`, `Configure` are likely WBS rows. If ≥3 of the goal's tasks fit this pattern, flag as WARN with: "Tasks read as code-change slices, not business-value milestones. Consider collapsing into 1-3 shippable-milestone tasks; move the code-change breakdown to inline subtasks inside each task file (see `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Tasks as Business-Value Milestones)."
 - **Foundation work allowed when explicitly framed**: tasks like "Set Up Project Skeleton" advance no SC by design. Don't flag as orphan if the task body explicitly says "foundation; enables iteration" or similar — accept the framing. Otherwise apply the orphan rule from Task-Goal Alignment below.
 - **Structured**: Logical order or phased approach
 
@@ -160,7 +160,7 @@ Detect by phrase matching in the DoD section (case-insensitive):
 - `runs reliably (over|for) N`
 - `stable for N (days|weeks)`
 
-On any hit, emit WARN with: "Soak-time DoD on a personal-laptop tool — the operator IS the runtime monitor and notices breakage immediately. Replace with exercise-now verification ('all paths reached in one session, evidence: log line per path'). See `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Anti-pattern: soak-time DoD on personal-laptop tools."
+On any hit, emit WARN with: "Soak-time DoD on a personal-laptop tool — the operator IS the runtime monitor and notices breakage immediately. Replace with exercise-now verification ('all paths reached in one session, evidence: log line per path'). See `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Anti-pattern: soak-time DoD on personal-laptop tools."
 
 **Rationale for the two-step gate:** phrase-grep alone over-triggers — a k8s prod goal can legitimately say "runs for 24h without incident on prod" and that's correct DoD for that artifact type. The category gate enforces "this check applies ONLY when the artifact is a personal-laptop tool"; the prod-signal carve-out catches the edge case of a tooling-category goal that still has prod implications (e.g. a CLI used by a multi-user service).
 
@@ -182,7 +182,7 @@ Count how many of smells **1–9** apply. **3+ smells → recommend splitting or
 8. **Filename describes a generic capability rather than an outcome** — "Improve Agent Platform" is theme-shaped; "Eliminate Agent Task Rot" is goal-shaped.
 9. **Summary first sentence is mechanism-shaped** — leads with "Split X / Build Y / Refactor Z" instead of the new state of the world. On its own → Summary Quality recommendation. Combined with title that also fails the outcome-vs-mechanism sniff test → strong signal the goal itself is activity-shaped, not just badly written. (This is a stricter condition than smell #8, which only catches generic-capability titles like "Improve Agent Platform" — a specific-but-activity-shaped title like "Migrate Auth to OAuth2" passes smell #8 but still triggers smell #9's escalation.)
 
-10. **Title names one symptom while the body covers a wider scope** *(naming defect — excluded from the count above)* — the title is a specific recurring event or single failure, but `# Impact` and `# Success Criteria` describe a broader class or a different root. Test: read the title's subject noun phrase, then ask whether every success criterion could still be true if that one symptom never recurred. If yes, the title is narrower than the goal. Emit **WARN under `## Recommendations`** — not under `## Goal Scope Fit`, which renders only at 3+ smells — whenever it applies, regardless of how many other smells fire, and even when it is the goal's only defect: "Title `<title>` names one symptom, but the goal covers <wider scope the criteria describe>. Rename to the end state the criteria describe — see `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Naming Method." Do **not** recommend splitting for this smell.
+10. **Title names one symptom while the body covers a wider scope** *(naming defect — excluded from the count above)* — the title is a specific recurring event or single failure, but `# Impact` and `# Success Criteria` describe a broader class or a different root. Test: read the title's subject noun phrase, then ask whether every success criterion could still be true if that one symptom never recurred. If yes, the title is narrower than the goal. Emit **WARN under `## Recommendations`** — not under `## Goal Scope Fit`, which renders only at 3+ smells — whenever it applies, regardless of how many other smells fire, and even when it is the goal's only defect: "Title `<title>` names one symptom, but the goal covers <wider scope the criteria describe>. Rename to the end state the criteria describe — see `https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` § Naming Method." Do **not** recommend splitting for this smell.
 
 ### Signals that the goal scope IS appropriate
 
@@ -218,7 +218,7 @@ For each linked task in the `# Tasks` section:
    - **Grandfathering:** goal `created` before `CLOSES_SC_REQUIRED_AS_OF`, or `created` absent → WARN, not MAJOR — recommend adding the references but don't block on it. When `created` is **absent**, say so in the WARN ("no `created` frontmatter — add it to date the goal; it is grandfathered only because the date is missing"), so a missing field is never a silent escape from the MAJOR. Goals with `status: completed` or `aborted` are never flagged by this step — neither a missing nor an undefined reference. Same metadata-only rule as `DOD_REQUIRED_AS_OF`.
    - **No double report:** a task flagged here for naming no criterion is not re-reported as an orphan under step 3 — one Critical Issues entry per task, carrying the step-4 message.
 
-**CLOSES_SC_REQUIRED_AS_OF constant:** `2026-10-08` — the date this enforcement landed, and the single source for that date (`$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` names the constant, not the date). When the calendar advances substantially past this (e.g. > 6 months), revisit: either drop grandfathering entirely (open goals should be backfilled by then) or move the cutoff forward.
+**CLOSES_SC_REQUIRED_AS_OF constant:** `2026-10-08` — the date this enforcement landed, and the single source for that date (`https://github.com/bborbe/vault/blob/v0.3.1/docs/goal-writing.md` names the constant, not the date). When the calendar advances substantially past this (e.g. > 6 months), revisit: either drop grandfathering entirely (open goals should be backfilled by then) or move the cutoff forward.
 5. **Flag implementation-level tasks** — if a task title reads like a code change (e.g. "Add field X to struct Y"), it likely belongs in a spec or under another goal.
 
 Run this check AFTER the goal-level "Goal Scope Fit" smells. The two together catch most scope mistakes.

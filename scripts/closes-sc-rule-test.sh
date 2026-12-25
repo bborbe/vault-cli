@@ -38,7 +38,7 @@ CARRIERS=(
 # pinned Go module so both carriers are still checked from one place.
 VAULT_MODULE=$(go list -m -f '{{.Dir}}' github.com/bborbe/vault 2>/dev/null || true)
 if [ -z "$VAULT_MODULE" ] || [ ! -f "$VAULT_MODULE/docs/goal-writing.md" ]; then
-	echo "❌ cannot locate docs/goal-writing.md in the github.com/bborbe/vault module (dir: ${VAULT_MODULE:-<none>})" >&2
+	echo "❌ cannot locate docs/goal-writing.md in the github.com/bborbe/vault module (dir: ${VAULT_MODULE:-<none>}) — run 'go mod download github.com/bborbe/vault' first" >&2
 	exit 1
 fi
 

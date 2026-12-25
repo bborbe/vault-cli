@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.230.0
 
 - feat: `vault-cli archive cleanup` moves eligible finished task pages to `<tasks_dir>/archive/YYYY/MM/DD/<name>.md` in batched guarded commits pushed fast-forward only from the tool's own cache clone, with a dry run, bounded retries and skipped-page reporting; the operation lives in `github.com/bborbe/vault` v0.6.0 and the per-vault `archive` config block (off by default, validated when enabled) is read through its `pkg/config`
 - feat: `task list --archived` lists archived task pages under `<tasks_dir>/archive` and emits their `archive_path` in JSON; archive-aware goal task link sync includes archived tasks

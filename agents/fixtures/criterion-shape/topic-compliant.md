@@ -9,7 +9,7 @@ Tags: [[Topic]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real topic. Constructed input for the criterion-shape check
-     (commands/execute-topic.md § 5 check 5, docs/task-writing.md § Criterion
+     (commands/execute-topic.md § 5 check 5, https://github.com/bborbe/vault/blob/master/docs/task-writing.md § Criterion
      Shape). Success Criteria and Completion Gate items carry an intent
      clause and an acceptance class; the ## Goals entry resolves to
      goal-compliant.md when the fixture is copied into a scratch vault.

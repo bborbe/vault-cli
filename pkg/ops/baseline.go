@@ -18,7 +18,7 @@ import (
 
 // The baseline file's frontmatter keys. They are frozen: the file is authored by
 // hand outside the code and read here, so renaming one is a behaviour change, not
-// a style choice. docs/baseline-file.md is the authority for the key set.
+// a style choice. https://github.com/bborbe/vault/blob/master/docs/baseline-file.md is the authority for the key set.
 const (
 	rollupBaselineKeyCaptured      = "baseline_captured"
 	rollupBaselineKeyHumanTotal    = "baseline_human_total"

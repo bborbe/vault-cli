@@ -438,7 +438,7 @@ func splitAnswer(text string) (string, string) {
 // The heading is matched EXACTLY and case-sensitively against `Open Questions`
 // at any level. A variant such as `Open questions` or `Open Questions:` is not
 // recognised, and the section then reads as absent — an empty list with no
-// error, which is the documented contract in docs/task-writing.md.
+// error, which is the documented contract in https://github.com/bborbe/vault/blob/master/docs/task-writing.md.
 //
 // This is the single parse both the reader and any rewriter use, so the index a
 // caller names always addresses the line the rewriter edits and both agree on

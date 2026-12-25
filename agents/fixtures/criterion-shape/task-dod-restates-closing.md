@@ -11,7 +11,7 @@ Tags: [[Task]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real task. Constructed input for the criterion-shape check
-     (agents/task-auditor.md § 6a, docs/task-writing.md § Criterion Shape).
+     (agents/task-auditor.md § 6a, https://github.com/bborbe/vault/blob/master/docs/task-writing.md § Criterion Shape).
      Both Success Criteria are compliant; DoD1 restates closing itself
      ("All Success Criteria checked").
 

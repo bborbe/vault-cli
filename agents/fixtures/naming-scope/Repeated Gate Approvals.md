@@ -8,7 +8,7 @@ Tags: [[Goal]]
 
 ---
 <!-- FIXTURE — not a real goal. Constructed input for goal-auditor's name-vs-scope
-     check (docs/goal-writing.md § Naming Method, Goal Scope Fit smell #10). The title
+     check (https://github.com/bborbe/vault/blob/master/docs/goal-writing.md § Naming Method, Goal Scope Fit smell #10). The title
      names ONE symptom while the Impact and Success Criteria describe the wider
      oversight scope.
 

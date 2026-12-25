@@ -11,7 +11,7 @@ Tags: [[Goal]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real goal. Constructed input for the criterion-shape check
-     (agents/goal-auditor.md § 7a, docs/goal-writing.md § Criterion Shape).
+     (agents/goal-auditor.md § 7a, https://github.com/bborbe/vault/blob/master/docs/goal-writing.md § Criterion Shape).
      Success Criteria carry an intent clause, an acceptance class, and —
      where the class is an optimization target — a stopping rule; no SC or DoD
      box manufactures closure.

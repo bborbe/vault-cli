@@ -12,13 +12,19 @@ Use Bash to list docs (Glob does NOT expand `~`):
 ls ~/code/vault-cli/docs/*.md
 ```
 
-Read every file listed. These include:
+Read every file listed. These are the CLI-only docs:
+
+- `development-patterns.md`, `dod.md`, `releasing-vault-cli.md` — tooling internals
+- `output-formatting.md`, `page-index.md`, `work-on-session-lifecycle.md` — terminal report conventions, index internals, session lifecycle
+
+Also Read `~/code/vault-cli/CLAUDE.md` if present — project-specific instructions.
+
+The vault-system writing guides live in the `bborbe/vault` library, not in this repo. Read them from `https://github.com/bborbe/vault/blob/master/docs/`:
 
 - `goal-writing.md` — canonical goal structure, Non-goals convention, Goal Scope Fit smells
 - `task-writing.md` — canonical task structure, Out-of-Scope convention, scope-check smells
-- `development-patterns.md`, `dod.md`, `releasing-vault-cli.md` — tooling internals
-
-Also Read `~/code/vault-cli/CLAUDE.md` if present — project-specific instructions.
+- `objective-writing.md`, `theme-writing.md`, `vision-writing.md` — the other three hierarchy writing guides
+- `daily-notes.md`, `park-watches.md`, `session-liveness.md`, `a2a-default-cluster.md`, `worker-manager-launchers.md`, `baseline-file.md` — vault-system contracts
 
 ## Step 2: Read vault hierarchy writing guides
 
@@ -27,11 +33,11 @@ Read these from the Personal vault (`~/vaults/private-personal/50 Knowledge Base
 - `Vision Writing Guide.md`
 - `Theme Writing Guide.md`
 - `Objective Writing Guide.md`
-- `Goal Writing Guide.md` (vault examples; structural rules in `vault-cli/docs/goal-writing.md`)
-- `Task Writing Guide.md` (vault examples; structural rules in `vault-cli/docs/task-writing.md`)
+- `Goal Writing Guide.md` (vault examples; structural rules in `bborbe/vault` `docs/goal-writing.md`)
+- `Task Writing Guide.md` (vault examples; structural rules in `bborbe/vault` `docs/task-writing.md`)
 - `Guide Writing Guide.md` (meta — how to write guides)
 
-These provide example-rich context; the vault-cli docs in step 1 are the canonical structural contracts.
+These provide example-rich context; the vault-cli and `bborbe/vault` docs in step 1 are the canonical structural contracts.
 
 ## Step 3: List vault-cli commands
 

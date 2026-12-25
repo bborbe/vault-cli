@@ -79,7 +79,7 @@ If `status` is already `in_progress` → continue, no mutation.
 
 ### 5. Run the 4 hard non-negotiables (re-check planning)
 
-Copy-paste from `/vault-cli:plan-task` § 5 *Hard* checks — DO NOT factor into a shared helper yet (keeps both commands self-contained; lift to a `vault-cli task verify-plan` CLI verb if a third caller appears). Read `~/.claude/plugins/marketplaces/vault-cli/docs/task-writing.md` as the canonical rule source.
+Copy-paste from `/vault-cli:plan-task` § 5 *Hard* checks — DO NOT factor into a shared helper yet (keeps both commands self-contained; lift to a `vault-cli task verify-plan` CLI verb if a third caller appears). Read `https://github.com/bborbe/vault/blob/master/docs/task-writing.md` as the canonical rule source.
 
 Check (in order, collect ALL failures — don't short-circuit):
 
@@ -111,7 +111,7 @@ STOP. Do NOT flip phase.
 ⚠️ assignee is empty — "<name>" has no owner; assign one with `vault-cli task set "<name>" assignee "<owner>"`.
 ```
 
-Then proceed. An empty `assignee` is the escalation channel an agent uses to hand a task back to the operator (see `~/.claude/plugins/marketplaces/vault-cli/docs/task-writing.md` § `assignee`), so this gate warns and never blocks — refusing here would close that channel. The approval that puts a task into planning fixes an owner (`vault-cli task approve` resolves one and refuses outright when it cannot), so the warning fires only on a task whose assignee was cleared after approval, or on one that entered planning without going through approve. If `assignee` is non-empty, print nothing — the line lives inside this branch, not in the always-printed output.
+Then proceed. An empty `assignee` is the escalation channel an agent uses to hand a task back to the operator (see `https://github.com/bborbe/vault/blob/master/docs/task-writing.md` § `assignee`), so this gate warns and never blocks — refusing here would close that channel. The approval that puts a task into planning fixes an owner (`vault-cli task approve` resolves one and refuses outright when it cannot), so the warning fires only on a task whose assignee was cleared after approval, or on one that entered planning without going through approve. If `assignee` is non-empty, print nothing — the line lives inside this branch, not in the always-printed output.
 
 ```bash
 vault-cli task set "<name>" phase execution
@@ -195,7 +195,7 @@ When in doubt, print. A printed subtask costs the operator one keystroke; a wron
 - **Planning is non-skippable.** A task at `phase: todo` or with an empty `phase` is refused with a pointer to `/plan-task`. The two are not interchangeable — `todo` is the operator's approval inbox, while an empty phase is an unentered row that `task approve` cannot accept; see § 3. This is the stricter sibling of `/work-on-task`'s informational nudge: nudge informs, execute-task blocks.
 - **Status flips happen, phase flips don't (when planning gates fail).** Resume-from-paused is a separate concern from "is planning complete" — flipping `hold → in_progress` is always safe; flipping `planning → execution` requires the gates.
 - **No daily-note tracking, no guide search.** Those belong to `/vault-cli:work-on-task`. This command is purely the gate + work-block kickoff.
-- **Reads `~/.claude/plugins/marketplaces/vault-cli/docs/task-writing.md`** as the canonical rule source for the 4 hard checks — same source `/plan-task` and `task-auditor` use.
+- **Reads `https://github.com/bborbe/vault/blob/master/docs/task-writing.md`** as the canonical rule source for the 4 hard checks — same source `/plan-task` and `task-auditor` use.
 - **Auto-invoke is allowlist-bounded, not heuristic.** A subtask that is nothing but an allowlisted slash command — plugin-shipped or vault-local — is executed; everything else is printed. The rule converts a string from a markdown file into an executed command, so the boundary is a fixed allowlist plus explicit disqualifiers — see § Subtask classification. Sandboxing what an allowlisted command does once invoked is the existing permission model's job and is unchanged here; what *is* now in scope is the headless case, where a callee that cannot answer its own confirmation gate is printed rather than invoked.
 
 ## Integration

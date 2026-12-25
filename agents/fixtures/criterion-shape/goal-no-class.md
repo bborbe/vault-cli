@@ -11,7 +11,7 @@ Tags: [[Goal]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real goal. Constructed input for the criterion-shape check
-     (agents/goal-auditor.md § 7a, docs/goal-writing.md § Criterion Shape).
+     (agents/goal-auditor.md § 7a, https://github.com/bborbe/vault/blob/master/docs/goal-writing.md § Criterion Shape).
      SC1 and SC3 are compliant; SC2 carries an intent clause but declares NO
      acceptance class.
 

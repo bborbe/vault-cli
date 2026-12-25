@@ -8,6 +8,16 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: `vault-cli archive cleanup` moves eligible finished task pages to `<tasks_dir>/archive/YYYY/MM/DD/<name>.md` in batched guarded commits pushed fast-forward only from the tool's own cache clone, with a dry run, bounded retries and skipped-page reporting; the operation lives in `github.com/bborbe/vault` v0.6.0 and the per-vault `archive` config block (off by default, validated when enabled) is read through its `pkg/config`
+- feat: `task list --archived` lists archived task pages under `<tasks_dir>/archive` and emits their `archive_path` in JSON; archive-aware goal task link sync includes archived tasks
+- feat: `vault-cli task check-name <name>` reports whether a task filename stem or `task_identifier` already exists live or in the archive, printing the existing path and exiting non-zero on a hit; the task creator agent runs it before writing so an archived page no longer produces a duplicate
+- fix: writing to a task whose file lives under `<tasks_dir>/archive/` moves it back to the live tasks folder before writing (or writes it in place when its status stays terminal), so reopening an archived task leaves exactly one copy at the live path
+- feat: `archive cleanup` keeps a finished page live while an open task, goal or topic names it in `blocked_by` or `goals` (operator, 2026-12-24, card b137b7244bd18a5bd390f7de736d7c19), reporting it as `kept <name>: <reason>` without making the run exit 1; it skips a live page whose archive destination already exists and reports it as skipped
+- docs: `docs/archive.md`, README and the task creator agent document the archive layout, eligibility rules, dry run, `task check-name` and the rollout precondition
+- chore: pin `github.com/bborbe/vault` to `v0.6.0` (carries the archive cleanup runner, archive-aware list and check-name, and the vault-path validation)
+
 ## v0.229.4
 
 - refactor: move `pkg/storage`, `pkg/ops` and `pkg/index` to `github.com/bborbe/vault` (v0.4.0); the old `vault-cli` import paths stay as type aliases and `vault-cli/mocks` re-exports the moved mocks; the escalation publisher (`NewEscalationPublisher`, `NotificationSenderFactory`, `NotificationPublishCommandSender`) stays in `vault-cli` as `pkg/ops/escalation_publisher.go`

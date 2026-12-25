@@ -477,6 +477,7 @@ var _ = Describe("vault-cli integration tests", func() {
 			Entry("task work-on", "task", "work-on"),
 			Entry("task get", "task", "get"),
 			Entry("task set", "task", "set"),
+			Entry("task check-name", "task", "check-name"),
 			Entry("task approve", "task", "approve"),
 			Entry("task request-review", "task", "request-review"),
 			Entry("task answer", "task", "answer"),
@@ -559,6 +560,8 @@ var _ = Describe("vault-cli integration tests", func() {
 			Entry("watch", "watch"),
 			// Rollup subcommands
 			Entry("rollup weekly", "rollup", "weekly"),
+			// Archive subcommands
+			Entry("archive cleanup", "archive", "cleanup"),
 			// Filename subcommands
 			Entry("filename sanitize", "filename", "sanitize"),
 			// Config subcommands

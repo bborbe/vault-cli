@@ -101,7 +101,7 @@ var _ = Describe("Frontmatter assignee-clear escalation", func() {
 
 		Expect(err).To(BeNil())
 		Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
-		_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+		_, _, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
 		Expect(writtenTask.Assignee()).To(Equal(""))
 
 		command := recordedCommand()
@@ -123,7 +123,7 @@ var _ = Describe("Frontmatter assignee-clear escalation", func() {
 
 		Expect(err).To(BeNil())
 		Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
-		_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+		_, _, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
 		Expect(writtenTask.Assignee()).To(Equal(""))
 
 		command := recordedCommand()
@@ -220,7 +220,7 @@ var _ = Describe("Frontmatter assignee-clear escalation", func() {
 
 		Expect(err).To(BeNil())
 		Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
-		_, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
+		_, _, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
 		Expect(writtenTask.Assignee()).To(Equal(""))
 		Expect(elapsed).To(BeNumerically(">=", ops.EscalationPublishTimeout))
 		Expect(elapsed).To(BeNumerically("<", ops.EscalationPublishTimeout+3*time.Second))

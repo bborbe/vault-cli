@@ -5,6 +5,7 @@ tools:
   - Read
   - Bash
   - Glob
+  - WebFetch
 model: sonnet
 color: yellow
 ---
@@ -33,7 +34,7 @@ Expert Obsidian task auditor specializing in evaluating task pages against the T
    This ordering is deliberate: the guides in step 3 describe what a *human* should write, so reading them before knowing the author is wasted work on exactly the population this pre-flight exists to divert.
 
 3. **Read references** (human-authored tasks only) - Before any evaluation:
-   - Read `~/code/vault-cli/docs/task-writing.md` (canonical structure + Out-of-Scope convention)
+   - Read `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` (canonical structure + Out-of-Scope convention)
    - Read `50 Knowledge Base/Task Writing Guide.md` (vault-specific examples)
    - Read `90 Templates/Task Template.md` for the scaffold template
 
@@ -174,7 +175,7 @@ survives, it has drifted from every sibling the same producer writes.
 
 ### 6a. Criterion Shape (MAJOR)
 
-Every Success Criterion — and every `# Completion Gate` item — carries an intent clause, an acceptance class, and (for an optimization target) a stopping rule. The canonical rule list and its rule names live in `docs/task-writing.md` § Criterion Shape; cite it, never restate it. Report each failing item as **MAJOR**, naming the rule in the finding (e.g. `SC2 — rule: intent-clause`):
+Every Success Criterion — and every `# Completion Gate` item — carries an intent clause, an acceptance class, and (for an optimization target) a stopping rule. The canonical rule list and its rule names live in `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Criterion Shape; cite it, never restate it. Report each failing item as **MAJOR**, naming the rule in the finding (e.g. `SC2 — rule: intent-clause`):
 
 - **`intent-clause`** — the criterion has no "so that …" intent clause naming the outcome it serves → MAJOR: "SC<n> lacks an intent clause — add 'so that …' naming the outcome it serves (rule: intent-clause)."
 - **`acceptance-class`** — the criterion declares neither **hard invariant** nor **optimization target** → MAJOR naming the rule.
@@ -239,7 +240,7 @@ Smell 8 is the exception: it fires on its own. It is a correctness defect on a s
 - Binary, verifiable success criteria (count is guidance, not a cap)
 - Parent goal in `goals:` frontmatter when one exists; theme link acceptable for operational/follow-up work
 - `# Out of Scope` enumerates 2-5 concrete deferrals
-- Problem-framed title (names problem or observable outcome — see `docs/task-writing.md` § Title & Filename). Action-verb-led titles are also accepted when the action IS the deliverable (e.g. "Write … runbook"), for routine operational tasks ("Backup … - 2026Wxx-sat"), or when the solution is mandated. Reject only "Stuff about X" / vague-noun shapes.
+- Problem-framed title (names problem or observable outcome — see `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Title & Filename). Action-verb-led titles are also accepted when the action IS the deliverable (e.g. "Write … runbook"), for routine operational tasks ("Backup … - 2026Wxx-sat"), or when the solution is mandated. Reject only "Stuff about X" / vague-noun shapes.
 
 ### When flagging:
 
@@ -420,7 +421,7 @@ If FAIL, list the under-specified criteria by number with a concrete tightening 
 
 Record one verdict per Success Criterion. A criterion whose stated probe returns the same result whether the thing it tests works or not is **non-discriminating** — a finding in its own right, even when the task-level verdict is PASS.
 
-The two failure shapes and their repairs are defined once, in `task-writing.md` § Evidence Shape: **probe scope wider than the thing it tests**, and **a tolerance the executor picks**. Read that section and use its vocabulary — do not restate or extend the list here. Name the repair when flagging.
+The two failure shapes and their repairs are defined once, in `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Evidence Shape: **probe scope wider than the thing it tests**, and **a tolerance the executor picks**. Read that section and use its vocabulary — do not restate or extend the list here. Name the repair when flagging.
 
 Report a non-discriminating criterion as a **Critical** finding. It is not a weak criterion but a **falsely green record**: the task closes `status: completed` on an implementation that was never demonstrated, and every downstream reader trusts it. That is the same tier as § 15's claim-shape mismatch, not a style nit.
 
@@ -428,7 +429,7 @@ Report a non-discriminating criterion as a **Critical** finding. It is not a wea
 
 ### 15. Evidence Shape per Success Criterion
 
-Every Success Criterion must declare **how completion will be observed**. This check *extends* the procedure / observable / artifact triad already defined in `task-writing.md` § Shipping Checklist — it does not replace it, and the auditor must use that vocabulary rather than inventing a parallel one.
+Every Success Criterion must declare **how completion will be observed**. This check *extends* the procedure / observable / artifact triad already defined in `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Shipping Checklist — it does not replace it, and the auditor must use that vocabulary rather than inventing a parallel one.
 
 Two shapes the triad does not yet name, both legitimate and both commonly needed:
 

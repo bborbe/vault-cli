@@ -9,7 +9,7 @@ Tags: [[Topic]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real topic. Constructed input for the criterion-shape check
-     (commands/execute-topic.md § 5 check 5, docs/task-writing.md § Criterion
+     (commands/execute-topic.md § 5 check 5, https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md § Criterion
      Shape). Both Success Criteria are compliant; Completion Gate item G1
      carries an intent clause but declares NO acceptance class.
 

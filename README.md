@@ -107,6 +107,7 @@ vault-cli task list                                # List active tasks (todo + i
 vault-cli task list --status deferred              # Filter by status
 vault-cli task list --all                          # Show all tasks
 vault-cli task list --assignee alice               # Filter by assignee
+vault-cli task list --archived                     # List archived tasks under <tasks_dir>/archive
 
 `task list` omits a task the operator stopped **after** flagging it (`stopped: true`
 with `stop_date` newer than `flag_set_at`). A row re-flagged after its stop still
@@ -199,6 +200,34 @@ vault-cli decision ack "Use PostgreSQL" --status accepted  # Ack with status ove
 vault-cli search "improve performance"          # Search entire vault semantically
 vault-cli search "improve performance" --top-k 10  # Return more results
 ```
+
+### archive
+
+```bash
+vault-cli archive cleanup                            # Move eligible finished tasks into dated archive folders
+vault-cli archive cleanup --dry-run                  # Print the plan without writing, committing or pushing
+vault-cli archive cleanup --vault personal           # A named vault (default_vault when omitted)
+vault-cli archive cleanup --output json              # Structured result
+vault-cli archive cleanup --max-pages-per-commit 200 --max-pages-per-run 1000 --max-attempts 5
+```
+
+`archive cleanup` moves eligible finished task pages to
+`<tasks_dir>/archive/YYYY/MM/DD/<name>.md` (UTC folder dates; filename and page
+content unchanged). It runs in its own cache clone, never touches the vault
+checkout, and commits in batches with `archive: move` messages pushed
+fast-forward only.
+
+A vault whose config has no `archive` block, or one with archiving off, prints
+`archive: disabled` and exits `0`. A dry run prints one
+`would move <name> -> archive/YYYY/MM/DD/<name>.md` line per planned move. A real
+run prints `moved=<n> pushes=<n> attempts=<n> elapsed=<s>s` and exits `1` when
+any page was skipped.
+
+Archiving must not be switched on for a vault until the vault-api archive-aware
+index and every tool fix the compatibility check names are released and
+**deployed before** switching the vault on; the agent vault is switched on only
+after a measurement on a copy. See [docs/archive.md](docs/archive.md) for the
+layout, eligibility rules and rollout precondition.
 
 ### config
 

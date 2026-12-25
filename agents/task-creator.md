@@ -210,13 +210,20 @@ If a template body was loaded in step 7, use it instead of generating these sect
 
 ## 10. Check for filename collision
 
-```
-Glob: {vault.path}/{tasks_dir}/{filename}
+Run the collision check before writing:
+
+```bash
+vault-cli task check-name "<filename stem>" --vault "<VAULT>"
 ```
 
-If the file already exists:
+Use the resolved vault name from step 2; the filename stem is the final filename
+without `.md`, including any Jira key prefix.
 
-- MODE=non_interactive → return `{"success": false, "error": "task file already exists: ..."}`
+Exit 0 means the name is free — proceed to step 11. Non-zero means a page with
+that name or `task_identifier` already exists live or in the archive, and the
+existing path is printed:
+
+- MODE=non_interactive → return `{"success": false, "error": "task file already exists: <path>"}`
 - MODE=interactive → AskUserQuestion: 1. Pick a different name  2. Cancel
 
 ## 11. Write the file

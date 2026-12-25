@@ -8,7 +8,7 @@ Tags: [[Goal]]
 
 ---
 <!-- FIXTURE — not a real goal. Clean control for goal-auditor's name-vs-scope check
-     (https://github.com/bborbe/vault/blob/master/docs/goal-writing.md § Naming Method, Goal Scope Fit smell #10). Same body as
+     (~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md § Naming Method, Goal Scope Fit smell #10). Same body as
      `Repeated Gate Approvals.md`; only the title differs, so it names the end state
      the criteria describe.
 

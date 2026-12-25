@@ -11,7 +11,7 @@ Tags: [[Goal]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real goal. Constructed input for the criterion-shape check
-     (agents/goal-auditor.md § 7a, https://github.com/bborbe/vault/blob/master/docs/goal-writing.md § Criterion Shape).
+     (agents/goal-auditor.md § 7a, ~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md § Criterion Shape).
      SC1 and SC3 are compliant; the `# Success Criteria` section also carries a
      checkbox inventory (a checklist of sample pages inside the gating section).
 

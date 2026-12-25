@@ -9,7 +9,7 @@ Tags: [[Topic]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real topic. Constructed input for the criterion-shape check
-     (commands/execute-topic.md § 5 check 5, https://github.com/bborbe/vault/blob/master/docs/task-writing.md § Criterion
+     (commands/execute-topic.md § 5 check 5, ~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/task-writing.md § Criterion
      Shape). Both Success Criteria are compliant; Completion Gate item G1
      declares its class as an optimization target but carries NO stopping rule.
 

@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.229.3
 
 - docs: move the vault-system writing guides (`task-writing`, `goal-writing`, `objective-writing`, `theme-writing`, `vision-writing`, `daily-notes`, `park-watches`, `session-liveness`, `a2a-default-cluster`, `worker-manager-launchers`, `baseline-file`) to `github.com/bborbe/vault` `docs/`, and point the remaining links at the library pages
 - chore: pin `github.com/bborbe/vault` to `v0.3.1` (carries the moved docs) so `scripts/closes-sc-rule-test.sh` reads `docs/goal-writing.md` from the pinned Go module

@@ -10,7 +10,7 @@ Frame a topic through interview-driven discovery before drafting the page. A top
 
 <references>
 - The target vault's `[[Topic Writing Guide]]` — the single source for the topic contract: required sections and their order, the three containment invariants, the `## Goals` entry shape and the Completion Gate rules. This repo carries no `docs/topic-writing.md` (specs 051/052 veto it), so the guide is the source, never a fallback. **Gap-driven:** when the guide is missing from the vault, do not substitute the summary below — report the gap by name (`[[Topic Writing Guide]]` not found in `<vault>/<knowledge_dir>`), list the sections this command needs from it (Summary, Impact, Status Summary, Success Criteria, Completion Gate, Scope → `## Goals` / `## Non-goals`, Current Work, Results, Related), and stop before writing the page.
-- `~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md` — borrowed for the sniff tests and the evidence-shape vocabulary the Success Criteria use
+- `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` — borrowed for the sniff tests and the evidence-shape vocabulary the Success Criteria use
 - The evidence-shape vocabulary and the Adversarial Laziness Test — borrowed concepts, used below, never re-defined here
 - The vault runbook `[[Plan a Topic to Completion]]` — the level-1 checks a written topic must pass
 - `$ARGUMENTS` — optional rough idea; if empty, start Phase 1 from scratch
@@ -86,7 +86,7 @@ Both are silent defects in the vault, so neither can be left to the audit:
 - **Lens B — containment**: "Frame this topic as the set of deliverables it holds — name the several outcomes that together close it, without listing tasks. No mechanism. ≤1 sentence."
 - **Lens C — theme-alignment**: "Given parent theme `<top candidate>`, frame this topic as the specific delta on that theme it delivers. No mechanism. ≤1 sentence."
 
-Pass each subagent: the Phase 1 transcript + the Phase 2 context bundle + the outcome-vs-mechanism sniff-test rules from `~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md` § Summary.
+Pass each subagent: the Phase 1 transcript + the Phase 2 context bundle + the outcome-vs-mechanism sniff-test rules from `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Summary.
 
 **Fan-in** (main loop):
 - Discard any candidate that fails the sniff test (mechanism leak: "via", "by", "through", verb-first activity opening like "Build / Refactor / Set up / Migrate")
@@ -107,7 +107,7 @@ Derive from the locked domain sentence + Phase 1 transcript + Phase 2 context bu
 
 - **Title** — the domain, named for the end state and covering every symptom (see the vault's `[[Naming Guide]]`). A topic title is a domain, never a work item.
 
-- **Success Criteria** — 2-5 binary checkboxes for the domain as a whole, each declaring an **evidence shape** (vocab from `~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md` § Evidence Shape per Success Criterion: exit code, log line, file content, HTTP response, state transition, metric delta, negative evidence, file artifact). These are the topic's own outcomes — never a restatement of a member goal's criteria; a copy adds a second place to keep in sync.
+- **Success Criteria** — 2-5 binary checkboxes for the domain as a whole, each declaring an **evidence shape** (vocab from `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md` § Evidence Shape per Success Criterion: exit code, log line, file content, HTTP response, state transition, metric delta, negative evidence, file artifact). These are the topic's own outcomes — never a restatement of a member goal's criteria; a copy adds a second place to keep in sync.
 
 - **Completion Gate** — numbered `G1`, `G2`, … Each condition binary and observable, verified against disk facts and read-only live probes, never against the domain's narrative. This is the block a topic closes on, and it is a floor: an item nobody can verify keeps the topic open.
 

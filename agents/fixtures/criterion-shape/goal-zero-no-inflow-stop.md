@@ -11,7 +11,7 @@ Tags: [[Goal]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real goal. Constructed input for the criterion-shape check
-     (agents/goal-auditor.md § 7a, ~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md § Criterion Shape).
+     (agents/goal-auditor.md § 7a, $(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md § Criterion Shape).
      SC1 and SC3 are compliant; SC2 is a zero/every criterion with NO mechanical
      inflow stop ("Inflow stop: …" is absent).
 

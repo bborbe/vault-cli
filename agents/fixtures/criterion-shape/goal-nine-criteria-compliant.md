@@ -11,7 +11,7 @@ Tags: [[Goal]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real goal. Constructed input for the criterion-shape check
-     (agents/goal-auditor.md § 7a, ~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md § Criterion Shape).
+     (agents/goal-auditor.md § 7a, $(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md § Criterion Shape).
      Nine well-formed Success Criteria — each carries an intent clause and an
      acceptance class — so the ~7-criteria guidance is a NOTE, never a MAJOR.
 

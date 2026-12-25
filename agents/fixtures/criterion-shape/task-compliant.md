@@ -11,7 +11,7 @@ Tags: [[Task]] [[Tooling]]
 
 ---
 <!-- FIXTURE — not a real task. Constructed input for the criterion-shape check
-     (agents/task-auditor.md § 6a, ~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/task-writing.md § Criterion Shape).
+     (agents/task-auditor.md § 6a, $(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md § Criterion Shape).
      Success Criteria carry an intent clause, an acceptance class, and —
      where the class is an optimization target — a stopping rule; no SC or DoD
      box manufactures closure.

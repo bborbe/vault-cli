@@ -1,6 +1,6 @@
 ---
 description: Read all vault-cli + vault writing guides for context before working
-allowed-tools: Read, Glob, Bash(vault-cli:*), Bash(ls:*)
+allowed-tools: Read, Glob, Bash(vault-cli:*), Bash(ls:*), Bash(go list:*)
 ---
 
 Read all vault-cli docs and vault writing guides to build full context. Use this before creating/editing tasks, goals, objectives, themes, or visions.
@@ -19,9 +19,9 @@ Read every file listed. These are the CLI-only docs:
 
 Also Read `~/code/vault-cli/CLAUDE.md` if present — project-specific instructions.
 
-The vault-system writing guides live in the `bborbe/vault` library, not in this repo — in the pinned `github.com/bborbe/vault` module (`v0.3.1` in `go.mod`). Use Bash to list them (Glob does NOT expand `~`):
+The vault-system writing guides live in the `bborbe/vault` library, not in this repo — in the pinned `github.com/bborbe/vault` module (`v0.3.1` in `go.mod`). List them from the vault-cli repo (or any Go module requiring `github.com/bborbe/vault`):
 ```
-ls ~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/*.md
+ls "$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)"/docs/*.md
 ```
 
 Read every file listed. These include:
@@ -38,8 +38,8 @@ Read these from the Personal vault (`~/vaults/private-personal/50 Knowledge Base
 - `Vision Writing Guide.md`
 - `Theme Writing Guide.md`
 - `Objective Writing Guide.md`
-- `Goal Writing Guide.md` (vault examples; structural rules in `~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md`)
-- `Task Writing Guide.md` (vault examples; structural rules in `~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/task-writing.md`)
+- `Goal Writing Guide.md` (vault examples; structural rules in `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md`)
+- `Task Writing Guide.md` (vault examples; structural rules in `$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/task-writing.md`)
 - `Guide Writing Guide.md` (meta — how to write guides)
 
 These provide example-rich context; the vault-cli and `bborbe/vault` docs in step 1 are the canonical structural contracts.

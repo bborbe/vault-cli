@@ -8,7 +8,7 @@ Tags: [[Goal]]
 
 ---
 <!-- FIXTURE — not a real goal. Constructed input for goal-auditor's name-vs-scope
-     check (~/code/go/pkg/mod/github.com/bborbe/vault@v0.3.1/docs/goal-writing.md § Naming Method, Goal Scope Fit smell #10). The title
+     check ($(go list -m -f '{{.Dir}}' github.com/bborbe/vault)/docs/goal-writing.md § Naming Method, Goal Scope Fit smell #10). The title
      names ONE symptom while the Impact and Success Criteria describe the wider
      oversight scope.
 

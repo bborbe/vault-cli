@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.229.4
 
 - refactor: move `pkg/storage`, `pkg/ops` and `pkg/index` to `github.com/bborbe/vault` (v0.4.0); the old `vault-cli` import paths stay as type aliases and `vault-cli/mocks` re-exports the moved mocks; the escalation publisher (`NewEscalationPublisher`, `NotificationSenderFactory`, `NotificationPublishCommandSender`) stays in `vault-cli` as `pkg/ops/escalation_publisher.go`
 

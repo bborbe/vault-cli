@@ -5,6 +5,7 @@ tools:
   - Read
   - Bash
   - Glob
+  - WebFetch
 model: sonnet
 color: blue
 ---

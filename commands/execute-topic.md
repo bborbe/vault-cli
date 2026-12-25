@@ -1,7 +1,7 @@
 ---
 description: Gate planning → execution for a topic. Re-runs the five structural checks; on pass flips phase to execution. Refuses on any failed check with no phase mutation.
 argument-hint: "<topic-file-path-or-name> (or detects from conversation)"
-allowed-tools: [Read, Edit, Glob, Bash, AskUserQuestion, Task, Skill]
+allowed-tools: [Read, Edit, Glob, Bash, AskUserQuestion, Task, Skill, WebFetch]
 ---
 
 The **hard gate** between a topic's planning and execution. Refuses to flip `phase: planning → execution` unless all five structural checks pass. Idempotent on `phase: execution` — re-run it to confirm the topic is past the gate.

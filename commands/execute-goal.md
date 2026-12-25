@@ -1,7 +1,7 @@
 ---
 description: Gate planning → execution for a goal. Re-runs plan-goal's hard checks; on pass flips phase and recommends the next open task (one at a time) until the goal drains. Recommends only — never runs the task.
 argument-hint: "<goal-file-path-or-name> (or detects from conversation)"
-allowed-tools: [Read, Edit, Glob, Bash, AskUserQuestion, Task]
+allowed-tools: [Read, Edit, Glob, Bash, AskUserQuestion, Task, WebFetch]
 ---
 
 The **hard gate** between a goal's planning and execution, and the driver that walks its tasks one at a time. Refuses to flip `phase: planning → execution` unless plan-goal's 3 hard checks pass. Idempotent on `phase: execution` — re-run it to surface the next open task. It **recommends** the next task; the normal task lifecycle (`/vault-cli:work-on-task` → `plan-task` → `execute-task` → `complete-task`) does the work in between.

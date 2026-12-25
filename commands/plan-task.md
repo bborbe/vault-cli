@@ -1,7 +1,7 @@
 ---
 description: Validate that a task has Success Criteria and the subtasks needed to reach its goal; conversationally fill gaps; leaves the task at phase=planning and hands off to execute-task (never flips phase itself).
 argument-hint: "<task-file-path-or-name> [--non-interactive] (or detects from conversation)"
-allowed-tools: [Task, Read, Edit, Write, Glob, Bash, AskUserQuestion, ListAgents, SendMessage]
+allowed-tools: [Task, Read, Edit, Write, Glob, Bash, AskUserQuestion, ListAgents, SendMessage, WebFetch]
 ---
 
 Drive a task to *execution-ready* through conversation. Checks that the task has Success Criteria defined and subtasks that lead from now to the goal. Runs `task-auditor` for findings, asks targeted questions, applies answers, loops until ready. Leaves the task at `phase: planning` and points to `/vault-cli:execute-task` to begin — **plan-task never flips the phase itself**; `execute-task` owns the `planning → execution` transition.

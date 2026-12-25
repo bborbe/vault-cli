@@ -1,7 +1,7 @@
 ---
 description: Validate that a goal is well-formed — required sections present and every # Tasks wikilink resolves to an existing task file; conversationally fill gaps; leaves the goal at phase=planning and hands off to execute-goal (never flips phase itself).
 argument-hint: "<goal-file-path-or-name> [--non-interactive] (or detects from conversation)"
-allowed-tools: [Task, Read, Edit, Glob, Bash, AskUserQuestion]
+allowed-tools: [Task, Read, Edit, Glob, Bash, AskUserQuestion, WebFetch]
 ---
 
 Drive a goal to *execution-ready* through conversation. Checks that the goal has the required decision sections (`# Success Criteria`, `# Definition of Done`, `# Non-goals`) and that every task named in `# Tasks` actually exists as a file. Runs `goal-auditor` for findings, asks targeted questions, applies answers, loops until ready. Leaves the goal at `phase: planning` and points to `/vault-cli:execute-goal` to begin draining tasks — **plan-goal never flips the phase itself**; `execute-goal` owns the `planning → execution` transition.

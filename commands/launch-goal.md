@@ -1,7 +1,7 @@
 ---
 description: Interview-driven goal framing — discovery → fan-out exploration → outcome candidates → sharpen → draft-to-disk → parallel verify → audit + status flip. Parallels /launch-agent. Resolves the "create-goal jumps straight to writing" failure mode by forcing an outcome-sentence confirmation gate before the file is touched.
 argument-hint: "[rough idea]"
-allowed-tools: [Task, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion, mcp__semantic-search__search_related]
+allowed-tools: [Task, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion, mcp__semantic-search__search_related, WebFetch]
 ---
 
 <objective>

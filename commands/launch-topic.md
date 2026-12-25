@@ -1,7 +1,7 @@
 ---
 description: Interview-driven topic framing — discovery → fan-out exploration with a topic duplicate gate → outcome candidates → sharpen → draft-to-disk with member-goal back-links → parallel verify → audit + status flip. Parallels /launch-goal, one level up: a topic is a cross-cutting container for several goals, so its framing gate asks "when is this finished?" before any file is touched.
 argument-hint: "[rough idea]"
-allowed-tools: [Task, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion, mcp__semantic-search__search_related]
+allowed-tools: [Task, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion, mcp__semantic-search__search_related, WebFetch]
 ---
 
 <objective>

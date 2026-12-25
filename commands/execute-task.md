@@ -1,7 +1,7 @@
 ---
 description: Gate planning → execution. Re-runs plan-task's hard non-negotiables; on pass, flips phase + prints first subtask + DoD reminder; auto-invokes a bare allowlisted slash-command subtask.
 argument-hint: "<task-file-path-or-name> [--non-interactive] (or detects from conversation)"
-allowed-tools: [Read, Edit, Glob, Bash, AskUserQuestion, Task, Skill, ListAgents, SendMessage]
+allowed-tools: [Read, Edit, Glob, Bash, AskUserQuestion, Task, Skill, ListAgents, SendMessage, WebFetch]
 ---
 
 The **hard gate** between planning and execution. Refuses to flip `phase: planning → execution` unless plan-task's 4 hard non-negotiables pass. Idempotent on `phase: execution` — re-prints first subtask + DoD as a session-start reminder. Closes the lifecycle's final operational gap: every phase transition now has an enforced command.

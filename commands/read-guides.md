@@ -1,6 +1,6 @@
 ---
 description: Read all vault-cli + vault writing guides for context before working
-allowed-tools: Read, Glob, Bash(vault-cli:*), Bash(ls:*), Bash(go list:*)
+allowed-tools: Read, Glob, WebFetch, Bash(vault-cli:*), Bash(ls:*), Bash(go:*)
 ---
 
 Read all vault-cli docs and vault writing guides to build full context. Use this before creating/editing tasks, goals, objectives, themes, or visions.
@@ -19,9 +19,9 @@ Read every file listed. These are the CLI-only docs:
 
 Also Read `~/code/vault-cli/CLAUDE.md` if present — project-specific instructions.
 
-The vault-system writing guides live in the `bborbe/vault` library, not in this repo — in the pinned `github.com/bborbe/vault` module (`v0.3.1` in `go.mod`). List them from the vault-cli repo (or any Go module requiring `github.com/bborbe/vault`):
+The vault-system writing guides live in the `bborbe/vault` library, not in this repo — in the pinned `github.com/bborbe/vault` module (`v0.3.1` in `go.mod`). List them from any directory (the module must be downloaded — `go mod download github.com/bborbe/vault` populates the cache):
 ```
-ls "$(go list -m -f '{{.Dir}}' github.com/bborbe/vault)"/docs/*.md
+ls "$(go env GOMODCACHE)/github.com/bborbe/vault@v0.3.1/docs/"*.md
 ```
 
 Read every file listed. These include:

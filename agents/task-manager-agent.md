@@ -9,6 +9,7 @@ tools:
   - Grep
   - Bash
   - AskUserQuestion
+  - WebFetch
 model: sonnet
 ---
 

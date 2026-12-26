@@ -17,7 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/bborbe/vault-cli/pkg/cli"
-	"github.com/bborbe/vault-cli/pkg/ops"
+	"github.com/bborbe/vault/pkg/ops"
 )
 
 func syncTaskLinksCommand() *cobra.Command {

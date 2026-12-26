@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- refactor: **the `pkg/domain`, `pkg/config`, `pkg/attention`, `pkg/storage`, `pkg/ops` and `pkg/index` re-export packages are removed; only `pkg/cli` remains.** `pkg/cli` now imports `github.com/bborbe/vault/pkg/...` directly, and the Kafka escalation publisher moves into `pkg/cli` (`NewEscalationPublisher`, `NewKafkaNotificationSenderFactory`, `EscalationPublishTimeout`, `NotificationSenderFactory`, `NotificationPublishCommandSender`; the two notification mocks are regenerated against `pkg/cli`). `go build`, `go vet` and `go test ./...` pass; the README's agent import line now names `github.com/bborbe/vault/pkg/domain`.
+
 ## v0.230.0
 
 - feat: `vault-cli archive cleanup` moves eligible finished task pages to `<tasks_dir>/archive/YYYY/MM/DD/<name>.md` in batched guarded commits pushed fast-forward only from the tool's own cache clone, with a dry run, bounded retries and skipped-page reporting; the operation lives in `github.com/bborbe/vault` v0.6.0 and the per-vault `archive` config block (off by default, validated when enabled) is read through its `pkg/config`

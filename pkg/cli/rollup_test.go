@@ -15,7 +15,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/bborbe/vault-cli/pkg/cli"
-	"github.com/bborbe/vault-cli/pkg/ops"
+	"github.com/bborbe/vault/pkg/ops"
 )
 
 var _ = Describe("rollup weekly plain report", func() {

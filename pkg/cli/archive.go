@@ -13,8 +13,8 @@ import (
 	libtime "github.com/bborbe/time"
 	"github.com/spf13/cobra"
 
-	"github.com/bborbe/vault-cli/pkg/config"
-	"github.com/bborbe/vault-cli/pkg/ops"
+	"github.com/bborbe/vault/pkg/config"
+	"github.com/bborbe/vault/pkg/ops"
 )
 
 // archiveCleanupLong is the `archive cleanup --help` text.

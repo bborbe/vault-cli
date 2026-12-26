@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-package ops
+package cli
 
 import (
 	"context"
@@ -22,6 +22,8 @@ import (
 	liblog "github.com/bborbe/log"
 	notifcore "github.com/bborbe/notification"
 	notifcmd "github.com/bborbe/notification/command/notification"
+
+	vaultops "github.com/bborbe/vault/pkg/ops"
 )
 
 // EscalationPublishTimeout bounds a single publish attempt. A vault-cli
@@ -118,15 +120,15 @@ func (c *closingNotificationPublishCommandSender) SendPublishNotificationCommand
 func NewEscalationPublisher(
 	brokers, topicPrefix string,
 	factory NotificationSenderFactory,
-) EscalationPublisher {
-	return &escalationPublisher{
+) vaultops.EscalationPublisher {
+	return &kafkaEscalationPublisher{
 		brokers:     brokers,
 		topicPrefix: topicPrefix,
 		factory:     factory,
 	}
 }
 
-type escalationPublisher struct {
+type kafkaEscalationPublisher struct {
 	brokers     string
 	topicPrefix string
 	factory     NotificationSenderFactory
@@ -136,7 +138,7 @@ type escalationPublisher struct {
 // waiting longer than EscalationPublishTimeout. A failure, a timeout, or an
 // unreachable broker is logged and swallowed: the caller's write already
 // succeeded and its exit code and stdout must stay unchanged.
-func (p *escalationPublisher) PublishEscalation(ctx context.Context, escalation Escalation) {
+func (p *kafkaEscalationPublisher) PublishEscalation(ctx context.Context, escalation vaultops.Escalation) {
 	if p.brokers == "" {
 		// Opt-in: with no broker configured the CLI publishes nothing and opens
 		// no connection, so a standalone vault-cli behaves exactly as before.
@@ -162,7 +164,7 @@ func (p *escalationPublisher) PublishEscalation(ctx context.Context, escalation 
 // publish builds the sender and sends exactly one command. No Target is ever
 // set: the core's deployed routing table owns the channel decision, which is why
 // this repository carries no chat credential.
-func (p *escalationPublisher) publish(ctx context.Context, escalation Escalation) error {
+func (p *kafkaEscalationPublisher) publish(ctx context.Context, escalation vaultops.Escalation) error {
 	sender, err := p.factory.Create(ctx, p.brokers, p.topicPrefix)
 	if err != nil {
 		return errors.Wrap(ctx, err, "create notification sender")
@@ -197,7 +199,7 @@ func vaultDeeplink(vaultName, relPath string) string {
 // pkg/result/result_writer.go, so one park renders one message whichever side
 // performed it. The task name and the task identifier are NOT in the body — the
 // peer carries them in Metadata only, and so does this repository.
-func escalationMessage(escalation Escalation) string {
+func escalationMessage(escalation vaultops.Escalation) string {
 	relPath := filepath.Join(escalation.TasksDir, escalation.TaskName+".md")
 	return fmt.Sprintf(
 		"escalation: %s cleared its assignee — status %s, phase %s\n%s",
@@ -211,7 +213,7 @@ func escalationMessage(escalation Escalation) string {
 // logEscalationPublishFailure writes the frozen failure line through this
 // package's logger. The ops layer never writes to stdout: the CLI layer owns
 // output, and a failed publish must not change what a caller sees.
-func logEscalationPublishFailure(escalation Escalation, err error) {
+func logEscalationPublishFailure(escalation vaultops.Escalation, err error) {
 	slog.Warn(
 		"escalation publish failed",
 		"warning", fmt.Sprintf(

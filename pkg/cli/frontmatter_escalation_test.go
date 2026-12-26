@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-package ops_test
+package cli_test
 
 import (
 	"context"
@@ -15,9 +15,11 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/bborbe/vault/pkg/domain"
+	vaultops "github.com/bborbe/vault/pkg/ops"
+
 	"github.com/bborbe/vault-cli/mocks"
-	"github.com/bborbe/vault-cli/pkg/domain"
-	"github.com/bborbe/vault-cli/pkg/ops"
+	cli "github.com/bborbe/vault-cli/pkg/cli"
 )
 
 var _ = Describe("Frontmatter assignee-clear escalation", func() {
@@ -27,9 +29,9 @@ var _ = Describe("Frontmatter assignee-clear escalation", func() {
 		mockTaskStorage  *mocks.TaskStorage
 		mockSender       *mocks.NotificationPublishCommandSender
 		mockFactory      *mocks.NotificationSenderFactory
-		publisher        ops.EscalationPublisher
-		setOp            ops.FrontmatterSetOperation
-		clearOp          ops.FrontmatterClearOperation
+		publisher        vaultops.EscalationPublisher
+		setOp            vaultops.FrontmatterSetOperation
+		clearOp          vaultops.FrontmatterClearOperation
 		vaultPath        string
 		taskName         string
 		previousAssignee string
@@ -46,10 +48,10 @@ var _ = Describe("Frontmatter assignee-clear escalation", func() {
 		mockSender.SendPublishNotificationCommandReturns(nil)
 		mockFactory = &mocks.NotificationSenderFactory{}
 		mockFactory.CreateReturns(mockSender, nil)
-		publisher = ops.NewEscalationPublisher("broker-1:9092", "master", mockFactory)
+		publisher = cli.NewEscalationPublisher("broker-1:9092", "master", mockFactory)
 		vaultName = "personal"
 		tasksDir = "25 Tasks"
-		setOp = ops.NewFrontmatterSetOperation(
+		setOp = vaultops.NewFrontmatterSetOperation(
 			mockTaskStorage,
 			libtime.NewCurrentDateTime(),
 			publisher,
@@ -57,7 +59,7 @@ var _ = Describe("Frontmatter assignee-clear escalation", func() {
 			tasksDir,
 			&mocks.OpenPullRequestLister{},
 		)
-		clearOp = ops.NewFrontmatterClearOperation(mockTaskStorage, publisher, vaultName, tasksDir)
+		clearOp = vaultops.NewFrontmatterClearOperation(mockTaskStorage, publisher, vaultName, tasksDir)
 		vaultPath = "/path/to/vault"
 		taskName = "my-task"
 		previousAssignee = "alice"
@@ -222,7 +224,7 @@ var _ = Describe("Frontmatter assignee-clear escalation", func() {
 		Expect(mockTaskStorage.WriteTaskCallCount()).To(Equal(1))
 		_, _, writtenTask := mockTaskStorage.WriteTaskArgsForCall(0)
 		Expect(writtenTask.Assignee()).To(Equal(""))
-		Expect(elapsed).To(BeNumerically(">=", ops.EscalationPublishTimeout))
-		Expect(elapsed).To(BeNumerically("<", ops.EscalationPublishTimeout+3*time.Second))
+		Expect(elapsed).To(BeNumerically(">=", cli.EscalationPublishTimeout))
+		Expect(elapsed).To(BeNumerically("<", cli.EscalationPublishTimeout+3*time.Second))
 	})
 })

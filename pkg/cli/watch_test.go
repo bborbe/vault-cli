@@ -19,7 +19,7 @@ import (
 	"github.com/bborbe/errors"
 	"github.com/bborbe/vault-cli/mocks"
 	"github.com/bborbe/vault-cli/pkg/cli"
-	"github.com/bborbe/vault-cli/pkg/config"
+	"github.com/bborbe/vault/pkg/config"
 )
 
 var _ = Describe("vault-cli watch --types", func() {

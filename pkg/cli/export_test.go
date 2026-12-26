@@ -10,10 +10,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/bborbe/vault-cli/pkg/config"
-	"github.com/bborbe/vault-cli/pkg/domain"
-	"github.com/bborbe/vault-cli/pkg/ops"
-	"github.com/bborbe/vault-cli/pkg/storage"
+	"github.com/bborbe/vault/pkg/config"
+	"github.com/bborbe/vault/pkg/domain"
+	"github.com/bborbe/vault/pkg/ops"
+	"github.com/bborbe/vault/pkg/storage"
 )
 
 // Test-only exports for package cli.

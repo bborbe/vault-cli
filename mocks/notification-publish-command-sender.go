@@ -6,33 +6,34 @@ import (
 	"sync"
 
 	"github.com/bborbe/notification/command/notification"
-	"github.com/bborbe/vault-cli/pkg/ops"
+	"github.com/bborbe/vault-cli/pkg/cli"
 )
 
 type NotificationPublishCommandSender struct {
 	SendPublishNotificationCommandStub        func(context.Context, notification.NotificationPublishCommand) error
 	sendPublishNotificationCommandMutex       sync.RWMutex
-	sendPublishNotificationCommandArgsForCall []struct {
-		arg1 context.Context
-		arg2 notification.NotificationPublishCommand
-	}
-	sendPublishNotificationCommandReturns struct {
+	sendPublishNotificationCommandArgsForCall []NotificationPublishCommandSenderSendPublishNotificationCommandArgs
+	sendPublishNotificationCommandReturns     struct {
 		result1 error
 	}
 	sendPublishNotificationCommandReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// NotificationPublishCommandSenderSendPublishNotificationCommandArgs holds the arguments of one call to SendPublishNotificationCommand.
+type NotificationPublishCommandSenderSendPublishNotificationCommandArgs struct {
+	Arg1 context.Context
+	Arg2 notification.NotificationPublishCommand
 }
 
 func (fake *NotificationPublishCommandSender) SendPublishNotificationCommand(arg1 context.Context, arg2 notification.NotificationPublishCommand) error {
 	fake.sendPublishNotificationCommandMutex.Lock()
 	ret, specificReturn := fake.sendPublishNotificationCommandReturnsOnCall[len(fake.sendPublishNotificationCommandArgsForCall)]
-	fake.sendPublishNotificationCommandArgsForCall = append(fake.sendPublishNotificationCommandArgsForCall, struct {
-		arg1 context.Context
-		arg2 notification.NotificationPublishCommand
-	}{arg1, arg2})
+	fake.sendPublishNotificationCommandArgsForCall = append(fake.sendPublishNotificationCommandArgsForCall, NotificationPublishCommandSenderSendPublishNotificationCommandArgs{arg1, arg2})
 	stub := fake.SendPublishNotificationCommandStub
 	fakeReturns := fake.sendPublishNotificationCommandReturns
 	fake.recordInvocation("SendPublishNotificationCommand", []interface{}{arg1, arg2})
@@ -62,7 +63,15 @@ func (fake *NotificationPublishCommandSender) SendPublishNotificationCommandArgs
 	fake.sendPublishNotificationCommandMutex.RLock()
 	defer fake.sendPublishNotificationCommandMutex.RUnlock()
 	argsForCall := fake.sendPublishNotificationCommandArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *NotificationPublishCommandSender) SendPublishNotificationCommandArgs() []NotificationPublishCommandSenderSendPublishNotificationCommandArgs {
+	fake.sendPublishNotificationCommandMutex.RLock()
+	defer fake.sendPublishNotificationCommandMutex.RUnlock()
+	args := make([]NotificationPublishCommandSenderSendPublishNotificationCommandArgs, len(fake.sendPublishNotificationCommandArgsForCall))
+	copy(args, fake.sendPublishNotificationCommandArgsForCall)
+	return args
 }
 
 func (fake *NotificationPublishCommandSender) SendPublishNotificationCommandReturns(result1 error) {
@@ -98,9 +107,18 @@ func (fake *NotificationPublishCommandSender) Invocations() map[string][][]inter
 	return copiedInvocations
 }
 
+func (fake *NotificationPublishCommandSender) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *NotificationPublishCommandSender) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}
@@ -110,4 +128,4 @@ func (fake *NotificationPublishCommandSender) recordInvocation(key string, args 
 	fake.invocations[key] = append(fake.invocations[key], args)
 }
 
-var _ ops.NotificationPublishCommandSender = new(NotificationPublishCommandSender)
+var _ cli.NotificationPublishCommandSender = new(NotificationPublishCommandSender)

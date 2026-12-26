@@ -5,37 +5,37 @@ import (
 	"context"
 	"sync"
 
-	"github.com/bborbe/vault-cli/pkg/ops"
+	"github.com/bborbe/vault-cli/pkg/cli"
 )
 
 type NotificationSenderFactory struct {
-	CreateStub        func(context.Context, string, string) (ops.NotificationPublishCommandSender, error)
+	CreateStub        func(context.Context, string, string) (cli.NotificationPublishCommandSender, error)
 	createMutex       sync.RWMutex
-	createArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 string
-	}
-	createReturns struct {
-		result1 ops.NotificationPublishCommandSender
+	createArgsForCall []NotificationSenderFactoryCreateArgs
+	createReturns     struct {
+		result1 cli.NotificationPublishCommandSender
 		result2 error
 	}
 	createReturnsOnCall map[int]struct {
-		result1 ops.NotificationPublishCommandSender
+		result1 cli.NotificationPublishCommandSender
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
-func (fake *NotificationSenderFactory) Create(arg1 context.Context, arg2 string, arg3 string) (ops.NotificationPublishCommandSender, error) {
+// NotificationSenderFactoryCreateArgs holds the arguments of one call to Create.
+type NotificationSenderFactoryCreateArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 string
+}
+
+func (fake *NotificationSenderFactory) Create(arg1 context.Context, arg2 string, arg3 string) (cli.NotificationPublishCommandSender, error) {
 	fake.createMutex.Lock()
 	ret, specificReturn := fake.createReturnsOnCall[len(fake.createArgsForCall)]
-	fake.createArgsForCall = append(fake.createArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 string
-	}{arg1, arg2, arg3})
+	fake.createArgsForCall = append(fake.createArgsForCall, NotificationSenderFactoryCreateArgs{arg1, arg2, arg3})
 	stub := fake.CreateStub
 	fakeReturns := fake.createReturns
 	fake.recordInvocation("Create", []interface{}{arg1, arg2, arg3})
@@ -55,7 +55,7 @@ func (fake *NotificationSenderFactory) CreateCallCount() int {
 	return len(fake.createArgsForCall)
 }
 
-func (fake *NotificationSenderFactory) CreateCalls(stub func(context.Context, string, string) (ops.NotificationPublishCommandSender, error)) {
+func (fake *NotificationSenderFactory) CreateCalls(stub func(context.Context, string, string) (cli.NotificationPublishCommandSender, error)) {
 	fake.createMutex.Lock()
 	defer fake.createMutex.Unlock()
 	fake.CreateStub = stub
@@ -65,31 +65,39 @@ func (fake *NotificationSenderFactory) CreateArgsForCall(i int) (context.Context
 	fake.createMutex.RLock()
 	defer fake.createMutex.RUnlock()
 	argsForCall := fake.createArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
 }
 
-func (fake *NotificationSenderFactory) CreateReturns(result1 ops.NotificationPublishCommandSender, result2 error) {
+func (fake *NotificationSenderFactory) CreateArgs() []NotificationSenderFactoryCreateArgs {
+	fake.createMutex.RLock()
+	defer fake.createMutex.RUnlock()
+	args := make([]NotificationSenderFactoryCreateArgs, len(fake.createArgsForCall))
+	copy(args, fake.createArgsForCall)
+	return args
+}
+
+func (fake *NotificationSenderFactory) CreateReturns(result1 cli.NotificationPublishCommandSender, result2 error) {
 	fake.createMutex.Lock()
 	defer fake.createMutex.Unlock()
 	fake.CreateStub = nil
 	fake.createReturns = struct {
-		result1 ops.NotificationPublishCommandSender
+		result1 cli.NotificationPublishCommandSender
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *NotificationSenderFactory) CreateReturnsOnCall(i int, result1 ops.NotificationPublishCommandSender, result2 error) {
+func (fake *NotificationSenderFactory) CreateReturnsOnCall(i int, result1 cli.NotificationPublishCommandSender, result2 error) {
 	fake.createMutex.Lock()
 	defer fake.createMutex.Unlock()
 	fake.CreateStub = nil
 	if fake.createReturnsOnCall == nil {
 		fake.createReturnsOnCall = make(map[int]struct {
-			result1 ops.NotificationPublishCommandSender
+			result1 cli.NotificationPublishCommandSender
 			result2 error
 		})
 	}
 	fake.createReturnsOnCall[i] = struct {
-		result1 ops.NotificationPublishCommandSender
+		result1 cli.NotificationPublishCommandSender
 		result2 error
 	}{result1, result2}
 }
@@ -104,9 +112,18 @@ func (fake *NotificationSenderFactory) Invocations() map[string][][]interface{} 
 	return copiedInvocations
 }
 
+func (fake *NotificationSenderFactory) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *NotificationSenderFactory) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}
@@ -116,4 +133,4 @@ func (fake *NotificationSenderFactory) recordInvocation(key string, args []inter
 	fake.invocations[key] = append(fake.invocations[key], args)
 }
 
-var _ ops.NotificationSenderFactory = new(NotificationSenderFactory)
+var _ cli.NotificationSenderFactory = new(NotificationSenderFactory)

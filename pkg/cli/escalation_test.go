@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-package ops_test
+package cli_test
 
 import (
 	"bytes"
@@ -22,8 +22,10 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	vaultops "github.com/bborbe/vault/pkg/ops"
+
 	"github.com/bborbe/vault-cli/mocks"
-	"github.com/bborbe/vault-cli/pkg/ops"
+	cli "github.com/bborbe/vault-cli/pkg/cli"
 )
 
 var _ = Describe("EscalationPublisher", func() {
@@ -31,8 +33,8 @@ var _ = Describe("EscalationPublisher", func() {
 		ctx         context.Context
 		mockSender  *mocks.NotificationPublishCommandSender
 		mockFactory *mocks.NotificationSenderFactory
-		publisher   ops.EscalationPublisher
-		escalation  ops.Escalation
+		publisher   vaultops.EscalationPublisher
+		escalation  vaultops.Escalation
 	)
 
 	BeforeEach(func() {
@@ -41,7 +43,7 @@ var _ = Describe("EscalationPublisher", func() {
 		mockSender.SendPublishNotificationCommandReturns(nil)
 		mockFactory = &mocks.NotificationSenderFactory{}
 		mockFactory.CreateReturns(mockSender, nil)
-		escalation = ops.Escalation{
+		escalation = vaultops.Escalation{
 			TaskIdentifier:   "0f6a3a0e-0000-4000-8000-000000000001",
 			TaskName:         "Park the Escalation Task",
 			PreviousAssignee: "alice",
@@ -50,7 +52,7 @@ var _ = Describe("EscalationPublisher", func() {
 			VaultName:        "personal",
 			TasksDir:         "25 Tasks",
 		}
-		publisher = ops.NewEscalationPublisher("broker-1:9092", "master", mockFactory)
+		publisher = cli.NewEscalationPublisher("broker-1:9092", "master", mockFactory)
 	})
 
 	// recordedCommand waits for the asynchronous publish and returns the single
@@ -97,7 +99,7 @@ var _ = Describe("EscalationPublisher", func() {
 	})
 
 	It("publishes nothing and attempts no connection when no broker is configured", func() {
-		publisher = ops.NewEscalationPublisher("", "", mockFactory)
+		publisher = cli.NewEscalationPublisher("", "", mockFactory)
 
 		publisher.PublishEscalation(ctx, escalation)
 
@@ -123,8 +125,8 @@ var _ = Describe("EscalationPublisher", func() {
 		publisher.PublishEscalation(ctx, escalation)
 		elapsed := time.Since(start)
 
-		Expect(elapsed).To(BeNumerically(">=", ops.EscalationPublishTimeout))
-		Expect(elapsed).To(BeNumerically("<", ops.EscalationPublishTimeout+3*time.Second))
+		Expect(elapsed).To(BeNumerically(">=", cli.EscalationPublishTimeout))
+		Expect(elapsed).To(BeNumerically("<", cli.EscalationPublishTimeout+3*time.Second))
 	})
 
 	It("logs the frozen failure line when the publish fails", func() {
@@ -152,7 +154,7 @@ var _ = Describe("EscalationPublisher", func() {
 		producer.SendMessageReturns(0, 0, nil)
 		mockFactory.CreateStub = func(
 			_ context.Context, _, topicPrefix string,
-		) (ops.NotificationPublishCommandSender, error) {
+		) (cli.NotificationPublishCommandSender, error) {
 			return notifcmd.NewNotificationPublishCommandSender(
 				base.NewCommandCreator(base.RequestIDChannel(ctx)),
 				cdb.NewCommandObjectSender(
@@ -191,7 +193,7 @@ var _ = Describe("EscalationPublisher", func() {
 	})
 
 	DescribeTable("renders the agent-side escalation body",
-		func(e ops.Escalation, expected string) {
+		func(e vaultops.Escalation, expected string) {
 			publisher.PublishEscalation(ctx, e)
 
 			command := recordedCommand()
@@ -199,7 +201,7 @@ var _ = Describe("EscalationPublisher", func() {
 			Expect(command.Validate(ctx)).To(Succeed())
 		},
 		Entry("a task name and tasks dir carrying spaces",
-			ops.Escalation{
+			vaultops.Escalation{
 				TaskIdentifier:   "0f6a3a0e-0000-4000-8000-000000000001",
 				TaskName:         "Park the Escalation Task",
 				PreviousAssignee: "alice",
@@ -212,7 +214,7 @@ var _ = Describe("EscalationPublisher", func() {
 				"obsidian://open?vault=personal&file=25+Tasks%2FPark+the+Escalation+Task",
 		),
 		Entry("characters the link must escape",
-			ops.Escalation{
+			vaultops.Escalation{
 				TaskIdentifier:   "0f6a3a0e-0000-4000-8000-000000000002",
 				TaskName:         "Sync & Review #3",
 				PreviousAssignee: "bob",
@@ -225,7 +227,7 @@ var _ = Describe("EscalationPublisher", func() {
 				"obsidian://open?vault=personal&file=25+Tasks%2FSync+%26+Review+%233",
 		),
 		Entry("an absent status and phase render empty, exactly as the peer renders them",
-			ops.Escalation{
+			vaultops.Escalation{
 				TaskIdentifier:   "0f6a3a0e-0000-4000-8000-000000000003",
 				TaskName:         "Park the Escalation Task",
 				PreviousAssignee: "alice",

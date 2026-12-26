@@ -13,7 +13,7 @@ import (
 	"github.com/bborbe/errors"
 	"github.com/spf13/cobra"
 
-	"github.com/bborbe/vault-cli/pkg/domain"
+	"github.com/bborbe/vault/pkg/domain"
 )
 
 // stdinNameArgument is the positional argument that tells `filename sanitize`

@@ -10,7 +10,7 @@ import (
 	"github.com/bborbe/errors"
 	"github.com/spf13/cobra"
 
-	"github.com/bborbe/vault-cli/pkg/config"
+	"github.com/bborbe/vault/pkg/config"
 )
 
 // createConfigSetBaselineCommand returns the "config set-baseline" leaf command.

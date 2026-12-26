@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.231.0
 
 - refactor: **the `pkg/domain`, `pkg/config`, `pkg/attention`, `pkg/storage`, `pkg/ops` and `pkg/index` re-export packages are removed; only `pkg/cli` remains.** `pkg/cli` now imports `github.com/bborbe/vault/pkg/...` directly, and the Kafka escalation publisher moves into `pkg/cli` (`NewEscalationPublisher`, `NewKafkaNotificationSenderFactory`, `EscalationPublishTimeout`, `NotificationSenderFactory`, `NotificationPublishCommandSender`; the two notification mocks are regenerated against `pkg/cli`). `go build`, `go vet` and `go test ./...` pass; the README's agent import line now names `github.com/bborbe/vault/pkg/domain`.
 

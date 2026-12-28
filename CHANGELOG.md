@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.231.1
 
 - fix: `archive cleanup` retries a rejected push without re-walking the full task history — `github.com/bborbe/vault` bumped to v0.7.1, which reuses the fallback finish times resolved before the first push and reads the history through a literal pathspec.
 

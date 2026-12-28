@@ -1,7 +1,7 @@
 {
   "name": "vault-cli",
   "description": "Task management commands for Obsidian vaults using vault-cli",
-  "version": "0.231.0",
+  "version": "0.231.1",
   "author": {
     "name": "Benjamin Borbe"
   },

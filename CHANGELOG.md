@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `archive cleanup` passes the history walk's paths as individual literal pathspecs only when there are at most 20 of them and otherwise walks the literal tasks directory — `github.com/bborbe/vault` bumped to v0.7.2, so a large vault's first evaluation is not slowed by a 37k-path pathspec list.
+
 ## v0.231.1
 
 - fix: `archive cleanup` retries a rejected push without re-walking the full task history — `github.com/bborbe/vault` bumped to v0.7.1, which reuses the fallback finish times resolved before the first push and reads the history through a literal pathspec.

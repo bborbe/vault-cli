@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `/vault-cli:update-topic` no longer appends a dated `# Progress` entry to the topic page — a run that changed something writes one entry to the topic's log file with `vault-cli log append`, and a run that changed nothing leaves the page byte-identical (no page write, no log entry). `commands/update-topic.md` and `agents/topic-manager-agent.md` carry the rule; `scripts/update-topic-log-rule-test.sh` (in `make test`) pins both directions and the absence of the old wording. Task: 8158299d-9d9a-4d64-9977-f7b5ee3e2b01
+
 ## v0.232.0
 
 - feat: `vault-cli log append`, `log tail` and `log move` manage per-page log files: append a dated entry and add the page's log link, tail the newest entries without reading the whole file, and move dated `# Progress` entries off pages into their log files for the page types switched on in `log.move` (`--dry-run` prints the plan and writes nothing); bumps `github.com/bborbe/vault` to v0.9.0.

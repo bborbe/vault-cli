@@ -81,6 +81,7 @@ test:
 	@bash scripts/session-connect-fixture-test.sh
 	@bash scripts/update-topic-taggers-test.sh
 	@bash scripts/update-topic-goal-entries-test.sh
+	@bash scripts/update-topic-log-rule-test.sh
 	@bash scripts/task-auditor-scoring-rule-test.sh
 	@bash scripts/role-mode-matrix-rule-test.sh
 

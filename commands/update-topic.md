@@ -1,10 +1,10 @@
 ---
-description: Update a topic page from disk — propose missing `## Goals` members, refresh listed goal statuses, re-date Current Reading, append Progress — delegates to topic-manager-agent
+description: Update a topic page from disk — propose missing `## Goals` members, refresh listed goal statuses, re-date Current Reading, and write one entry to the topic's log file only when something changed — delegates to topic-manager-agent
 allowed-tools: [Read, Glob, Bash, AskUserQuestion, Task]
 argument-hint: "[topic name] [--non-interactive]"
 ---
 
-Reconcile a topic page with disk: detect the topic, propose any goal whose `topics:` names it but which is absent from `## Goals`, refresh each listed goal's status, re-date `# Current Reading`, and append a dated `# Progress` entry. Every `## Goals` addition is confirmation-gated — never silent.
+Reconcile a topic page with disk: detect the topic, propose any goal whose `topics:` names it but which is absent from `## Goals`, refresh each listed goal's status, re-date `# Current Reading`. When nothing changed the page is left byte-identical — no page write and no log entry. When something changed the agent writes one entry to the topic's log file with `vault-cli log append "<topic>" --text "<what changed>"` and never appends a dated entry to the page's `# Progress` section. Every `## Goals` addition is confirmation-gated — never silent.
 
 Topic detection **must stay inline** — a sub-agent cannot see the parent conversation (the same constraint `commands/execute-topic.md` documents). The resolved topic name and page path are passed to the agent as `ARGS`.
 
@@ -57,7 +57,7 @@ Task tool with:
   prompt: 'ACTION: update\nARGS: <absolute page path>\nMODE: <interactive|tool>'
 ```
 
-The agent computes the membership diff, asks for confirmation, applies the `## Goals` additions, refreshes the status tokens, re-dates `# Current Reading` and appends the `# Progress` entry.
+The agent computes the membership diff, asks for confirmation, applies the `## Goals` additions, refreshes the status tokens, re-dates `# Current Reading`, and — only when something changed — writes one entry to the topic's log file with `vault-cli log append`; an unchanged topic is left byte-identical.
 
 ### 5. Done
 
@@ -68,6 +68,7 @@ The command prints the agent's report. Under `MODE: tool` the agent prints the p
 - **Confirmation lives in the agent** — it holds `AskUserQuestion` and asks before writing; declining leaves `## Goals` unchanged while the proposal is still printed.
 - **Never removes a listed goal.** Cross-topic goals already listed are left alone.
 - **Writes no counters** — `# Status Summary` stays hand-written per the vault's Topic Writing Guide.
+- **Never appends to the page** — a run that changed something writes one entry to the topic's log file (`vault-cli log append`, which also adds the page's `Log: [[<name> Log]]` link when missing); a run that changed nothing writes no page and no log entry. The rule is pinned by `scripts/update-topic-log-rule-test.sh`.
 - Membership reads the frontmatter `topics:` field via `scripts/update-topic-taggers.sh`, which `scripts/update-topic-taggers-test.sh` pins — never a whole-file grep, which would report goals that merely mention the topic.
 - Vault detection via `vault-cli config list` + `$PWD`; `topics_dir` / `goals_dir` come from the matched vault config.
 - Sibling commands: `/vault-cli:update-goal`, `/vault-cli:update-task`, `/vault-cli:execute-topic`

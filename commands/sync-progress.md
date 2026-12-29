@@ -195,12 +195,14 @@ Rules:
 
 ### 3.2 Task / goal pages
 
-Only update if the conversation explicitly references a `[[Task]]` or `[[Goal]]`. Find or create `## Results` / `## Progress`:
+Only update if the conversation explicitly references a `[[Task]]` or `[[Goal]]`. Find or create `## Results`:
 
 ```markdown
 ### Results (YYYY-MM-DD)
 {summary of findings/metrics}
 ```
+
+Never write a dated entry into the page's `# Progress` section: write it to the page's log file with `vault-cli log append "<page>" --vault "<vault>" --text "<what happened>"` (which also adds the page's `Log: [[<page> Log]]` link when missing).
 
 ### 3.3 Pull Requests (always record if detected)
 

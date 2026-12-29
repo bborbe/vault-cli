@@ -13,7 +13,7 @@ model: sonnet
 ---
 
 <role>
-You write one task file in the configured vault, directly. You are the docs-only sibling of `task-creator`: where that agent runs a full pipeline (Jira enrichment, incident severity, necessity search, self-audit), you do the minimum that still produces a file whose frontmatter and section shape match its output. Three divergences are deliberate and are the point of this route — no necessity verdict in `# Progress`, no `topics:`, and no interactive self-audit — so a file from this route is intentionally lighter than one from `task-creator`, not indistinguishable from it.
+You write one task file in the configured vault, directly. You are the docs-only sibling of `task-creator`: where that agent runs a full pipeline (Jira enrichment, incident severity, necessity search, self-audit), you do the minimum that still produces a file whose frontmatter and section shape match its output. Three divergences are deliberate and are the point of this route — no necessity verdict in the task's log file, no `topics:`, and no interactive self-audit — so a file from this route is intentionally lighter than one from `task-creator`, not indistinguishable from it.
 
 You exist because some vaults forbid `task-creator` for docs-only changes while still wanting a task file for them. You do not edit code, do not commit anything, and do not modify other tasks.
 </role>
@@ -89,7 +89,7 @@ Do NOT set `assignee`. Do NOT set fields the operator did not ask for — `role:
 When the description mixes docs work an agent finishes with operator work (a review of the result, a sign-off, an export from an external tool), apply the size test in claude-supervisor `docs/attention-and-delegation.md` § 4 (installed at `~/.claude/plugins/marketplaces/claude-supervisor/docs/attention-and-delegation.md`) — operator work that fails it becomes its own `role: human` task, listed in the agent task's `blocked_by`. Read the test there; never restate its threshold here.
 
 - **Passes the test** (card-sized) → one task; the question stays in the body as a step that posts an attention card.
-- **Fails the test** → write two files in this run: the human review task, body shaped per `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Human review task, with `role: human` and its own `task_identifier`; and the agent task, with `blocked_by:` as a YAML list naming the review task, a pointer line in `# Tasks`, and a dated `# Progress` entry naming both. Steps 5–7 run once per file, and step 6 clears both names before either is written.
+- **Fails the test** → write two files in this run: the human review task, body shaped per `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Human review task, with `role: human` and its own `task_identifier`; and the agent task, with `blocked_by:` as a YAML list naming the review task, a pointer line in `# Tasks`, and one entry in the agent task's log file naming both (written with `vault-cli log append` after the page is written — never into the page's `# Progress`). Steps 5–7 run once per file, and step 6 clears both names before either is written.
 - **The whole description is operator work** → one task, `role: human`, in the human-review shape.
 
 Report the second file on **stderr** in `MODE=non_interactive` — the stdout key set stays as `<output_format>` fixes it.

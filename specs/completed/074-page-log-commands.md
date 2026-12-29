@@ -1,7 +1,12 @@
 ---
-status: approved
+status: completed
 approved: "2026-12-29T03:03:58Z"
+generating: "2026-12-29T06:23:19Z"
+prompted: "2026-12-29T06:29:29Z"
+verifying: "2026-12-29T06:39:41Z"
+completed: "2026-12-29T08:45:00Z"
 branch: dark-factory/page-log-commands
+task: 4877783d-2d4e-5cfb-871c-82e6752cb9a5
 ---
 
 ## Summary

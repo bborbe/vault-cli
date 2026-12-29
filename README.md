@@ -229,6 +229,26 @@ index and every tool fix the compatibility check names are released and
 after a measurement on a copy. See [docs/archive.md](docs/archive.md) for the
 layout, eligibility rules and rollout precondition.
 
+### log
+
+```bash
+vault-cli log append "Some Page" --text "what happened"   # Append a dated entry to the page's log file
+vault-cli log tail "Some Page" -n 20                      # Print the newest 20 entries of the page's log
+vault-cli log move                                        # Move dated # Progress entries off pages into their log files
+vault-cli log move --dry-run                              # Print the entries that would move without writing
+```
+
+Each topic, goal and task page has its own log file at
+`logs/<topics|goals|tasks>/<page name> Log.md`, and the page carries the wikilink
+`Log: [[<page name> Log]]`. `log append` writes one dated entry
+(`- YYYY-MM-DD — <text>`) to the log file and adds the link to the page when missing.
+`log tail` prints the newest entries (default 20) by reading only the end of the
+file. `log move` moves dated entries written in a page's `# Progress` section into
+its log file for the page types switched on in the vault config
+(`log.move.topics`, `log.move.goals`, `log.move.tasks`; off by default), and
+`--dry-run` prints the plan without writing. The log path, entry format and the
+move rules are in [docs/log-files.md](https://github.com/bborbe/vault/blob/v0.9.0/docs/log-files.md).
+
 ### config
 
 ```bash

@@ -562,6 +562,10 @@ var _ = Describe("vault-cli integration tests", func() {
 			Entry("rollup weekly", "rollup", "weekly"),
 			// Archive subcommands
 			Entry("archive cleanup", "archive", "cleanup"),
+			// Log subcommands
+			Entry("log append", "log", "append"),
+			Entry("log tail", "log", "tail"),
+			Entry("log move", "log", "move"),
 			// Filename subcommands
 			Entry("filename sanitize", "filename", "sanitize"),
 			// Config subcommands

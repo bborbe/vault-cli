@@ -1,3 +1,13 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+Please choose versions by [Semantic Versioning](http://semver.org/).
+
+* MAJOR version when you make incompatible API changes,
+* MINOR version when you add functionality in a backwards-compatible manner, and
+* PATCH version when you make backwards-compatible bug fixes.
+
 ## Unreleased
 
 - fix: worker log instructions point at the task's log file — `agents/task-creator.md`, `agents/task-writer.md`, `commands/plan-task.md` and `commands/sync-progress.md` write dated entries with `vault-cli log append` instead of appending to the page's `# Progress` section, and a newly created task page carries no `# Progress` section (the `Log: [[<task> Log]]` link is added by `log append`). Task: 8d5aaeea-f0c3-4d95-98c9-9940fa27d8d0

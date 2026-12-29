@@ -89,7 +89,7 @@ Do NOT set `assignee`. Do NOT set fields the operator did not ask for — `role:
 When the description mixes docs work an agent finishes with operator work (a review of the result, a sign-off, an export from an external tool), apply the size test in claude-supervisor `docs/attention-and-delegation.md` § 4 (installed at `~/.claude/plugins/marketplaces/claude-supervisor/docs/attention-and-delegation.md`) — operator work that fails it becomes its own `role: human` task, listed in the agent task's `blocked_by`. Read the test there; never restate its threshold here.
 
 - **Passes the test** (card-sized) → one task; the question stays in the body as a step that posts an attention card.
-- **Fails the test** → write two files in this run: the human review task, body shaped per `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Human review task, with `role: human` and its own `task_identifier`; and the agent task, with `blocked_by:` as a YAML list naming the review task, a pointer line in `# Tasks`, and one entry in the agent task's log file naming both (written with `vault-cli log append` after the page is written — never into the page's `# Progress`). Steps 5–7 run once per file, and step 6 clears both names before either is written.
+- **Fails the test** → write two files in this run: the human review task, body shaped per `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Human review task, with `role: human` and its own `task_identifier`; and the agent task, with `blocked_by:` as a YAML list naming the review task, a pointer line in `# Tasks`, and one entry in the agent task's log file naming both — `vault-cli log append "<agent task name>" --vault "<VAULT>" --text "split: <review task> — <why>"` after the page is written, never into the page's `# Progress`. Steps 5–7 run once per file, and step 6 clears both names before either is written.
 - **The whole description is operator work** → one task, `role: human`, in the human-review shape.
 
 Report the second file on **stderr** in `MODE=non_interactive` — the stdout key set stays as `<output_format>` fixes it.
@@ -132,7 +132,7 @@ Compose frontmatter + body and write it via the `Write` tool to:
 {vault.path}/{tasks_dir}/{filename}
 ```
 
-Do not write anything else. In particular do not write the parent goal's `# Tasks` list — that side is maintained by the vault's own hook, not by this agent.
+Do not write anything else — the one exception is the log entry of a review split (step 4), written after the page with `vault-cli log append "<task name>" --vault "<VAULT>" --text "…"`. In particular do not write the parent goal's `# Tasks` list — that side is maintained by the vault's own hook, not by this agent.
 
 ## 8. Return
 

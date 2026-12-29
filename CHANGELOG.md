@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.233.0
 
 - feat: container image for the archive runner — `Dockerfile` (static `vault-cli` on alpine with `git` and `openssh-client`, because `archive cleanup` shells out to git) and `.maintainer.yaml` `dockerBuild: {autoBuild: true, destinations: [dockerhub]}` so a release tag publishes `docker.io/bborbe/vault-cli:<tag>` for the nuke prod CronJob runner of the private-agent vault.
 

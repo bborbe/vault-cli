@@ -36,6 +36,7 @@ ARTIFACTS=(
 )
 
 CHANGED_MARKER='vault-cli log append'
+VAULT_MARKER='--vault'
 UNCHANGED_MARKER='byte-identical'
 # The superseded wording: an instruction to append the page's `# Progress`.
 OLD_PHRASES=(
@@ -81,6 +82,9 @@ old_present() {
 
 # --- changed direction: both artifacts name the log-file write
 check "every artifact names the changed-direction write" "" "$(missing_marker "$ROOT" "$CHANGED_MARKER")"
+
+# --- the write names its vault, so a multi-vault config cannot land it elsewhere
+check "every artifact passes --vault to the log append" "" "$(missing_marker "$ROOT" "$VAULT_MARKER")"
 
 # --- unchanged direction: both artifacts state that an unchanged run writes nothing
 check "every artifact states the unchanged run writes nothing" "" "$(missing_marker "$ROOT" "$UNCHANGED_MARKER")"

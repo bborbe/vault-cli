@@ -4,7 +4,7 @@ allowed-tools: [Read, Glob, Bash, AskUserQuestion, Task]
 argument-hint: "[topic name] [--non-interactive]"
 ---
 
-Reconcile a topic page with disk: detect the topic, propose any goal whose `topics:` names it but which is absent from `## Goals`, refresh each listed goal's status, re-date `# Current Reading`. When nothing changed the page is left byte-identical — no page write and no log entry. When something changed the agent writes one entry to the topic's log file with `vault-cli log append "<topic>" --text "<what changed>"` and never appends a dated entry to the page's `# Progress` section. Every `## Goals` addition is confirmation-gated — never silent.
+Reconcile a topic page with disk: detect the topic, propose any goal whose `topics:` names it but which is absent from `## Goals`, refresh each listed goal's status, re-date `# Current Reading`. When nothing changed the page is left byte-identical — no page write and no log entry. When something changed the agent writes one entry to the topic's log file with `vault-cli log append "<topic>" --vault "<vault>" --text "<what changed>"` and never appends a dated entry to the page's `# Progress` section. Every `## Goals` addition is confirmation-gated — never silent.
 
 Topic detection **must stay inline** — a sub-agent cannot see the parent conversation (the same constraint `commands/execute-topic.md` documents). The resolved topic name and page path are passed to the agent as `ARGS`.
 

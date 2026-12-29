@@ -230,6 +230,7 @@ func NewRootCommand(ctx context.Context) *cobra.Command {
 	rootCmd.AddCommand(createFilenameCommands(ctx, &outputFormat))
 	rootCmd.AddCommand(createSyncTaskLinksCommand(ctx, &configLoader, &vaultName, &outputFormat))
 	rootCmd.AddCommand(createArchiveCommands(ctx, &configLoader, &vaultName, &outputFormat))
+	rootCmd.AddCommand(createLogCommands(ctx, &configLoader, &vaultName, &outputFormat))
 
 	configCmd := &cobra.Command{
 		Use:   "config",
@@ -807,7 +808,7 @@ func createGenericLintCommand(
 	ctx context.Context,
 	configLoader *config.Loader,
 	vaultName *string,
-	pageType string,
+	pageType ops.PageType,
 	getDirFunc func(*storage.Config) string,
 	getGoalsDirFunc func(*storage.Config) string,
 	outputFormat *string,

@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: `vault-cli log append`, `log tail` and `log move` manage per-page log files: append a dated entry and add the page's log link, tail the newest entries without reading the whole file, and move dated `# Progress` entries off pages into their log files for the page types switched on in `log.move` (`--dry-run` prints the plan and writes nothing); bumps `github.com/bborbe/vault` to v0.9.0.
+
 ## v0.231.3
 
 - fix: `topic complete`, and a topic closed by the `task complete` / `goal complete` cascade, stamps `completed: "<date>"` as `goal complete` already does, so a finished topic no longer vanishes from the board's Done column; an already completed topic keeps its date. Bumps `github.com/bborbe/vault` to v0.8.0.

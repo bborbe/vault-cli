@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.234.0
 
 - feat: `vault-cli log move` gains `--page <name>` (repeatable) to move only the named pages, whatever their status; a name that matches no page is an error and nothing moves. Without `--page` only open pages move (status neither `completed` nor `aborted`) and closed pages are reported as skipped with reason `closed`. Bumps `github.com/bborbe/vault` to v0.10.0.
 

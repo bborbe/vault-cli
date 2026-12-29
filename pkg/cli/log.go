@@ -195,6 +195,16 @@ func createLogMoveCommand(
 			}
 
 			results := make([]ops.LogMoveResult, 0, len(vaults))
+			if len(pages) > 0 {
+				// Validate every vault before moving anything, so an unknown
+				// page name in a later vault cannot abort after an earlier
+				// vault was already changed.
+				for _, vault := range vaults {
+					if _, err := ops.NewLogMoveOperation().Execute(ctx, vault, true, pages...); err != nil {
+						return handleLogError(*outputFormat, err)
+					}
+				}
+			}
 			for _, vault := range vaults {
 				result, err := ops.NewLogMoveOperation().Execute(ctx, vault, dryRun, pages...)
 				if err != nil {

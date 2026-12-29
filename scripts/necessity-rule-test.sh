@@ -54,7 +54,7 @@ CREATOR_HEADING='### Goal and topic linkage — the necessity test'
 # field, and the template-path append is the only place a templated task's verdict
 # lands — delete either and the heading survives. Each is pinned by name.
 CREATOR_MARKERS=('closes SC<n>' 'closes DoD<n>' 'Necessity:' '# Completion Gate' 'topics:')
-CREATOR_TEMPLATE_MARKER='The append is required on this path, not optional'
+CREATOR_TEMPLATE_MARKER='The log entry is required on this path, not optional'
 
 SOURCES=('SC<n>' 'DoD<n>')
 RECONCILE='serving + none + unproven + skipped = linked'

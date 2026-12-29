@@ -108,7 +108,7 @@ If `task_template` is set in the vault config and the file exists at that path:
 
 - Read the file
 - Strip its frontmatter block (everything between the first `---` line and the matching closing `---`) so only the body remains
-- Use the body verbatim as the new task's body. ⚠️ **The template path also owes a `# Progress` append — performed in step 8, not here.** Once step 8 has computed the necessity verdict, it appends that verdict to this body's `# Progress` section, creating the section at the end of the body if the template carries none. ⚠️ **The append is required on this path, not optional:** step 9 never runs when a template is loaded, so without it every templated task would silently carry no necessity verdict — the one path where the verdict is easiest to lose, and the reason the requirement cannot live in step 9 alone.
+- Use the body verbatim as the new task's body. ⚠️ **The template path also owes the necessity verdict — written in step 11, not here.** Once step 8 has computed the necessity verdict, step 11 writes it to the task's log file with `vault-cli log append` after the page file exists; the page carries no `# Progress` section. ⚠️ **The log entry is required on this path, not optional:** step 9 never runs when a template is loaded, so without it every templated task would silently carry no necessity verdict — the one path where the verdict is easiest to lose, and the reason the requirement cannot live in step 9 alone.
 
 If `task_template` is empty or the file does not exist:
 
@@ -151,7 +151,7 @@ Do NOT set `assignee`. Do NOT set fields the user did not ask for — `role:` an
 
 ⚠️ **A foundation task is the one exception**, and only when a quotable line frames it as one — the task's own body, or the goal's `# Tasks` entry for it. Quote that line. *"Explicitly framed as a foundation task"* with nothing to cite is not an exception.
 
-**Write the verdict into the task.** Every created task records its necessity verdict in `# Progress` — on the generated path by step 9, on the template path by the append this step performs into the body step 7 loaded:
+**Write the verdict into the task's log file.** Every created task records its necessity verdict as one entry in its log file — step 11 writes it with `vault-cli log append "<task name>" --vault "<VAULT>" --text "Necessity: …"` after the page file exists; the page's `# Progress` section is never written (a new page carries none):
 
 - linked → `Necessity: closes SC2 of [[<goal>]].`
 - not linked → `Necessity: no open goal or topic needs this task. Tested: [[<candidate>]] (closes none of its SC/DoD), [[<candidate>]] (closes none of its gate items).`
@@ -173,7 +173,7 @@ Apply the size test in claude-supervisor `docs/attention-and-delegation.md` § 4
 - **Passes the test** (card-sized) → one task. Keep the question in the agent task's body as a step that posts an attention card; no second file.
 - **Fails the test** → write **two files in this run**:
   1. The **human review task** — body shaped per `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Human review task (link, numbered questions, `Artifact:` line), frontmatter per this step with `role: human`, its own `task_identifier`, and the same `goals:` / `themes:` as the agent task.
-  2. The **agent task** — the remainder, with `blocked_by:` as a YAML list naming the review task (`- '[[<review task title>]]'`), a one-line pointer in `# Tasks` where the operator step was, and a dated `# Progress` entry naming both tasks.
+  2. The **agent task** — the remainder, with `blocked_by:` as a YAML list naming the review task (`- '[[<review task title>]]'`), a one-line pointer in `# Tasks` where the operator step was, and one entry in the agent task's log file naming both tasks (written with `vault-cli log append` after the page is written — never into the page's `# Progress`).
 - **The whole description is operator work** → one task, `role: human` (matrix Rule 1), body in the human-review shape.
 
 Steps 9–12 run once per file; step 10's collision check covers both names before either is written. If the description gives no link for the review, do not invent one: ask for it in interactive mode; in `MODE=non_interactive` write `Link: TBD` and report it on stderr.
@@ -192,7 +192,8 @@ Sections — emit all of them; their order follows the template when one is load
 6. `# Definition of Done` — **`- [ ]` checkboxes**, ≥2, covering closure ("PR merged", "verified on prod"); *how we verify we're done*. Required for shipping-class tasks and any task whose SC items are aspirational.
 7. `# Out of Scope` — explicit deferrals (2–5 concrete items; placeholder if author drafting). Forces scope articulation; parallels `# Non-goals` on goals.
 8. `# Tasks` — actionable subtasks as checkboxes
-9. `# Progress` — dated log of work done, **opening with the necessity verdict from step 8** (`Necessity: …`)
+
+**Do NOT emit `# Progress`.** The dated log of work done lives in the task's log file (`logs/tasks/<task name> Log.md`): step 11 writes the necessity verdict from step 8 there with `vault-cli log append`, which also adds the page's `Log: [[<task name> Log]]` link line. Never write a `# Progress` section to the page.
 
 `# Open Questions` is optional and deliberately omitted from the list above; see `https://github.com/bborbe/vault/blob/v0.3.1/docs/task-writing.md` § Required sections when a task is waiting on an answer.
 
@@ -233,6 +234,17 @@ Compose the full file content (frontmatter + body) and write it via the `Write` 
 ```
 {vault.path}/{tasks_dir}/{filename}
 ```
+
+Then write the task's log entry — the necessity verdict from step 8 — with:
+
+```bash
+vault-cli log append "<filename stem>" --vault "<VAULT>" --text "Necessity: …"
+```
+
+`vault-cli log append` creates `logs/tasks/<filename stem> Log.md` and inserts the page's
+`Log: [[<filename stem> Log]]` line below the `Tags:` line when missing. Never write a
+`# Progress` section into the page. When this run wrote two files (the human review task and
+the agent task), append the entry to the **agent task's** log file only; the entry names both tasks.
 
 **Do not write the goal side.** Earlier revisions carried a step 11b that appended
 `- [ ] [[{task title}]]` to each parent goal's `# Tasks` list. It is removed, and writing it

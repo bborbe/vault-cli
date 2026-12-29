@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: worker log instructions point at the task's log file — `agents/task-creator.md`, `agents/task-writer.md`, `commands/plan-task.md` and `commands/sync-progress.md` write dated entries with `vault-cli log append` instead of appending to the page's `# Progress` section, and a newly created task page carries no `# Progress` section (the `Log: [[<task> Log]]` link is added by `log append`). Task: 8d5aaeea-f0c3-4d95-98c9-9940fa27d8d0
+
 ## v0.235.3
 
 - fix: `log move` finds a stray top-level dated bullet in any section after `# Progress` (the entry is the bullet plus the lines that follow while blank or indented; a column-0 link, label, paragraph or heading ends it and stays) and bold text directly after the date or time (`- 2026-11-29 **…**`) — bumps `github.com/bborbe/vault` to v0.10.2.

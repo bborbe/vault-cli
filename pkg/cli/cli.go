@@ -309,7 +309,7 @@ func createCompleteCommand(
 					goalCompleteOp := ops.NewGoalCompleteOperation(
 						goalStore,
 						currentDateTime,
-						ops.NewTopicCompleteOperation(topicStore),
+						ops.NewTopicCompleteOperation(topicStore, currentDateTime),
 						topicStore,
 					)
 					completeOp := ops.NewCompleteOperation(
@@ -1766,7 +1766,7 @@ func createGoalCompleteCommand(
 					completeOp := ops.NewGoalCompleteOperation(
 						goalStore,
 						currentDateTime,
-						ops.NewTopicCompleteOperation(topicStore),
+						ops.NewTopicCompleteOperation(topicStore, currentDateTime),
 						topicStore,
 					)
 					result, err := completeOp.Execute(
@@ -2083,6 +2083,8 @@ func createTopicCompleteCommand(
 				return errors.Wrap(ctx, err, "get vaults")
 			}
 
+			currentDateTime := libtime.NewCurrentDateTime()
+
 			return runMutation(
 				ctx,
 				vaults,
@@ -2090,7 +2092,7 @@ func createTopicCompleteCommand(
 				func(ctx context.Context, vault *config.Vault) (ops.MutationResult, error) {
 					storageConfig := storage.NewConfigFromVault(vault)
 					topicStore := storage.NewTopicStorage(storageConfig)
-					completeOp := ops.NewTopicCompleteOperation(topicStore)
+					completeOp := ops.NewTopicCompleteOperation(topicStore, currentDateTime)
 					result, err := completeOp.Execute(ctx, vault.Path, topicName, vault.Name)
 					if err != nil {
 						if !OutputFormat(*outputFormat).IsJSON() {

@@ -11,7 +11,7 @@ require (
 	github.com/bborbe/notification v0.7.14
 	github.com/bborbe/time v1.27.33
 	github.com/bborbe/validation v1.5.15
-	github.com/bborbe/vault v0.7.2
+	github.com/bborbe/vault v0.8.0
 	github.com/google/uuid v1.6.0
 	github.com/onsi/ginkgo/v2 v2.40.2
 	github.com/onsi/gomega v1.47.4

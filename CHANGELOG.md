@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `hack/build-job.yaml` — drop `allowPrivilegeEscalation: false` and `capabilities.drop: ["ALL"]` from the build container: rootlesskit spawns the setuid `newuidmap` binary, which fails with `operation not permitted` under either (build-vault-cli-v0-235-0 pod on nuke prod, 2026-12-29); the boundary stays the unprivileged uid 1000 and no service-account token.
+
 ## v0.235.0
 
 - feat: `hack/build-job.yaml` — the parameterized BuildKit build Job template the release-to-image dispatcher renders on a release tag (same template shape as bborbe/attention-controller), so the vault-cli container image is built and published on release for the nuke prod archive-runner CronJob.

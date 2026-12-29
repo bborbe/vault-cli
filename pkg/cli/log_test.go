@@ -494,6 +494,43 @@ var _ = Describe("Log move", func() {
 		Expect(got).To(Equal(taskBefore))
 	})
 
+	It("Log move with --page moves only the named page", func() {
+		writeLogConfig(
+			configPath,
+			vaultDir,
+			"    log:\n      move:\n        topics: true\n        goals: true\n",
+		)
+		out, err := captureLogStdout(func() error {
+			return cli.Run(ctx, []string{
+				"--config", configPath, "log", "move", "--vault", "test", "--page", "Goal",
+			})
+		})
+		Expect(err).To(BeNil())
+		Expect(out).To(ContainSubstring("moved Goal: - 2026-12-01 — goal entry"))
+		Expect(out).NotTo(ContainSubstring("moved Topic"))
+		Expect(goalLog()).To(BeAnExistingFile())
+		Expect(topicLog()).NotTo(BeAnExistingFile())
+
+		got, err := os.ReadFile(topicPath)
+		Expect(err).To(BeNil())
+		Expect(got).To(Equal(topicBefore))
+	})
+
+	It("Log move with an unknown --page name fails and moves nothing", func() {
+		writeLogConfig(configPath, vaultDir, "    log:\n      move:\n        topics: true\n")
+		_, err := captureLogStdout(func() error {
+			return cli.Run(ctx, []string{
+				"--config", configPath, "log", "move", "--vault", "test", "--page", "Missing",
+			})
+		})
+		Expect(err).ToNot(BeNil())
+		Expect(err.Error()).To(ContainSubstring("Missing"))
+		Expect(topicLog()).NotTo(BeAnExistingFile())
+		got, readErr := os.ReadFile(topicPath)
+		Expect(readErr).To(BeNil())
+		Expect(got).To(Equal(topicBefore))
+	})
+
 	It("Log move with tasks true moves only the task entry", func() {
 		writeLogConfig(configPath, vaultDir, "    log:\n      move:\n        tasks: true\n")
 		out, err := captureLogStdout(func() error {

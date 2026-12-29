@@ -182,6 +182,7 @@ func createLogMoveCommand(
 	outputFormat *string,
 ) *cobra.Command {
 	var dryRun bool
+	var pages []string
 
 	cmd := &cobra.Command{
 		Use:   "move",
@@ -195,7 +196,7 @@ func createLogMoveCommand(
 
 			results := make([]ops.LogMoveResult, 0, len(vaults))
 			for _, vault := range vaults {
-				result, err := ops.NewLogMoveOperation().Execute(ctx, vault, dryRun)
+				result, err := ops.NewLogMoveOperation().Execute(ctx, vault, dryRun, pages...)
 				if err != nil {
 					return handleLogError(*outputFormat, err)
 				}
@@ -232,6 +233,8 @@ func createLogMoveCommand(
 
 	cmd.Flags().
 		BoolVar(&dryRun, "dry-run", false, "print the entries that would move without writing")
+	cmd.Flags().
+		StringArrayVar(&pages, "page", nil, "move only this page name (repeatable)")
 	return cmd
 }
 

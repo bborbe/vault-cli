@@ -236,6 +236,7 @@ vault-cli log append "Some Page" --text "what happened"   # Append a dated entry
 vault-cli log tail "Some Page" -n 20                      # Print the newest 20 entries of the page's log
 vault-cli log move                                        # Move dated # Progress entries off pages into their log files
 vault-cli log move --dry-run                              # Print the entries that would move without writing
+vault-cli log move --page "Some Page"                     # Move only the named page (repeatable)
 ```
 
 Each topic, goal and task page has its own log file at
@@ -246,7 +247,11 @@ Each topic, goal and task page has its own log file at
 file. `log move` moves dated entries written in a page's `# Progress` section into
 its log file for the page types switched on in the vault config
 (`log.move.topics`, `log.move.goals`, `log.move.tasks`; off by default), and
-`--dry-run` prints the plan without writing. The log path, entry format and the
+`--dry-run` prints the plan without writing. Without `--page` only open pages move
+(status neither `completed` nor `aborted`; a closed page is skipped and reported
+with reason `closed`). `--page <name>` (repeatable) moves only the named pages,
+whatever their status; a name that matches no page is an error and nothing moves.
+The log path, entry format and the
 move rules are in [docs/log-files.md](https://github.com/bborbe/vault/blob/v0.9.0/docs/log-files.md).
 
 ### config

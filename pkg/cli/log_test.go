@@ -557,4 +557,52 @@ var _ = Describe("Log move", func() {
 		Expect(err).To(BeNil())
 		Expect(got).To(Equal(taskBefore))
 	})
+
+	It("Log move with two vaults and json output prints one JSON document", func() {
+		vaultDir2 := filepath.Join(tempDir, "vault2")
+		Expect(os.MkdirAll(filepath.Join(vaultDir2, "23 Topics"), 0o750)).To(Succeed())
+		Expect(os.MkdirAll(filepath.Join(vaultDir2, "24 Goals"), 0o750)).To(Succeed())
+		Expect(os.MkdirAll(filepath.Join(vaultDir2, "25 Tasks"), 0o750)).To(Succeed())
+		topicPath2 := filepath.Join(vaultDir2, "23 Topics", "Topic2.md")
+		topicBefore2 := []byte("---\nstatus: in_progress\n---\n# Topic2\n# Progress\n- 2026-12-01 — topic2 entry\n")
+		Expect(os.WriteFile(topicPath2, topicBefore2, 0o600)).To(Succeed())
+
+		configData := fmt.Sprintf(`current_user: user@example.com
+vaults:
+  test:
+    name: test
+    path: %s
+    topics_dir: 23 Topics
+    goals_dir: 24 Goals
+    tasks_dir: 25 Tasks
+    log:
+      move:
+        topics: true
+  test2:
+    name: test2
+    path: %s
+    topics_dir: 23 Topics
+    goals_dir: 24 Goals
+    tasks_dir: 25 Tasks
+    log:
+      move:
+        topics: true
+`, vaultDir, vaultDir2)
+		Expect(os.WriteFile(configPath, []byte(configData), 0o600)).To(Succeed())
+
+		out, err := captureLogStdout(func() error {
+			return cli.Run(ctx, []string{
+				"--config", configPath, "--output", "json", "log", "move",
+			})
+		})
+		Expect(err).To(BeNil())
+		var parsed []map[string]any
+		Expect(json.Unmarshal([]byte(out), &parsed)).To(Succeed())
+		Expect(parsed).To(HaveLen(2))
+		Expect(parsed[0]["vault"]).To(Equal("test"))
+		Expect(parsed[1]["vault"]).To(Equal("test2"))
+
+		Expect(topicLog()).To(BeAnExistingFile())
+		Expect(filepath.Join(vaultDir2, "logs", "topics", "Topic2 Log.md")).To(BeAnExistingFile())
+	})
 })

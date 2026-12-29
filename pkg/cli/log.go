@@ -193,18 +193,38 @@ func createLogMoveCommand(
 				return errors.Wrap(ctx, err, "get vaults")
 			}
 
+			results := make([]ops.LogMoveResult, 0, len(vaults))
 			for _, vault := range vaults {
 				result, err := ops.NewLogMoveOperation().Execute(ctx, vault, dryRun)
 				if err != nil {
 					return handleLogError(*outputFormat, err)
 				}
-				if OutputFormat(*outputFormat).IsJSON() {
-					if err := PrintJSON(result); err != nil {
-						return errors.Wrap(ctx, err, "print json")
-					}
-				} else {
-					fmt.Print(formatLogMovePlain(result))
+				results = append(results, result)
+			}
+
+			if OutputFormat(*outputFormat).IsJSON() {
+				if len(results) == 1 {
+					return PrintJSON(results[0])
 				}
+				type vaultLogMoveResult struct {
+					Vault string `json:"vault"`
+					ops.LogMoveResult
+				}
+				combined := make([]vaultLogMoveResult, 0, len(results))
+				for i, result := range results {
+					combined = append(combined, vaultLogMoveResult{
+						Vault:         vaults[i].Name,
+						LogMoveResult: result,
+					})
+				}
+				return PrintJSON(combined)
+			}
+
+			for i, result := range results {
+				if len(results) > 1 {
+					fmt.Printf("=== %s ===\n", vaults[i].Name)
+				}
+				fmt.Print(formatLogMovePlain(result))
 			}
 			return nil
 		},

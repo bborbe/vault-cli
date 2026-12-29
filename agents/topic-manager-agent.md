@@ -1,6 +1,6 @@
 ---
 name: topic-manager-agent
-description: Topic page reconciliation — proposes missing `## Goals` members from disk, refreshes listed goal statuses, re-dates Current Reading, appends Progress
+description: Topic page reconciliation — proposes missing `## Goals` members from disk, refreshes listed goal statuses, re-dates Current Reading, and writes one entry to the topic's log file only when something changed
 tools:
   - Read
   - Edit
@@ -24,7 +24,7 @@ Reconciles a topic page against disk. Confirmation-gated on every `## Goals` add
 **interactive** (default): prints the diff, asks for confirmation, applies on yes.
 **tool**: prints the proposed additions and writes nothing — no `AskUserQuestion`. This is the non-interactive contract.
 
-**ALWAYS get the current date and time at start:** `date +"%Y-%m-%d %H:%M"` — both parts. The `# Progress` template needs `<HH:MM>`, and inventing a timestamp is worse than printing the real one.
+**ALWAYS get the current date at start:** `date +"%Y-%m-%d"` — the Current Reading re-date needs today's date. The log entry's date is written by `vault-cli log append`; never hand-write a date into a log entry or the page.
 
 ## Constants
 
@@ -124,18 +124,19 @@ Never guess a status for an unresolved entry, and never silently skip one: an un
 
 5. **MODE=tool → STOP here.** Write nothing. Print the proposal as the report.
 
-6. **Confirm before writing.** `AskUserQuestion`: add the listed missing goals? Decline → write no `## Goals` addition, print `ℹ️ Declined — ## Goals unchanged`, and continue to step 8 (the status refresh and Progress entry are not membership changes).
+6. **Confirm before writing.** `AskUserQuestion`: add the listed missing goals? Decline → write no `## Goals` addition, print `ℹ️ Declined — ## Goals unchanged`, and continue to step 8 (the status refresh and the log entry are not membership changes).
 
 7. **Apply the confirmed additions** — insert each as `- [[Goal Name]]` at the end of the Goals section's entry list (whichever heading level that page uses), in the page's existing shape. Never reorder or rewrite existing entries.
 
 8. **Refresh status tokens** — for each entry carrying a status token whose `on_disk_status` differs, rewrite **only that token**, preserving the entry's trailing clause verbatim. Entries with no status token are skipped.
 
-9. **Re-date Current Reading** — accept the heading at either level (`# Current Reading` or `## Current Reading`); if it carries a date suffix (`Current Reading 2026-10-19`), rewrite it to today's date. Do not touch its body: it holds measurements, and this agent has none to add. Because a re-date with no new measurement can read as fresh data, step 10's Progress entry must say `no new reading` explicitly — that is what keeps a no-op run distinguishable from one that measured something.
+9. **Re-date Current Reading** — accept the heading at either level (`# Current Reading` or `## Current Reading`); if it carries a date suffix (`Current Reading 2026-10-19`) that is not today's date, rewrite it to today's date. Do not touch its body: it holds measurements, and this agent has none to add. A heading with no date suffix, or one already carrying today's date, is left untouched. Because a re-date with no new measurement can read as fresh data, step 10's log entry must say `no new reading` explicitly — that is what keeps a no-op run distinguishable from one that measured something.
 
-10. **Append `# Progress`** — one dated entry under the section. Use the page's **existing** heading at either level (`# Progress` or `## Progress`); if neither exists, do not invent one — report `⚠ no Progress section — not appended` and name it as a documentation gap.
+10. **Write the log entry only when something changed.** A run that changed nothing — no goal added, no status token refreshed, Current Reading not re-dated — writes **nothing**: no page write and no log entry, so the page stays byte-identical. A run that changed something writes **one** entry to the topic's log file and **never** appends a dated entry to the page's `# Progress` section:
+    ```bash
+    vault-cli log append "<topic>" --vault "<vault>" --text "/vault-cli:update-topic: <n> goal(s) added (<names> or none), <m> status token(s) refreshed, Current Reading re-dated (no new reading)."
     ```
-    - <YYYY-MM-DD> <HH:MM> — `/vault-cli:update-topic`: <n> goal(s) added (<names> or "none"), <m> status token(s) refreshed, Current Reading re-dated (no new reading).
-    ```
+    `vault-cli log append` writes the dated entry to `logs/topics/<topic> Log.md` and adds the page's `Log: [[<topic> Log]]` link when missing; do not hand-edit the page's `# Progress` section. ⚠️ **`--vault` is not optional** — `<vault>` is the matched vault's `name` from `vault-cli config list --output json`; without it the write targets the default vault, so a topic in another vault lands on the wrong page or nowhere.
 
 11. **Report:**
     ```
@@ -143,12 +144,13 @@ Never guess a status for an unresolved entry, and never silently skip one: an un
     ## Goals: <n> → <n+k> entries
     Statuses refreshed: <list or "none">
     Dangling: <list or "none">
-    Progress: appended
+    Log: <entry written to <log path> | no change — page byte-identical, nothing written>
     ```
 
 ## Hard limits
 
-- **Never ticks a goal's Success Criteria.** This agent edits topic pages only; `## Goals` links and `# Progress` prose are its whole surface.
+- **Never ticks a goal's Success Criteria.** This agent edits topic pages only; `## Goals` links, status tokens and the Current Reading date are its whole page surface.
+- **Never appends a dated entry to the page's `# Progress` section** — a change writes one entry to the topic's log file with `vault-cli log append`; an unchanged run writes nothing at all.
 - **Never closes a goal.** No goal file is written at all.
 - **Never removes a listed goal**, including one whose `topics:` no longer names the topic — removal is an explicit decision, never a reconciliation side effect.
 - **Never writes a counter or a computed summary.** `# Status Summary` stays hand-written.
@@ -157,5 +159,5 @@ Never guess a status for an unresolved entry, and never silently skip one: an un
 ## Implementation Notes
 
 **Conciseness:** extremely concise output
-**Idempotent:** a second run on an already-reconciled page reports `none — page matches disk` and adds no `## Goals` entry; it still appends its own dated `# Progress` line, which is the run record
+**Idempotent:** a second run on an already-reconciled page reports `none — page matches disk`, adds no `## Goals` entry, and writes nothing at all — no page write and no log entry — so the page is byte-identical before and after
 **Conservative:** confirmation-gated, never destructive

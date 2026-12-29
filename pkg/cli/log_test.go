@@ -636,8 +636,12 @@ vaults:
 		var parsed []map[string]any
 		Expect(json.Unmarshal([]byte(out), &parsed)).To(Succeed())
 		Expect(parsed).To(HaveLen(2))
-		Expect(parsed[0]["vault"]).To(Equal("test"))
-		Expect(parsed[1]["vault"]).To(Equal("test2"))
+		// The vault order is map iteration order, so compare the set of names.
+		names := make([]string, 0, len(parsed))
+		for _, entry := range parsed {
+			names = append(names, fmt.Sprint(entry["vault"]))
+		}
+		Expect(names).To(ConsistOf("test", "test2"))
 
 		Expect(topicLog()).To(BeAnExistingFile())
 		Expect(filepath.Join(vaultDir2, "logs", "topics", "Topic2 Log.md")).To(BeAnExistingFile())

@@ -1,20 +1,26 @@
-# Changelog
-
-All notable changes to this project will be documented in this file.
-
-Please choose versions by [Semantic Versioning](http://semver.org/).
-
-* MAJOR version when you make incompatible API changes,
-* MINOR version when you add functionality in a backwards-compatible manner, and
-* PATCH version when you make backwards-compatible bug fixes.
-
 ## Unreleased
 
 - fix: worker log instructions point at the task's log file — `agents/task-creator.md`, `agents/task-writer.md`, `commands/plan-task.md` and `commands/sync-progress.md` write dated entries with `vault-cli log append` instead of appending to the page's `# Progress` section, and a newly created task page carries no `# Progress` section (the `Log: [[<task> Log]]` link is added by `log append`). Task: 8d5aaeea-f0c3-4d95-98c9-9940fa27d8d0
 
-## v0.234.0
+## v0.235.3
+
+- fix: `log move` finds a stray top-level dated bullet in any section after `# Progress` (the entry is the bullet plus the lines that follow while blank or indented; a column-0 link, label, paragraph or heading ends it and stays) and bold text directly after the date or time (`- 2026-11-29 **…**`) — bumps `github.com/bborbe/vault` to v0.10.2.
+- fix: `/vault-cli:update-goal` writes a noteworthy change to the goal's log file with `vault-cli log append "<goal>" --vault "<vault>"` and no longer appends to the page's `## Recent Progress` section; `commands/update-goal.md` and `agents/goal-manager-agent.md` carry the rule, and `scripts/update-topic-log-rule-test.sh` pins the goal artifacts too.
+
+## v0.235.2
+
+- fix: `log move` recognises the attributed dated entries real pages carry (`- 2026-12-29 14:16 (manager 6da09b05): …`, `- 2026-12-29 (manager 6da09b05): …`, `THH:MMZ`, zone words, fuzzy minutes, `YYYY-MM-DD/DD` ranges, `. ` separator) — bumps `github.com/bborbe/vault` to v0.10.1.
+
+## v0.235.1
+
+- fix: `hack/build-job.yaml` — drop `allowPrivilegeEscalation: false` and `capabilities.drop: ["ALL"]` from the build container: rootlesskit spawns the setuid `newuidmap` binary, which fails with `operation not permitted` under either (build-vault-cli-v0-235-0 pod on nuke prod, 2026-12-29); the boundary stays the unprivileged uid 1000 and no service-account token.
+
+## v0.235.0
 
 - feat: `hack/build-job.yaml` — the parameterized BuildKit build Job template the release-to-image dispatcher renders on a release tag (same template shape as bborbe/attention-controller), so the vault-cli container image is built and published on release for the nuke prod archive-runner CronJob.
+
+## v0.234.0
+
 - feat: `vault-cli log move` gains `--page <name>` (repeatable) to move only the named pages, whatever their status; a name that matches no page is an error and nothing moves. Without `--page` only open pages move (status neither `completed` nor `aborted`) and closed pages are reported as skipped with reason `closed`. Bumps `github.com/bborbe/vault` to v0.10.0.
 
 ## v0.233.1

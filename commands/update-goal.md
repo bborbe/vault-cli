@@ -25,7 +25,7 @@ The agent handles:
 - Analyze conversation for completed work
 - Close through `vault-cli goal complete` when the goal's Success Criteria and Definition of Done are all evidenced — the verb is the gate; the agent never ticks boxes by hand
 - Determine if the change is noteworthy
-- If noteworthy: append to `## Recent Progress` and refresh `## Current Status` / management summary
+- If noteworthy: write one entry to the goal's log file with `vault-cli log append "<goal>" --vault "<vault>" --text "<what changed>"` and refresh `## Current Status` / management summary — never add a dated entry to the page's `# Progress` or `## Recent Progress` section
 - If noteworthy: append a goal-level entry to today's daily note
 - Calculate metrics (tasks remaining / completed, success-criteria coverage, time horizon)
 - Suggest the next concrete step
@@ -34,4 +34,5 @@ The agent handles:
 
 - Vault detection via `vault-cli config list` + `$PWD`; folders (`goals_dir`, `tasks_dir`, `daily_dir`) come from the matched vault config
 - No hardcoded paths or vault assumptions
+- **Never appends to the page** — a noteworthy change writes one entry to the goal's log file (`vault-cli log append "<goal>" --vault "<vault>"`, which also adds the page's `Log: [[<goal> Log]]` link when missing); a run that changed nothing writes no page and no log entry. The rule is pinned by `scripts/update-topic-log-rule-test.sh`.
 - Sibling commands: `/vault-cli:update-task`, `/vault-cli:complete-goal`, `/vault-cli:goal-status`, `/vault-cli:work-on-goal`

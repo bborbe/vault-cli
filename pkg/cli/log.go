@@ -182,6 +182,7 @@ func createLogMoveCommand(
 	outputFormat *string,
 ) *cobra.Command {
 	var dryRun bool
+	var pages []string
 
 	cmd := &cobra.Command{
 		Use:   "move",
@@ -192,47 +193,78 @@ func createLogMoveCommand(
 			if err != nil {
 				return errors.Wrap(ctx, err, "get vaults")
 			}
-
-			results := make([]ops.LogMoveResult, 0, len(vaults))
-			for _, vault := range vaults {
-				result, err := ops.NewLogMoveOperation().Execute(ctx, vault, dryRun)
-				if err != nil {
-					return handleLogError(*outputFormat, err)
-				}
-				results = append(results, result)
+			results, err := runLogMove(ctx, vaults, dryRun, pages)
+			if err != nil {
+				return handleLogError(*outputFormat, err)
 			}
-
-			if OutputFormat(*outputFormat).IsJSON() {
-				if len(results) == 1 {
-					return PrintJSON(results[0])
-				}
-				type vaultLogMoveResult struct {
-					Vault string `json:"vault"`
-					ops.LogMoveResult
-				}
-				combined := make([]vaultLogMoveResult, 0, len(results))
-				for i, result := range results {
-					combined = append(combined, vaultLogMoveResult{
-						Vault:         vaults[i].Name,
-						LogMoveResult: result,
-					})
-				}
-				return PrintJSON(combined)
-			}
-
-			for i, result := range results {
-				if len(results) > 1 {
-					fmt.Printf("=== %s ===\n", vaults[i].Name)
-				}
-				fmt.Print(formatLogMovePlain(result))
-			}
-			return nil
+			return printLogMoveResults(vaults, results, *outputFormat)
 		},
 	}
 
 	cmd.Flags().
 		BoolVar(&dryRun, "dry-run", false, "print the entries that would move without writing")
+	cmd.Flags().
+		StringArrayVar(&pages, "page", nil, "move only this page name (repeatable)")
 	return cmd
+}
+
+// runLogMove runs the move on every vault. When pages are given, every vault
+// is dry-run validated first, so an unknown page name in a later vault cannot
+// abort after an earlier vault was already changed.
+func runLogMove(
+	ctx context.Context,
+	vaults []*config.Vault,
+	dryRun bool,
+	pages []string,
+) ([]ops.LogMoveResult, error) {
+	if len(pages) > 0 {
+		for _, vault := range vaults {
+			if _, err := ops.NewLogMoveOperation().Execute(ctx, vault, true, pages...); err != nil {
+				return nil, err
+			}
+		}
+	}
+	results := make([]ops.LogMoveResult, 0, len(vaults))
+	for _, vault := range vaults {
+		result, err := ops.NewLogMoveOperation().Execute(ctx, vault, dryRun, pages...)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, result)
+	}
+	return results, nil
+}
+
+// printLogMoveResults prints the results as one JSON document or as plain text.
+func printLogMoveResults(
+	vaults []*config.Vault,
+	results []ops.LogMoveResult,
+	outputFormat string,
+) error {
+	if OutputFormat(outputFormat).IsJSON() {
+		if len(results) == 1 {
+			return PrintJSON(results[0])
+		}
+		type vaultLogMoveResult struct {
+			Vault string `json:"vault"`
+			ops.LogMoveResult
+		}
+		combined := make([]vaultLogMoveResult, 0, len(results))
+		for i, result := range results {
+			combined = append(combined, vaultLogMoveResult{
+				Vault:         vaults[i].Name,
+				LogMoveResult: result,
+			})
+		}
+		return PrintJSON(combined)
+	}
+	for i, result := range results {
+		if len(results) > 1 {
+			fmt.Printf("=== %s ===\n", vaults[i].Name)
+		}
+		fmt.Print(formatLogMovePlain(result))
+	}
+	return nil
 }
 
 // formatLogMovePlain renders one log move result as plain text.

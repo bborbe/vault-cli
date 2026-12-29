@@ -494,6 +494,83 @@ var _ = Describe("Log move", func() {
 		Expect(got).To(Equal(taskBefore))
 	})
 
+	It("Log move with --page moves only the named page", func() {
+		writeLogConfig(
+			configPath,
+			vaultDir,
+			"    log:\n      move:\n        topics: true\n        goals: true\n",
+		)
+		out, err := captureLogStdout(func() error {
+			return cli.Run(ctx, []string{
+				"--config", configPath, "log", "move", "--vault", "test", "--page", "Goal",
+			})
+		})
+		Expect(err).To(BeNil())
+		Expect(out).To(ContainSubstring("moved Goal: - 2026-12-01 — goal entry"))
+		Expect(out).NotTo(ContainSubstring("moved Topic"))
+		Expect(goalLog()).To(BeAnExistingFile())
+		Expect(topicLog()).NotTo(BeAnExistingFile())
+
+		got, err := os.ReadFile(topicPath)
+		Expect(err).To(BeNil())
+		Expect(got).To(Equal(topicBefore))
+	})
+
+	It("Log move with an unknown --page name fails and moves nothing", func() {
+		writeLogConfig(configPath, vaultDir, "    log:\n      move:\n        topics: true\n")
+		_, err := captureLogStdout(func() error {
+			return cli.Run(ctx, []string{
+				"--config", configPath, "log", "move", "--vault", "test", "--page", "Missing",
+			})
+		})
+		Expect(err).ToNot(BeNil())
+		Expect(err.Error()).To(ContainSubstring("Missing"))
+		Expect(topicLog()).NotTo(BeAnExistingFile())
+		got, readErr := os.ReadFile(topicPath)
+		Expect(readErr).To(BeNil())
+		Expect(got).To(Equal(topicBefore))
+	})
+
+	It("Log move with --page validates every vault before moving anything", func() {
+		vaultDir2 := filepath.Join(tempDir, "vault2")
+		Expect(os.MkdirAll(filepath.Join(vaultDir2, "23 Topics"), 0o750)).To(Succeed())
+		Expect(os.MkdirAll(filepath.Join(vaultDir2, "24 Goals"), 0o750)).To(Succeed())
+		Expect(os.MkdirAll(filepath.Join(vaultDir2, "25 Tasks"), 0o750)).To(Succeed())
+		configData := fmt.Sprintf(`current_user: user@example.com
+vaults:
+  test:
+    name: test
+    path: %s
+    topics_dir: 23 Topics
+    goals_dir: 24 Goals
+    tasks_dir: 25 Tasks
+    log:
+      move:
+        topics: true
+  test2:
+    name: test2
+    path: %s
+    topics_dir: 23 Topics
+    goals_dir: 24 Goals
+    tasks_dir: 25 Tasks
+    log:
+      move:
+        topics: true
+`, vaultDir, vaultDir2)
+		Expect(os.WriteFile(configPath, []byte(configData), 0o600)).To(Succeed())
+
+		_, err := captureLogStdout(func() error {
+			return cli.Run(ctx, []string{
+				"--config", configPath, "log", "move", "--page", "Topic",
+			})
+		})
+		Expect(err).ToNot(BeNil())
+		Expect(topicLog()).NotTo(BeAnExistingFile())
+		got, readErr := os.ReadFile(topicPath)
+		Expect(readErr).To(BeNil())
+		Expect(got).To(Equal(topicBefore))
+	})
+
 	It("Log move with tasks true moves only the task entry", func() {
 		writeLogConfig(configPath, vaultDir, "    log:\n      move:\n        tasks: true\n")
 		out, err := captureLogStdout(func() error {

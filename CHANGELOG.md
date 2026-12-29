@@ -11,6 +11,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 ## Unreleased
 
 - feat: `hack/build-job.yaml` — the parameterized BuildKit build Job template the release-to-image dispatcher renders on a release tag (same template shape as bborbe/attention-controller), so the vault-cli container image is built and published on release for the nuke prod archive-runner CronJob.
+- feat: `vault-cli log move` gains `--page <name>` (repeatable) to move only the named pages, whatever their status; a name that matches no page is an error and nothing moves. Without `--page` only open pages move (status neither `completed` nor `aborted`) and closed pages are reported as skipped with reason `closed`. Bumps `github.com/bborbe/vault` to v0.10.0.
 
 ## v0.233.1
 

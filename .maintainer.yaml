@@ -10,3 +10,11 @@ autoMerge:
   trivial: true
 goUpdate:
   autoUpdate: true
+# dockerBuild.autoBuild: when true, the prod github-release-watcher dispatches an
+# in-cluster build Job on the release tag and publishes the image, so a cluster
+# runner (the private-agent archive CronJob on nuke prod) can pull it. The image
+# is built from the repo's Dockerfile (alpine + git + openssh-client beside the
+# static vault-cli binary, because `archive cleanup` shells out to git).
+dockerBuild:
+  autoBuild: true
+  destinations: [dockerhub]

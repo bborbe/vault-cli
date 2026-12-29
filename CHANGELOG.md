@@ -10,6 +10,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+- fix: `log move` recognises the attributed dated entries real pages carry (`- 2026-12-29 14:16 (manager 6da09b05): …`, `- 2026-12-29 (manager 6da09b05): …`, `THH:MMZ`, zone words, fuzzy minutes, `YYYY-MM-DD/DD` ranges, `. ` separator) — bumps `github.com/bborbe/vault` to v0.10.1.
 - feat: `hack/build-job.yaml` — the parameterized BuildKit build Job template the release-to-image dispatcher renders on a release tag (same template shape as bborbe/attention-controller), so the vault-cli container image is built and published on release for the nuke prod archive-runner CronJob.
 
 ## v0.234.0

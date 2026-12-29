@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: `hack/build-job.yaml` — the parameterized BuildKit build Job template the release-to-image dispatcher renders on a release tag (same template shape as bborbe/attention-controller), so the vault-cli container image is built and published on release for the nuke prod archive-runner CronJob.
+
 ## v0.233.1
 
 - fix: `/vault-cli:update-topic` no longer appends a dated `# Progress` entry to the topic page — a run that changed something writes one entry to the topic's log file with `vault-cli log append`, and a run that changed nothing leaves the page byte-identical (no page write, no log entry). `commands/update-topic.md` and `agents/topic-manager-agent.md` carry the rule; `scripts/update-topic-log-rule-test.sh` (in `make test`) pins both directions and the absence of the old wording. Task: 8158299d-9d9a-4d64-9977-f7b5ee3e2b01

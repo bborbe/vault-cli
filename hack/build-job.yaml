@@ -132,14 +132,16 @@ spec:
           # the init containers above: rootless buildkitd with
           # --oci-worker-no-process-sandbox needs both profiles relaxed to run
           # nested containers. Tightening them breaks every build. The boundary is
-          # the unprivileged uid/gid 1000, allowPrivilegeEscalation false, every
-          # capability dropped, and no service-account token.
+          # the unprivileged uid/gid 1000 (the rootless user namespace) and no
+          # service-account token; allowPrivilegeEscalation and the capability
+          # bounding set MUST stay at the defaults because rootlesskit spawns the
+          # setuid newuidmap binary to map the user namespace — measured on nuke
+          # prod 2026-12-29 (build-vault-cli-v0-235-0 pod: "newuidmap … failed:
+          # fork/exec /usr/bin/newuidmap: operation not permitted" with
+          # allowPrivilegeEscalation false + capabilities drop ALL).
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
             seccompProfile:
               type: Unconfined
             appArmorProfile:

@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.235.5
 
 - fix: bump `github.com/bborbe/vault` to v0.10.4 — `log move` moves every dated line inside a `# Progress` section (space time with offset, ISO time without separator, comma after the date, fuzzy minute, bare space after the date, date-only headings, headings with time or zone); the stray-bullet rule after `# Progress` stays strict.
 

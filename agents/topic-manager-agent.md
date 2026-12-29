@@ -134,7 +134,7 @@ Never guess a status for an unresolved entry, and never silently skip one: an un
 
 10. **Write the log entry only when something changed.** A run that changed nothing — no goal added, no status token refreshed, Current Reading not re-dated — writes **nothing**: no page write and no log entry, so the page stays byte-identical. A run that changed something writes **one** entry to the topic's log file and **never** appends a dated entry to the page's `# Progress` section:
     ```bash
-    vault-cli log append "<topic>" --text "\`/vault-cli:update-topic\`: <n> goal(s) added (<names> or \"none\"), <m> status token(s) refreshed, Current Reading re-dated (no new reading)."
+    vault-cli log append "<topic>" --text "/vault-cli:update-topic: <n> goal(s) added (<names> or none), <m> status token(s) refreshed, Current Reading re-dated (no new reading)."
     ```
     `vault-cli log append` writes the dated entry to `logs/topics/<topic> Log.md` and adds the page's `Log: [[<topic> Log]]` link when missing; do not hand-edit the page's `# Progress` section.
 

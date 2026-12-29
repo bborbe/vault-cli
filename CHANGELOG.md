@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `topic complete`, and a topic closed by the `task complete` / `goal complete` cascade, stamps `completed: "<date>"` as `goal complete` already does, so a finished topic no longer vanishes from the board's Done column; an already completed topic keeps its date. Bumps `github.com/bborbe/vault` to v0.8.0.
+
 ## v0.231.2
 
 - fix: `archive cleanup` passes the history walk's paths as individual literal pathspecs only when there are at most 20 of them and otherwise walks the literal tasks directory — `github.com/bborbe/vault` bumped to v0.7.2, so a large vault's first evaluation is not slowed by a 37k-path pathspec list.

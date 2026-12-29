@@ -8,6 +8,11 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `log move` finds a stray top-level dated bullet in any section after `# Progress` (the entry is the bullet plus the lines that follow while blank or indented; a column-0 link, label, paragraph or heading ends it and stays) and bold text directly after the date or time (`- 2026-11-29 **…**`) — bumps `github.com/bborbe/vault` to v0.10.2.
+- fix: `/vault-cli:update-goal` writes a noteworthy change to the goal's log file with `vault-cli log append "<goal>" --vault "<vault>"` and no longer appends to the page's `## Recent Progress` section; `commands/update-goal.md` and `agents/goal-manager-agent.md` carry the rule, and `scripts/update-topic-log-rule-test.sh` pins the goal artifacts too.
+
 ## v0.235.2
 
 - fix: `log move` recognises the attributed dated entries real pages carry (`- 2026-12-29 14:16 (manager 6da09b05): …`, `- 2026-12-29 (manager 6da09b05): …`, `THH:MMZ`, zone words, fuzzy minutes, `YYYY-MM-DD/DD` ranges, `. ` separator) — bumps `github.com/bborbe/vault` to v0.10.1.

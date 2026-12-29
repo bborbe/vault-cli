@@ -266,4 +266,5 @@ Quick validation checks for goal integrity.
 
 **Conciseness:** All output extremely concise
 **Closure:** When the goal's `# Success Criteria` and `# Definition of Done` are all evidenced, close through `vault-cli goal complete "{goal}" --vault "{vault}"` — the verb is the gate; never tick boxes by hand, and never close a goal whose criteria are unmet.
+**Log entry:** A noteworthy change writes one dated entry to the goal's log file with `vault-cli log append "{goal}" --vault "{vault}" --text "<what changed>"` — never a dated entry in the page's `# Progress` or `## Recent Progress` section; a run that changed nothing writes nothing.
 **Idempotent:** Can run multiple times safely

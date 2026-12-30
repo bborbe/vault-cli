@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: bump `github.com/bborbe/vault` to v0.10.5 — archive cleanup settles age eligibility for pages without `completed_date` with a window diff (`git rev-list -1 --before` + one `git diff --name-only` against head) instead of walking the whole history, resolves the exact finish only for the pages the run selects, re-checks that finish against `after_days`, and logs one `archive phase` line with the duration per phase.
+
 ## v0.235.5
 
 - fix: bump `github.com/bborbe/vault` to v0.10.4 — `log move` moves every dated line inside a `# Progress` section (space time with offset, ISO time without separator, comma after the date, fuzzy minute, bare space after the date, date-only headings, headings with time or zone); the stray-bullet rule after `# Progress` stays strict.

@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.235.7
 
 - fix: `/vault-cli:execute-topic` delegates the member-links check to `/supervisor:topic-verify` (check 2 only) instead of the archived vault-local `/verify-topic`, and falls back to a plain file lookup when the supervisor plugin is not installed or the session is a worker; row counts corrected to sixteen (eleven page checks). `commands/update-topic.md` names the new command too.
 

@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: `/vault-cli:execute-topic` delegates the member-links check to `/supervisor:topic-verify` (check 2 only) instead of the archived vault-local `/verify-topic`, and falls back to a plain file lookup when the supervisor plugin is not installed or the session is a worker; row counts corrected to sixteen (eleven page checks). `commands/update-topic.md` names the new command too.
+
 ## v0.235.6
 
 - fix: bump `github.com/bborbe/vault` to v0.10.5 — archive cleanup settles age eligibility for pages without `completed_date` with a window diff (`git rev-list -1 --before` + one `git diff --name-only` against head) instead of walking the whole history, resolves the exact finish only for the pages the run selects, re-checks that finish against `after_days`, and logs one `archive phase` line with the duration per phase.

@@ -41,7 +41,7 @@ The `|| echo` is a last-resort fallback for a vault with no config entry, not a 
 
 **Without an argument — detect from conversation** (same priority order as `/vault-cli:execute-topic`):
 
-1. Most recent `/verify-topic`, `/vault-cli:execute-topic` or `/worker-verify` output — scan for the resolved topic name.
+1. Most recent `/supervisor:topic-verify`, `/vault-cli:execute-topic` or `/worker-verify` output — scan for the resolved topic name.
 2. Most recent `[[Topic Name]]` wikilink referenced as a topic subject.
 3. Most recently modified file in `<topics_dir>/`.
 

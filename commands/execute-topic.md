@@ -30,9 +30,9 @@ TOPICS_DIR=$(vault-cli config list --output json 2>/dev/null | python3 -c "impor
 
 The `|| echo` is a last-resort fallback for a vault with no config entry, not a default to prefer. Multiple matches → list and STOP. Zero → STOP.
 
-**Without argument — detect from conversation** (same priority order as `/verify-topic`):
+**Without argument — detect from conversation** (in this priority order):
 
-1. Most recent `/verify-topic` or `/worker-verify` output — scan the parent conversation for the resolved topic name.
+1. Most recent `/supervisor:topic-verify` or `/worker-verify` output — scan the parent conversation for the resolved topic name.
 2. Most recent `[[Topic Name]]` wikilink referenced as a topic subject.
 3. Most recently modified file in `<topics_dir>/`.
 
@@ -53,7 +53,7 @@ Refuse and STOP if any apply:
 
 - `status: completed` OR `status: aborted` → `❌ Topic closed (status: <value>). Reopen: vault-cli topic set "<name>" status in_progress; vault-cli topic set "<name>" phase planning — there is no reopen subcommand.` (the phase set is legal here because the topic is not in the inbox)
 - `phase: done` → `❌ Topic phase is done. Reopen with the same two commands as above.`
-- `phase: todo` OR `phase` empty AND `status: in_progress` → `❌ Topic has no plan yet (phase: todo). Approve it with vault-cli topic approve "<name>" once the topic passes /verify-topic.` (planning is non-skippable; a topic with no `phase` key is exempt from the gate, so set `phase: todo` first with `vault-cli topic set "<name>" phase todo`)
+- `phase: todo` OR `phase` empty AND `status: in_progress` → `❌ Topic has no plan yet (phase: todo). Approve it with vault-cli topic approve "<name>" once the topic passes /supervisor:topic-verify.` (planning is non-skippable; a topic with no `phase` key is exempt from the gate, so set `phase: todo` first with `vault-cli topic set "<name>" phase todo`)
   - **Exception — an operator-flagged `todo` topic is already approved.** When the row carries `flag: true` with `flag_set_by` `operator`/`legacy`, run `vault-cli topic work-on "<name>" --mode headless` (it advances `todo → planning` with no `approved_*` write) and re-read the phase instead of refusing. An agent-set or unattributed flag is not an approval and keeps the refusal. ⚠️ **Run it only when the topic already carries a `claude_session_id`; with the field empty, refuse as above.** `topic work-on` starts a new Claude session when that field is empty. This command never writes `claude_session_id` itself to clear the guard — the session that owns the topic records it in its own flow. `--mode headless` is load-bearing: the default `auto` follows stdin, and on a terminal it execs `claude --resume <id>`.
 
 ### 4. Status entry contract (mutate, then continue)
@@ -81,19 +81,22 @@ Read the topic file once, then evaluate:
 **The member-links-resolve check is DELEGATED, not reimplemented.** Check 3 requires "≥1 entry, all resolving" — the *presence* half is checked here, the *resolving* half is delegated:
 
 ```
-/verify-topic "<name>"
+/supervisor:topic-verify "<name>"
 ```
 
-`/verify-topic` is the shipped verifier and owns the member-links-resolve check — its **check 2**. Do **not** reimplement link resolution here: two implementations drift, and delegating honors [[Phase-Gated Topic Flow]] SC5 *"is called (not reimplemented)"*.
+`/supervisor:topic-verify` (claude-supervisor plugin) is the shipped verifier and owns the member-links-resolve check — its **check 2**. Do **not** reimplement link resolution where it can run: two implementations drift, and delegating honors [[Phase-Gated Topic Flow]] SC5 *"is called (not reimplemented)"*.
 
-⚠️ **Consume check 2's result ONLY — never `verify-topic`'s aggregate verdict.** `/verify-topic` (vault-local; this count tracks it and is refreshed with it) runs **eleven** checks (necessity, excess, Completion-Gate checkability, no-double-declaration, `## Goals` entry format, status consistency, Status Summary reconciliation, …). Refusing on its aggregate verdict would make this gate wider than its declared closed set of five and would refuse a structurally-complete topic for reasons outside this gate's authority. Read the report's `2. Member links resolve` line:
+**Fallback — when the verifier cannot run here.** Two cases: the supervisor plugin is not installed (the command is absent), or this is a worker session (it is a topic-tier command; never call it from a session that works a task). Then check with a plain file lookup: take `goals_dir` and `tasks_dir` from `vault-cli config list` the way step 1 takes `topics_dir`, and for each `## Goals` list entry's `[[link]]` (without `|alias` or `#heading`) look for an exact, case-insensitive `<link>.md` in the goals folder, then in the tasks folder (an entry may name a task). Every link found → pass. Any link missing, no linked entry, or no resolvable folder → this gate's check 3 fails; name it. Print `ℹ️ Member links checked by file lookup (<plugin not installed|worker session>)`.
+
+⚠️ **Consume check 2's result ONLY — never `topic-verify`'s aggregate verdict.** It reports **sixteen** rows: eleven page checks (necessity, excess, Completion-Gate checkability, no-double-declaration, `## Goals` entry format, status consistency, Status Summary reconciliation, …), one coverage read and four advisory rows. Refusing on its aggregate verdict would make this gate wider than its declared closed set of five and would refuse a structurally-complete topic for reasons outside this gate's authority. Read the report's `2. Member links resolve` line:
 
 - `PASS` → the check passes.
-- `FAIL` → this gate's check 3 fails. Name `verify-topic check 2` as the failing check and quote its reported issue.
-- `UNPROVEN` → treat as a failure of check 3 and say so plainly. The verifier reports `UNPROVEN` when no exercised page could violate the check, which is not evidence of health.
+- `FAIL` → this gate's check 3 fails. Name `topic-verify check 2` as the failing check and quote its reported issue.
+- `UNPROVEN` → treat as a failure of check 3 and say so plainly. The verifier reports `UNPROVEN` when the page has no member set to resolve, which is not evidence of health.
+- `SKIPPED`, or no such line (the run aborted) → the check did not run, which is not a pass. Treat as a failure of check 3 and quote the reason.
 - `DRIFT` is a token only check 8 carries and is explicitly **not** a failure — it cannot appear on check 2.
 
-The other ten checks are the topic's own governance and are reported by `/verify-topic` for its own caller. They do not gate this transition.
+The other fifteen rows are the topic's own governance and are reported by `/supervisor:topic-verify` for its own caller. They do not gate this transition.
 
 ### 6. Phase transition or refusal
 
@@ -120,7 +123,7 @@ Print: `✅ Phase: planning → execution`
 
 - **Refuses, never repairs.** A failed check is reported and the gate stops — the topic's owner fixes the page. This command never edits the topic's content, only its `phase`.
 - **Five checks, closed set.** Do not add checks here. Topics have no `# Definition of Done`; `# Completion Gate` is the analogue.
-- **Delegation is load-bearing.** The resolve half of check 3 belongs to `verify-topic`. Reimplementing it here would violate the flow-vs-instrument split named in [[No Command Takes a Topic From Drift to Ready-to-Start]].
+- **Delegation is load-bearing.** The resolve half of check 3 belongs to `/supervisor:topic-verify`; the file lookup in step 5 is only the fallback for a session that cannot call it. Replacing the call with the lookup would violate the flow-vs-instrument split named in [[No Command Takes a Topic From Drift to Ready-to-Start]].
 - **Reads the vault's [[Topic Writing Guide]]** as the canonical rule source for what a well-formed topic requires.
 - **Idempotent on `phase`.** Safe to re-run on `phase: execution` — it writes nothing to `phase` and just confirms the topic is past the gate. (Step 4 still runs first, so a topic sitting at `phase: execution` with a non-`in_progress` status is moved to `in_progress`; that is the status entry contract, not a phase mutation.)
 
@@ -128,7 +131,7 @@ Print: `✅ Phase: planning → execution`
 
 Topic lifecycle:
 
-1. `/verify-topic` — validate (read-only, eleven checks)
+1. `/supervisor:topic-verify` — validate (read-only, sixteen rows, eleven of them page checks; topic-tier, needs the supervisor plugin)
 2. `/worker-verify` — take a topic from drift to ready-to-start (read-only, advises fixes)
 3. **`/vault-cli:execute-topic`** — the gate; flips planning → execution on a clean pass, refuses otherwise — this command
 4. Work the topic's members via the task/goal lifecycle

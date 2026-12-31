@@ -196,6 +196,19 @@ var _ = Describe("Archive cleanup command", func() {
 			Expect(err.Error()).To(ContainSubstring("max-pages-per-run"))
 		})
 
+		It("Archive rejects max fallback pages per run zero", func() {
+			err := cli.Run(
+				ctx,
+				[]string{
+					"--config", configPath,
+					"archive", "cleanup", "--vault", "test",
+					"--max-fallback-pages-per-run", "0",
+				},
+			)
+			Expect(err).NotTo(BeNil())
+			Expect(err.Error()).To(ContainSubstring("max-fallback-pages-per-run"))
+		})
+
 		It("Archive rejects max attempts zero", func() {
 			err := cli.Run(
 				ctx,

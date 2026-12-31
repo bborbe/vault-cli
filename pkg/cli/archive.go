@@ -43,6 +43,10 @@ Flags:
   --dry-run                  print the plan without writing, committing or pushing
   --max-pages-per-commit N   cap the pages moved per commit (default 200)
   --max-pages-per-run N      cap the pages moved per run (default 1000)
+  --max-fallback-pages-per-run N
+                             cap the pages without completed_date resolved from
+                             the git history per run (default 60); the rest wait
+                             for a later run and are counted in the log
   --max-attempts N           cap push attempts per batch (default 5)
 
 A vault with archiving disabled prints "archive: disabled" and exits 0.
@@ -79,7 +83,7 @@ func createArchiveCleanupCommand(
 	outputFormat *string,
 ) *cobra.Command {
 	var dryRun bool
-	var maxPagesPerCommit, maxPagesPerRun, maxAttempts int
+	var maxPagesPerCommit, maxPagesPerRun, maxFallbackPagesPerRun, maxAttempts int
 
 	cmd := &cobra.Command{
 		Use:   "cleanup",
@@ -88,7 +92,7 @@ func createArchiveCleanupCommand(
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := validateArchiveCleanupFlags(
-				ctx, maxPagesPerCommit, maxPagesPerRun, maxAttempts,
+				ctx, maxPagesPerCommit, maxPagesPerRun, maxFallbackPagesPerRun, maxAttempts,
 			); err != nil {
 				return err
 			}
@@ -99,16 +103,17 @@ func createArchiveCleanupCommand(
 			}
 
 			options := ops.ArchiveCleanupOptions{
-				VaultPath:         vault.Path,
-				VaultName:         vault.Name,
-				TasksDir:          vault.GetTasksDir(),
-				GoalsDir:          vault.GetGoalsDir(),
-				TopicsDir:         vault.GetTopicsDir(),
-				Enabled:           vault.Archive != nil && vault.Archive.Enabled,
-				DryRun:            dryRun,
-				MaxPagesPerCommit: maxPagesPerCommit,
-				MaxPagesPerRun:    maxPagesPerRun,
-				MaxAttempts:       maxAttempts,
+				VaultPath:              vault.Path,
+				VaultName:              vault.Name,
+				TasksDir:               vault.GetTasksDir(),
+				GoalsDir:               vault.GetGoalsDir(),
+				TopicsDir:              vault.GetTopicsDir(),
+				Enabled:                vault.Archive != nil && vault.Archive.Enabled,
+				DryRun:                 dryRun,
+				MaxPagesPerCommit:      maxPagesPerCommit,
+				MaxPagesPerRun:         maxPagesPerRun,
+				FallbackMaxPagesPerRun: maxFallbackPagesPerRun,
+				MaxAttempts:            maxAttempts,
 			}
 			if vault.Archive != nil {
 				options.AfterDays = vault.Archive.AfterDays
@@ -150,6 +155,8 @@ func createArchiveCleanupCommand(
 		IntVar(&maxPagesPerCommit, "max-pages-per-commit", 200, "maximum pages moved per commit")
 	cmd.Flags().
 		IntVar(&maxPagesPerRun, "max-pages-per-run", 1000, "maximum pages moved per run")
+	cmd.Flags().
+		IntVar(&maxFallbackPagesPerRun, "max-fallback-pages-per-run", 60, "maximum pages without completed_date resolved from git history per run")
 	cmd.Flags().IntVar(&maxAttempts, "max-attempts", 5, "maximum push attempts")
 	return cmd
 }
@@ -158,13 +165,16 @@ func createArchiveCleanupCommand(
 // offending flag.
 func validateArchiveCleanupFlags(
 	ctx context.Context,
-	maxPagesPerCommit, maxPagesPerRun, maxAttempts int,
+	maxPagesPerCommit, maxPagesPerRun, maxFallbackPagesPerRun, maxAttempts int,
 ) error {
 	if maxPagesPerCommit < 1 {
 		return errors.Errorf(ctx, "--max-pages-per-commit must be at least 1")
 	}
 	if maxPagesPerRun < 1 {
 		return errors.Errorf(ctx, "--max-pages-per-run must be at least 1")
+	}
+	if maxFallbackPagesPerRun < 1 {
+		return errors.Errorf(ctx, "--max-fallback-pages-per-run must be at least 1")
 	}
 	if maxAttempts < 1 {
 		return errors.Errorf(ctx, "--max-attempts must be at least 1")

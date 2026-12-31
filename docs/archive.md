@@ -93,7 +93,8 @@ normal pull.
 
 ```text
 vault-cli archive cleanup [--vault NAME] [--dry-run] [--output json] \
-  [--max-pages-per-commit N] [--max-pages-per-run N] [--max-attempts N]
+  [--max-pages-per-commit N] [--max-pages-per-run N] \
+  [--max-fallback-pages-per-run N] [--max-attempts N]
 ```
 
 - `--vault NAME` selects the vault (the config's `default_vault` when omitted).
@@ -101,6 +102,14 @@ vault-cli archive cleanup [--vault NAME] [--dry-run] [--output json] \
 - `--output json` emits the structured result instead of plain text.
 - `--max-pages-per-commit N` caps pages per commit (default 200).
 - `--max-pages-per-run N` caps pages per run (default 1000).
+- `--max-fallback-pages-per-run N` caps how many pages without `completed_date`
+  one run resolves from the git history (default 60). Pages without
+  `completed_date` need a history walk; the walk runs in chunks of 20 literal
+  pathspecs and starts no new chunk after 25 minutes. The fallback pages not
+  reached are counted in the log as `archive fallback deferred to a later run`
+  and wait for a later run; the starting window rotates with the run time
+  (moving forward by the cap every hour) so a page that stays live because it
+  is too young or unresolvable does not hold the same slots every run.
 - `--max-attempts N` caps push attempts per batch (default 5).
 
 Plain output:

@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.237.0
 
 - feat: `operator-prompts` command counts the operator prompts per session from the Claude Code transcripts with the built-in filter: takes session ids, prints JSON `{"sessions": [{"session_id", "operator_prompts", "missing"}], "total", "missing"}` (a missing transcript is `missing: true` with no `operator_prompts` key, never 0), searches all project folders under the projects dir when the vault's own folder has no transcript, and `--projects-dir` overrides the default `<home>/.claude/projects`.
 - fix: bump `github.com/bborbe/vault` to v0.12.0 — `CountOperatorPrompts` counts the operator's `queued_command` attachments, drops command-output and readiness-gate rows, and `CountOperatorPromptsBySession` reports a missing transcript as missing.

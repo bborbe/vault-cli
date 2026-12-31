@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.235.8
 
 - fix: bump `github.com/bborbe/vault` to v0.10.6 — `CountOperatorPrompts` no longer counts the messages a machine puts into a pane (`Fleet wake`, `attention gate:`, `attention cleared:`, `PARK NOW`, `Parked gate wake:`, `[manager-first]`), the supervisor round commands (`/supervisor:topic-drive`, `/supervisor:goal-drive`, `/supervisor:fleet-drive`, `/supervisor:worker-drive`), `[Request interrupted by user for tool use]`, `<bash-stdout>` and compact summary rows (`isCompactSummary: true`).
 

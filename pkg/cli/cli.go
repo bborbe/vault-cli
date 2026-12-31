@@ -227,6 +227,7 @@ func NewRootCommand(ctx context.Context) *cobra.Command {
 	rootCmd.AddCommand(createDecisionCommands(ctx, &configLoader, &vaultName, &outputFormat))
 	rootCmd.AddCommand(createWatchCommand(ctx, &configLoader, &vaultName))
 	rootCmd.AddCommand(createRollupCommands(ctx, &configLoader, &vaultName, &outputFormat))
+	rootCmd.AddCommand(createOperatorPromptsCommand(ctx, &configLoader, &vaultName, &outputFormat))
 	rootCmd.AddCommand(createFilenameCommands(ctx, &outputFormat))
 	rootCmd.AddCommand(createSyncTaskLinksCommand(ctx, &configLoader, &vaultName, &outputFormat))
 	rootCmd.AddCommand(createArchiveCommands(ctx, &configLoader, &vaultName, &outputFormat))

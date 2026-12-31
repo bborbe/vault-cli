@@ -180,6 +180,9 @@ func NewRootCommand(ctx context.Context) *cobra.Command {
 		Long:         "Fast CRUD operations for Obsidian markdown files (tasks, goals, themes).\n\nConfiguration: reads ~/.config/vault-cli/config.yaml (XDG), falling back to ~/.vault-cli/config.yaml (legacy). Override with --config.",
 		Version:      version,
 		SilenceUsage: true,
+		// Execute prints the returned error once; without this cobra prints the
+		// same error a second time, so every refused command showed two lines.
+		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			level := slog.LevelWarn
 			if verbose {

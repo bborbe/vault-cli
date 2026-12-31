@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.237.1
 
 - fix: bump `github.com/bborbe/vault` to v0.13.0 — list `add`/`remove` cover every link list per page type (task `themes`, `objectives` and remove-only `topics`; goal `themes`, `objectives`; topic `themes`; objective `themes`), `set` refuses a populated `themes`/`objectives`/`topics` list and names `add`/`remove`, a refused list field names the allowed fields for the page type and operation, and a plain single value is handled without loss.
 - fix: a refused command prints its error once — the root command sets `SilenceErrors`, so cobra no longer prints the same error a second time before `Execute` prints it.

@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: bump `github.com/bborbe/vault` to v0.13.1 — the archive cleanup eligibility walk reads candidate page blobs in `git cat-file --batch` chunks of 512 and keeps only the small frontmatter fields the rules use instead of every page's blob and parsed frontmatter map, and the open-referrer scan reads its blobs in the same bounded chunks. Task: cc67ec85-726f-4aae-a188-410b8cd748f5
+
 ## v0.237.1
 
 - fix: bump `github.com/bborbe/vault` to v0.13.0 — list `add`/`remove` cover every link list per page type (task `themes`, `objectives` and remove-only `topics`; goal `themes`, `objectives`; topic `themes`; objective `themes`), `set` refuses a populated `themes`/`objectives`/`topics` list and names `add`/`remove`, a refused list field names the allowed fields for the page type and operation, and a plain single value is handled without loss.

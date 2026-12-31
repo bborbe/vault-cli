@@ -12,6 +12,14 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 - feat: `archive cleanup --max-fallback-pages-per-run N` (default 60) caps how many pages without `completed_date` one run resolves from the git history; the walk runs in chunks of 20 literal pathspecs, starts no new chunk after 25 minutes, counts the pages not reached as `archive fallback deferred to a later run`, and rotates the fallback window with the run time so pages that stay live do not hold the same slots. Bumps `github.com/bborbe/vault` to v0.11.0 (adds `FallbackMaxPagesPerRun`, restores the exact history walk as the only age source for fallback pages and adds the `--full-history` 7-day touched check; removes the window diff).
 
+## v0.235.8
+
+- fix: bump `github.com/bborbe/vault` to v0.10.6 — `CountOperatorPrompts` no longer counts the messages a machine puts into a pane (`Fleet wake`, `attention gate:`, `attention cleared:`, `PARK NOW`, `Parked gate wake:`, `[manager-first]`), the supervisor round commands (`/supervisor:topic-drive`, `/supervisor:goal-drive`, `/supervisor:fleet-drive`, `/supervisor:worker-drive`), `[Request interrupted by user for tool use]`, `<bash-stdout>` and compact summary rows (`isCompactSummary: true`).
+
+## v0.235.7
+
+- fix: `/vault-cli:execute-topic` delegates the member-links check to `/supervisor:topic-verify` (check 2 only) instead of the archived vault-local `/verify-topic`, and falls back to a plain file lookup when the supervisor plugin is not installed or the session is a worker; row counts corrected to sixteen (eleven page checks). `commands/update-topic.md` names the new command too.
+
 ## v0.235.6
 
 - fix: bump `github.com/bborbe/vault` to v0.10.5 — archive cleanup settles age eligibility for pages without `completed_date` with a window diff (`git rev-list -1 --before` + one `git diff --name-only` against head) instead of walking the whole history, resolves the exact finish only for the pages the run selects, re-checks that finish against `after_days`, and logs one `archive phase` line with the duration per phase.

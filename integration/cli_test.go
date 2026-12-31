@@ -4373,6 +4373,18 @@ blocked_by:
 			Eventually(runEntityCommand("goal", "clear", "Beta", "blocked_by")).
 				Should(gexec.Exit(0))
 		})
+
+		It("SC5: a refused command prints its error once", func() {
+			vaultPath, configPath, cleanup = createTempVault(map[string]string{
+				"Alpha": alphaWithList,
+			})
+
+			session := runEntityCommand("task", "set", "Alpha", "blocked_by", "[[Blocker A]]")
+			Eventually(session).Should(gexec.Exit(1))
+
+			stderr := string(session.Err.Contents())
+			Expect(strings.Count(stderr, "Error: ")).To(Equal(1), "stderr: %s", stderr)
+		})
 	})
 
 	Describe("goal and topic set phase guard", func() {

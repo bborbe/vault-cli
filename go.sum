@@ -40,6 +40,8 @@ github.com/bborbe/validation v1.5.15 h1:gZ8Rqsq0Yip7AlhDuwH+ElOFGyF6fvTPPWh/TYVG
 github.com/bborbe/validation v1.5.15/go.mod h1:CE4XlgXPpuJTu4I3bsImLQ4A6Wmd24o7f5O4QS3/6t8=
 github.com/bborbe/vault v0.12.0 h1:4O+tRavsTfHCRo1r84DrgYi9O393P0S4OLILmwVCpiI=
 github.com/bborbe/vault v0.12.0/go.mod h1:cxxUXOWNLeQQy9qJaGY50fP5ygw8OJ5iCOsDi0CjAB0=
+github.com/bborbe/vault v0.13.0 h1:NxH8oKkPB5LpWhYHGYGhaEosKEDHIS3WjkFi5Jo4168=
+github.com/bborbe/vault v0.13.0/go.mod h1:cxxUXOWNLeQQy9qJaGY50fP5ygw8OJ5iCOsDi0CjAB0=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=

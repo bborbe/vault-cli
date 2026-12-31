@@ -150,15 +150,26 @@ func createArchiveCleanupCommand(
 		},
 	}
 
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the plan without writing, committing or pushing")
-	cmd.Flags().
-		IntVar(&maxPagesPerCommit, "max-pages-per-commit", 200, "maximum pages moved per commit")
-	cmd.Flags().
-		IntVar(&maxPagesPerRun, "max-pages-per-run", 1000, "maximum pages moved per run")
-	cmd.Flags().
-		IntVar(&maxFallbackPagesPerRun, "max-fallback-pages-per-run", 60, "maximum pages without completed_date resolved from git history per run")
-	cmd.Flags().IntVar(&maxAttempts, "max-attempts", 5, "maximum push attempts")
+	addArchiveCleanupFlags(
+		cmd, &dryRun, &maxPagesPerCommit, &maxPagesPerRun, &maxFallbackPagesPerRun, &maxAttempts,
+	)
 	return cmd
+}
+
+// addArchiveCleanupFlags registers the flags of "archive cleanup".
+func addArchiveCleanupFlags(
+	cmd *cobra.Command,
+	dryRun *bool,
+	maxPagesPerCommit, maxPagesPerRun, maxFallbackPagesPerRun, maxAttempts *int,
+) {
+	cmd.Flags().BoolVar(dryRun, "dry-run", false, "print the plan without writing, committing or pushing")
+	cmd.Flags().
+		IntVar(maxPagesPerCommit, "max-pages-per-commit", 200, "maximum pages moved per commit")
+	cmd.Flags().
+		IntVar(maxPagesPerRun, "max-pages-per-run", 1000, "maximum pages moved per run")
+	cmd.Flags().
+		IntVar(maxFallbackPagesPerRun, "max-fallback-pages-per-run", 60, "maximum pages without completed_date resolved from git history per run")
+	cmd.Flags().IntVar(maxAttempts, "max-attempts", 5, "maximum push attempts")
 }
 
 // validateArchiveCleanupFlags rejects non-positive integer flags, naming the

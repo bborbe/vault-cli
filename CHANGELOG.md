@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: `archive cleanup --max-fallback-pages-per-run N` (default 60) caps how many pages without `completed_date` one run resolves from the git history; the walk runs in chunks of 20 literal pathspecs, starts no new chunk after 25 minutes, counts the pages not reached as `archive fallback deferred to a later run`, and rotates the fallback window with the run time so pages that stay live do not hold the same slots. Bumps `github.com/bborbe/vault` to v0.11.0 (adds `FallbackMaxPagesPerRun`, restores the exact history walk as the only age source for fallback pages and adds the `--full-history` 7-day touched check; removes the window diff).
+
 ## v0.235.8
 
 - fix: bump `github.com/bborbe/vault` to v0.10.6 — `CountOperatorPrompts` no longer counts the messages a machine puts into a pane (`Fleet wake`, `attention gate:`, `attention cleared:`, `PARK NOW`, `Parked gate wake:`, `[manager-first]`), the supervisor round commands (`/supervisor:topic-drive`, `/supervisor:goal-drive`, `/supervisor:fleet-drive`, `/supervisor:worker-drive`), `[Request interrupted by user for tool use]`, `<bash-stdout>` and compact summary rows (`isCompactSummary: true`).

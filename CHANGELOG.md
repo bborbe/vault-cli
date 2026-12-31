@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.236.1
 
 - fix: bump `github.com/bborbe/vault` to v0.11.1 — `CountOperatorPrompts` no longer counts the housekeeping commands `/vault-cli:prepare-compact`, `/compact`, `/vault-cli:post-compact` and `/reload-plugins`, whoever sent them (both transcript shapes and the bare legacy text; other commands and plain sentences still count).
 

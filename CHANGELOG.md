@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.237.4
 
 - fix: bump `github.com/bborbe/vault` to v0.13.3 — `archive cleanup` retries a rejected push without re-walking the history: the fallback window check and the open-referrer protection are carried over the re-fetch and updated from the new commits only, so the push follows the fetch within seconds on a large vault; the batch is still re-validated against the new head before every push. Task: b0f34337-811d-4098-8b47-0b9ede4d22f3
 

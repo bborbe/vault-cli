@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- chore: update github.com/bborbe/cqrs to v0.6.22, github.com/bborbe/errors to v1.7.5, github.com/bborbe/kafka to v1.31.1, github.com/bborbe/log to v1.7.13, github.com/bborbe/notification to v0.7.15, github.com/bborbe/validation to v1.5.16, github.com/onsi/ginkgo/v2 to v2.41.1, github.com/onsi/gomega to v1.47.7
+
 ## v0.237.2
 
 - fix: bump `github.com/bborbe/vault` to v0.13.1 — the archive cleanup eligibility walk reads candidate page blobs in `git cat-file --batch` chunks of 512 and keeps only the small frontmatter fields the rules use instead of every page's blob and parsed frontmatter map, and the open-referrer scan reads its blobs in the same bounded chunks. Task: cc67ec85-726f-4aae-a188-410b8cd748f5

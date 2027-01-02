@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.237.5
 
 - fix: bump `github.com/bborbe/vault` to v0.14.0 — `archive cleanup` dates undated finished pages with a first-parent grid finish-date lookup in a bounded number of git calls (the finish date is the status-setting commit, a page touched inside `after_days` days is never moved, and the run logs `lookup=grid dated=<n>`). Task: 722d5ab5-ebe7-42cd-ac02-bf5b38579016
 
